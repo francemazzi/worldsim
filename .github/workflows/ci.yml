@@ -66,6 +66,9 @@ jobs:
         run: npm run build
       - name: Keyless simulation
         run: npm run test:smoke
+      - name: Clean installation
+        if: ${{ !cancelled() }}
+        run: npm run test:package
 
   # Single required check for branch protection: it does not change when the matrix does.
   ci:

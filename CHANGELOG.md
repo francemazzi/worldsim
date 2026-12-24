@@ -11,9 +11,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - CI on every pull request: lint, type checks, unit tests, build, documentation
   checks and a simulation with no API key and no outbound network, on Node 22,
   24 and 26.
+- `npm run test:package`, also in CI: installs the packed library in empty
+  projects, without optional drivers and with each one on its own.
+
+### Changed
+
+- `ioredis`, `neo4j-driver`, `pg` and `drizzle-orm` are loaded when a store or
+  transport that needs them is created, not when `worldsim` is imported. If one
+  is missing, the error says which package to install.
 
 ### Fixed
 
+- `import` and `require` of `worldsim` and `worldsim/federation` failed after a
+  plain `npm install`, unless all the optional drivers were installed too.
+- `worldsim/federation` was published without type declarations, and the types of
+  `worldsim` required `ioredis`.
 - Documentation examples that did not compile: store imports and constructors,
   `LifeSkillsPlugin` usage, agents without a `name` and the `onAgentAction`
   payload. Dead links now fail the docs build.

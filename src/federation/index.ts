@@ -39,4 +39,4 @@ export type { FederationBusOptions } from "./FederationBus.js";
 export { FederationInboundQueue } from "./FederationInboundQueue.js";
 export { InMemoryFederationTransport } from "./InMemoryFederationTransport.js";
 export { RedisFederationTransport } from "./RedisFederationTransport.js";
-export type { RedisFederationTransportOptions } from "./RedisFederationTransport.js";
+export type { RedisFederationClient, RedisFederationTransportOptions } from "./RedisFederationTransport.js";

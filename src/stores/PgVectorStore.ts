@@ -1,4 +1,4 @@
-import pg from "pg";
+import type { Pool } from "pg";
 import type {
   VectorStore,
   VectorEntry,
@@ -6,6 +6,7 @@ import type {
   VectorSearchResult,
   EmbeddingAdapter,
 } from "../types/VectorTypes.js";
+import { loadOptionalDriver } from "./optionalDriver.js";
 
 /**
  * PostgreSQL + pgvector implementation of VectorStore.
@@ -15,7 +16,7 @@ import type {
  * and the `<=>` cosine distance operator for similarity search.
  */
 export class PgVectorStore implements VectorStore {
-  private pool: pg.Pool;
+  private pool: Pool;
   private dimensions: number;
   private embeddingAdapter?: EmbeddingAdapter | undefined;
 
@@ -24,7 +25,8 @@ export class PgVectorStore implements VectorStore {
     dimensions?: number;
     embeddingAdapter?: EmbeddingAdapter;
   } = {}) {
-    this.pool = new pg.Pool({
+    const { Pool } = loadOptionalDriver<typeof import("pg")>("pg", "PgVectorStore");
+    this.pool = new Pool({
       connectionString:
         options.connectionString ??
         "postgresql://postgres:testpassword@localhost:5432/worldsim_test",

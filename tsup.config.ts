@@ -2,9 +2,10 @@ import { defineConfig } from "tsup";
 import { cpSync } from "node:fs";
 
 export default defineConfig([
-  // Library bundle
+  // Library bundle and federation sub-export (worldsim/federation).
+  // One config for both: `clean` deletes the type declarations written by any other config.
   {
-    entry: ["src/index.ts"],
+    entry: { index: "src/index.ts", "federation/index": "src/federation/index.ts" },
     format: ["cjs", "esm"],
     dts: true,
     sourcemap: true,
@@ -21,15 +22,6 @@ export default defineConfig([
     format: ["cjs"],
     outDir: "dist/cli",
     banner: { js: "#!/usr/bin/env node" },
-    sourcemap: true,
-    splitting: false,
-  },
-  // Federation sub-export (worldsim/federation)
-  {
-    entry: { index: "src/federation/index.ts" },
-    format: ["cjs", "esm"],
-    outDir: "dist/federation",
-    dts: true,
     sourcemap: true,
     splitting: false,
   },

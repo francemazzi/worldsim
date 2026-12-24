@@ -20,6 +20,9 @@ npm test
 # Keyless simulation against the build, with outbound network blocked
 npm run build && npm run test:smoke
 
+# Packed library installed in empty projects (requires the npm registry)
+npm run build && npm run test:package
+
 # Integration tests (requires LLM provider credentials)
 npm run test:integration
 
@@ -55,7 +58,7 @@ TypeScript code blocks are type-checked against the sources with `npm run docs:c
 
 ## Continuous Integration
 
-Every pull request runs [`ci.yml`](.github/workflows/ci.yml), without secrets: lint, type checks (sources, tests, examples and scripts), documentation snippets and site, then unit tests, build and the keyless simulation on Node 22, 24 and 26. Integration tests that need services or model credentials do not run there.
+Every pull request runs [`ci.yml`](.github/workflows/ci.yml), without secrets: lint, type checks (sources, tests, examples and scripts), documentation snippets and site, then unit tests, build, the keyless simulation and a clean installation of the package on Node 22, 24 and 26. Integration tests that need services or model credentials do not run there.
 
 ## Pull Request Guidelines
 

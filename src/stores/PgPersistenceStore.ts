@@ -1,6 +1,5 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, and, gte, lt, inArray, desc, sql } from "drizzle-orm";
-import pg from "pg";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Pool } from "pg";
 import type {
   PersistenceStore,
   PersistedAgentConfig,
@@ -14,22 +13,34 @@ import type {
 import type { MemoryEntry } from "../types/MemoryTypes.js";
 import type { AgentInternalState } from "../types/AgentTypes.js";
 import type { PrivacyConsentStatus, PrivacyDataCategory } from "../types/PrivacyTypes.js";
-import * as schema from "./schema/tables.js";
+import { loadOptionalDriver } from "./optionalDriver.js";
+import { createSchema } from "./schema/tables.js";
+
+type Schema = ReturnType<typeof createSchema>;
 
 export class PgPersistenceStore implements PersistenceStore {
-  private db: ReturnType<typeof drizzle>;
-  private pool: pg.Pool;
+  private readonly orm: typeof import("drizzle-orm");
+  private readonly schema: Schema;
+  private db: NodePgDatabase<Schema>;
+  private pool: Pool;
 
   constructor(connectionString = "postgresql://postgres:testpassword@localhost:5432/worldsim_test") {
-    this.pool = new pg.Pool({ connectionString });
-    this.db = drizzle(this.pool, { schema });
+    const { Pool } = loadOptionalDriver<typeof import("pg")>("pg", "PgPersistenceStore");
+    this.orm = loadOptionalDriver<typeof import("drizzle-orm")>("drizzle-orm", "PgPersistenceStore");
+    const { drizzle } = loadOptionalDriver<typeof import("drizzle-orm/node-postgres")>(
+      "drizzle-orm/node-postgres",
+      "PgPersistenceStore",
+    );
+    this.schema = createSchema();
+    this.pool = new Pool({ connectionString });
+    this.db = drizzle(this.pool, { schema: this.schema });
   }
 
   // --- Agent configs ---
 
   async saveAgentConfig(config: PersistedAgentConfig): Promise<void> {
     await this.db
-      .insert(schema.agentConfigs)
+      .insert(this.schema.agentConfigs)
       .values({
         id: config.id,
         worldId: config.worldId,
@@ -38,7 +49,7 @@ export class PgPersistenceStore implements PersistenceStore {
         updatedAt: config.updatedAt,
       })
       .onConflictDoUpdate({
-        target: [schema.agentConfigs.id, schema.agentConfigs.worldId],
+        target: [this.schema.agentConfigs.id, this.schema.agentConfigs.worldId],
         set: {
           config: config.config,
           updatedAt: config.updatedAt,
@@ -52,11 +63,11 @@ export class PgPersistenceStore implements PersistenceStore {
   ): Promise<PersistedAgentConfig | null> {
     const rows = await this.db
       .select()
-      .from(schema.agentConfigs)
+      .from(this.schema.agentConfigs)
       .where(
-        and(
-          eq(schema.agentConfigs.id, agentId),
-          eq(schema.agentConfigs.worldId, worldId),
+        this.orm.and(
+          this.orm.eq(this.schema.agentConfigs.id, agentId),
+          this.orm.eq(this.schema.agentConfigs.worldId, worldId),
         ),
       )
       .limit(1);
@@ -75,8 +86,8 @@ export class PgPersistenceStore implements PersistenceStore {
   async listAgentConfigs(worldId: string): Promise<PersistedAgentConfig[]> {
     const rows = await this.db
       .select()
-      .from(schema.agentConfigs)
-      .where(eq(schema.agentConfigs.worldId, worldId));
+      .from(this.schema.agentConfigs)
+      .where(this.orm.eq(this.schema.agentConfigs.worldId, worldId));
 
     return rows.map((row) => ({
       id: row.id,
@@ -92,7 +103,7 @@ export class PgPersistenceStore implements PersistenceStore {
   async saveMemoryEntry(
     entry: MemoryEntry & { worldId: string },
   ): Promise<void> {
-    await this.db.insert(schema.memoryEntries).values({
+    await this.db.insert(this.schema.memoryEntries).values({
       id: entry.id,
       agentId: entry.agentId,
       worldId: entry.worldId,
@@ -109,7 +120,7 @@ export class PgPersistenceStore implements PersistenceStore {
     entries: (MemoryEntry & { worldId: string })[],
   ): Promise<void> {
     if (entries.length === 0) return;
-    await this.db.insert(schema.memoryEntries).values(
+    await this.db.insert(this.schema.memoryEntries).values(
       entries.map((e) => ({
         id: e.id,
         agentId: e.agentId,
@@ -136,25 +147,25 @@ export class PgPersistenceStore implements PersistenceStore {
     },
   ): Promise<MemoryEntry[]> {
     const conditions = [
-      eq(schema.memoryEntries.agentId, agentId),
-      eq(schema.memoryEntries.worldId, worldId),
+      this.orm.eq(this.schema.memoryEntries.agentId, agentId),
+      this.orm.eq(this.schema.memoryEntries.worldId, worldId),
     ];
 
     if (opts?.since) {
-      conditions.push(gte(schema.memoryEntries.timestamp, opts.since));
+      conditions.push(this.orm.gte(this.schema.memoryEntries.timestamp, opts.since));
     }
     if (opts?.before) {
-      conditions.push(lt(schema.memoryEntries.timestamp, opts.before));
+      conditions.push(this.orm.lt(this.schema.memoryEntries.timestamp, opts.before));
     }
     if (opts?.types && opts.types.length > 0) {
-      conditions.push(inArray(schema.memoryEntries.type, opts.types));
+      conditions.push(this.orm.inArray(this.schema.memoryEntries.type, opts.types));
     }
 
     const baseQuery = this.db
       .select()
-      .from(schema.memoryEntries)
-      .where(and(...conditions))
-      .orderBy(desc(schema.memoryEntries.timestamp));
+      .from(this.schema.memoryEntries)
+      .where(this.orm.and(...conditions))
+      .orderBy(this.orm.desc(this.schema.memoryEntries.timestamp));
 
     const rows = opts?.limit != null
       ? await baseQuery.offset(opts?.offset ?? 0).limit(opts.limit)
@@ -174,18 +185,18 @@ export class PgPersistenceStore implements PersistenceStore {
   async deleteMemoryEntries(ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     await this.db
-      .delete(schema.memoryEntries)
-      .where(inArray(schema.memoryEntries.id, ids));
+      .delete(this.schema.memoryEntries)
+      .where(this.orm.inArray(this.schema.memoryEntries.id, ids));
   }
 
   async countMemoryEntries(agentId: string, worldId: string): Promise<number> {
     const result = await this.db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(schema.memoryEntries)
+      .select({ count: this.orm.sql<number>`count(*)::int` })
+      .from(this.schema.memoryEntries)
       .where(
-        and(
-          eq(schema.memoryEntries.agentId, agentId),
-          eq(schema.memoryEntries.worldId, worldId),
+        this.orm.and(
+          this.orm.eq(this.schema.memoryEntries.agentId, agentId),
+          this.orm.eq(this.schema.memoryEntries.worldId, worldId),
         ),
       );
     return result[0]?.count ?? 0;
@@ -194,7 +205,7 @@ export class PgPersistenceStore implements PersistenceStore {
   // --- State snapshots ---
 
   async saveStateSnapshot(snapshot: StateSnapshot): Promise<void> {
-    await this.db.insert(schema.stateSnapshots).values({
+    await this.db.insert(this.schema.stateSnapshots).values({
       id: snapshot.id,
       agentId: snapshot.agentId,
       worldId: snapshot.worldId,
@@ -210,14 +221,14 @@ export class PgPersistenceStore implements PersistenceStore {
   ): Promise<StateSnapshot | null> {
     const rows = await this.db
       .select()
-      .from(schema.stateSnapshots)
+      .from(this.schema.stateSnapshots)
       .where(
-        and(
-          eq(schema.stateSnapshots.agentId, agentId),
-          eq(schema.stateSnapshots.worldId, worldId),
+        this.orm.and(
+          this.orm.eq(this.schema.stateSnapshots.agentId, agentId),
+          this.orm.eq(this.schema.stateSnapshots.worldId, worldId),
         ),
       )
-      .orderBy(desc(schema.stateSnapshots.tick))
+      .orderBy(this.orm.desc(this.schema.stateSnapshots.tick))
       .limit(1);
 
     const row = rows[0];
@@ -239,14 +250,14 @@ export class PgPersistenceStore implements PersistenceStore {
   ): Promise<StateSnapshot[]> {
     const query = this.db
       .select()
-      .from(schema.stateSnapshots)
+      .from(this.schema.stateSnapshots)
       .where(
-        and(
-          eq(schema.stateSnapshots.agentId, agentId),
-          eq(schema.stateSnapshots.worldId, worldId),
+        this.orm.and(
+          this.orm.eq(this.schema.stateSnapshots.agentId, agentId),
+          this.orm.eq(this.schema.stateSnapshots.worldId, worldId),
         ),
       )
-      .orderBy(desc(schema.stateSnapshots.tick));
+      .orderBy(this.orm.desc(this.schema.stateSnapshots.tick));
 
     const rows = limit != null ? await query.limit(limit) : await query;
     return rows.map((row) => ({
@@ -262,7 +273,7 @@ export class PgPersistenceStore implements PersistenceStore {
   // --- Conversations ---
 
   async saveConversation(record: ConversationRecord): Promise<void> {
-    await this.db.insert(schema.conversations).values({
+    await this.db.insert(this.schema.conversations).values({
       id: record.id,
       worldId: record.worldId,
       tick: record.tick,
@@ -282,22 +293,22 @@ export class PgPersistenceStore implements PersistenceStore {
       limit?: number;
     },
   ): Promise<ConversationRecord[]> {
-    const conditions = [eq(schema.conversations.worldId, worldId)];
+    const conditions = [this.orm.eq(this.schema.conversations.worldId, worldId)];
 
     if (opts?.agentId) {
       conditions.push(
-        sql`(${schema.conversations.fromAgentId} = ${opts.agentId} OR ${schema.conversations.toAgentId} = ${opts.agentId})`,
+        this.orm.sql`(${this.schema.conversations.fromAgentId} = ${opts.agentId} OR ${this.schema.conversations.toAgentId} = ${opts.agentId})`,
       );
     }
     if (opts?.sinceTick != null) {
-      conditions.push(gte(schema.conversations.tick, opts.sinceTick));
+      conditions.push(this.orm.gte(this.schema.conversations.tick, opts.sinceTick));
     }
 
     const baseQuery = this.db
       .select()
-      .from(schema.conversations)
-      .where(and(...conditions))
-      .orderBy(desc(schema.conversations.timestamp));
+      .from(this.schema.conversations)
+      .where(this.orm.and(...conditions))
+      .orderBy(this.orm.desc(this.schema.conversations.timestamp));
 
     const rows = opts?.limit != null
       ? await baseQuery.limit(opts.limit)
@@ -317,7 +328,7 @@ export class PgPersistenceStore implements PersistenceStore {
   // --- Consolidated knowledge ---
 
   async saveKnowledge(knowledge: ConsolidatedKnowledge): Promise<void> {
-    await this.db.insert(schema.consolidatedKnowledge).values({
+    await this.db.insert(this.schema.consolidatedKnowledge).values({
       id: knowledge.id,
       agentId: knowledge.agentId,
       worldId: knowledge.worldId,
@@ -335,14 +346,14 @@ export class PgPersistenceStore implements PersistenceStore {
   ): Promise<ConsolidatedKnowledge[]> {
     const rows = await this.db
       .select()
-      .from(schema.consolidatedKnowledge)
+      .from(this.schema.consolidatedKnowledge)
       .where(
-        and(
-          eq(schema.consolidatedKnowledge.agentId, agentId),
-          eq(schema.consolidatedKnowledge.worldId, worldId),
+        this.orm.and(
+          this.orm.eq(this.schema.consolidatedKnowledge.agentId, agentId),
+          this.orm.eq(this.schema.consolidatedKnowledge.worldId, worldId),
         ),
       )
-      .orderBy(desc(schema.consolidatedKnowledge.importance));
+      .orderBy(this.orm.desc(this.schema.consolidatedKnowledge.importance));
 
     return rows.map((row) => ({
       id: row.id,
@@ -359,15 +370,15 @@ export class PgPersistenceStore implements PersistenceStore {
   async deleteKnowledge(ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     await this.db
-      .delete(schema.consolidatedKnowledge)
-      .where(inArray(schema.consolidatedKnowledge.id, ids));
+      .delete(this.schema.consolidatedKnowledge)
+      .where(this.orm.inArray(this.schema.consolidatedKnowledge.id, ids));
   }
 
   // --- Privacy consent & policy audit ---
 
   async upsertConsent(record: PrivacyConsentRecord): Promise<void> {
     await this.db
-      .insert(schema.privacyConsents)
+      .insert(this.schema.privacyConsents)
       .values({
         id: record.id,
         worldId: record.worldId,
@@ -381,7 +392,7 @@ export class PgPersistenceStore implements PersistenceStore {
         updatedAt: record.updatedAt,
       })
       .onConflictDoUpdate({
-        target: [schema.privacyConsents.id],
+        target: [this.schema.privacyConsents.id],
         set: {
           worldId: record.worldId,
           subjectId: record.subjectId,
@@ -402,15 +413,15 @@ export class PgPersistenceStore implements PersistenceStore {
   ): Promise<PrivacyConsentRecord | null> {
     const rows = await this.db
       .select()
-      .from(schema.privacyConsents)
+      .from(this.schema.privacyConsents)
       .where(
-        and(
-          eq(schema.privacyConsents.worldId, worldId),
-          eq(schema.privacyConsents.subjectId, subjectId),
-          eq(schema.privacyConsents.category, category),
+        this.orm.and(
+          this.orm.eq(this.schema.privacyConsents.worldId, worldId),
+          this.orm.eq(this.schema.privacyConsents.subjectId, subjectId),
+          this.orm.eq(this.schema.privacyConsents.category, category),
         ),
       )
-      .orderBy(desc(schema.privacyConsents.updatedAt))
+      .orderBy(this.orm.desc(this.schema.privacyConsents.updatedAt))
       .limit(1);
     const row = rows[0];
     if (!row) return null;
@@ -437,22 +448,22 @@ export class PgPersistenceStore implements PersistenceStore {
       limit?: number;
     },
   ): Promise<PrivacyConsentRecord[]> {
-    const conditions = [eq(schema.privacyConsents.worldId, worldId)];
+    const conditions = [this.orm.eq(this.schema.privacyConsents.worldId, worldId)];
     if (opts?.subjectId) {
-      conditions.push(eq(schema.privacyConsents.subjectId, opts.subjectId));
+      conditions.push(this.orm.eq(this.schema.privacyConsents.subjectId, opts.subjectId));
     }
     if (opts?.category) {
-      conditions.push(eq(schema.privacyConsents.category, opts.category));
+      conditions.push(this.orm.eq(this.schema.privacyConsents.category, opts.category));
     }
     if (opts?.status) {
-      conditions.push(eq(schema.privacyConsents.status, opts.status));
+      conditions.push(this.orm.eq(this.schema.privacyConsents.status, opts.status));
     }
 
     const base = this.db
       .select()
-      .from(schema.privacyConsents)
-      .where(and(...conditions))
-      .orderBy(desc(schema.privacyConsents.updatedAt));
+      .from(this.schema.privacyConsents)
+      .where(this.orm.and(...conditions))
+      .orderBy(this.orm.desc(this.schema.privacyConsents.updatedAt));
     const rows = opts?.limit != null ? await base.limit(opts.limit) : await base;
     return rows.map((row) => ({
       id: row.id,
@@ -469,7 +480,7 @@ export class PgPersistenceStore implements PersistenceStore {
   }
 
   async savePolicyAudit(record: PrivacyPolicyAuditRecord): Promise<void> {
-    await this.db.insert(schema.privacyPolicyAudits).values({
+    await this.db.insert(this.schema.privacyPolicyAudits).values({
       id: record.id,
       worldId: record.worldId,
       agentId: record.agentId,
@@ -492,21 +503,21 @@ export class PgPersistenceStore implements PersistenceStore {
       limit?: number;
     },
   ): Promise<PrivacyPolicyAuditRecord[]> {
-    const conditions = [eq(schema.privacyPolicyAudits.worldId, worldId)];
+    const conditions = [this.orm.eq(this.schema.privacyPolicyAudits.worldId, worldId)];
     if (opts?.agentId) {
-      conditions.push(eq(schema.privacyPolicyAudits.agentId, opts.agentId));
+      conditions.push(this.orm.eq(this.schema.privacyPolicyAudits.agentId, opts.agentId));
     }
     if (opts?.category) {
-      conditions.push(eq(schema.privacyPolicyAudits.category, opts.category));
+      conditions.push(this.orm.eq(this.schema.privacyPolicyAudits.category, opts.category));
     }
     if (opts?.decision) {
-      conditions.push(eq(schema.privacyPolicyAudits.decision, opts.decision));
+      conditions.push(this.orm.eq(this.schema.privacyPolicyAudits.decision, opts.decision));
     }
     const base = this.db
       .select()
-      .from(schema.privacyPolicyAudits)
-      .where(and(...conditions))
-      .orderBy(desc(schema.privacyPolicyAudits.timestamp));
+      .from(this.schema.privacyPolicyAudits)
+      .where(this.orm.and(...conditions))
+      .orderBy(this.orm.desc(this.schema.privacyPolicyAudits.timestamp));
     const rows = opts?.limit != null ? await base.limit(opts.limit) : await base;
     return rows.map((row) => ({
       id: row.id,
@@ -528,24 +539,24 @@ export class PgPersistenceStore implements PersistenceStore {
   ): Promise<AgentStorageUsage> {
     const [memoryCount, snapshotCount, conversationCount, knowledgeCount, bytesResult] = await Promise.all([
       this.db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(schema.memoryEntries)
-        .where(and(eq(schema.memoryEntries.agentId, agentId), eq(schema.memoryEntries.worldId, worldId))),
+        .select({ count: this.orm.sql<number>`count(*)::int` })
+        .from(this.schema.memoryEntries)
+        .where(this.orm.and(this.orm.eq(this.schema.memoryEntries.agentId, agentId), this.orm.eq(this.schema.memoryEntries.worldId, worldId))),
       this.db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(schema.stateSnapshots)
-        .where(and(eq(schema.stateSnapshots.agentId, agentId), eq(schema.stateSnapshots.worldId, worldId))),
+        .select({ count: this.orm.sql<number>`count(*)::int` })
+        .from(this.schema.stateSnapshots)
+        .where(this.orm.and(this.orm.eq(this.schema.stateSnapshots.agentId, agentId), this.orm.eq(this.schema.stateSnapshots.worldId, worldId))),
       this.db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(schema.conversations)
-        .where(and(
-          eq(schema.conversations.worldId, worldId),
-          sql`(${schema.conversations.fromAgentId} = ${agentId} OR ${schema.conversations.toAgentId} = ${agentId})`,
+        .select({ count: this.orm.sql<number>`count(*)::int` })
+        .from(this.schema.conversations)
+        .where(this.orm.and(
+          this.orm.eq(this.schema.conversations.worldId, worldId),
+          this.orm.sql`(${this.schema.conversations.fromAgentId} = ${agentId} OR ${this.schema.conversations.toAgentId} = ${agentId})`,
         )),
       this.db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(schema.consolidatedKnowledge)
-        .where(and(eq(schema.consolidatedKnowledge.agentId, agentId), eq(schema.consolidatedKnowledge.worldId, worldId))),
+        .select({ count: this.orm.sql<number>`count(*)::int` })
+        .from(this.schema.consolidatedKnowledge)
+        .where(this.orm.and(this.orm.eq(this.schema.consolidatedKnowledge.agentId, agentId), this.orm.eq(this.schema.consolidatedKnowledge.worldId, worldId))),
       this.pool.query(
         `
           select (
@@ -581,32 +592,32 @@ export class PgPersistenceStore implements PersistenceStore {
     consents: number;
   }> {
     const memoryEntries = await this.db
-      .delete(schema.memoryEntries)
-      .where(and(eq(schema.memoryEntries.agentId, agentId), eq(schema.memoryEntries.worldId, worldId)))
-      .returning({ id: schema.memoryEntries.id });
+      .delete(this.schema.memoryEntries)
+      .where(this.orm.and(this.orm.eq(this.schema.memoryEntries.agentId, agentId), this.orm.eq(this.schema.memoryEntries.worldId, worldId)))
+      .returning({ id: this.schema.memoryEntries.id });
     const stateSnapshots = await this.db
-      .delete(schema.stateSnapshots)
-      .where(and(eq(schema.stateSnapshots.agentId, agentId), eq(schema.stateSnapshots.worldId, worldId)))
-      .returning({ id: schema.stateSnapshots.id });
+      .delete(this.schema.stateSnapshots)
+      .where(this.orm.and(this.orm.eq(this.schema.stateSnapshots.agentId, agentId), this.orm.eq(this.schema.stateSnapshots.worldId, worldId)))
+      .returning({ id: this.schema.stateSnapshots.id });
     const conversations = await this.db
-      .delete(schema.conversations)
-      .where(and(
-        eq(schema.conversations.worldId, worldId),
-        sql`(${schema.conversations.fromAgentId} = ${agentId} OR ${schema.conversations.toAgentId} = ${agentId})`,
+      .delete(this.schema.conversations)
+      .where(this.orm.and(
+        this.orm.eq(this.schema.conversations.worldId, worldId),
+        this.orm.sql`(${this.schema.conversations.fromAgentId} = ${agentId} OR ${this.schema.conversations.toAgentId} = ${agentId})`,
       ))
-      .returning({ id: schema.conversations.id });
+      .returning({ id: this.schema.conversations.id });
     const consolidatedKnowledge = await this.db
-      .delete(schema.consolidatedKnowledge)
-      .where(and(eq(schema.consolidatedKnowledge.agentId, agentId), eq(schema.consolidatedKnowledge.worldId, worldId)))
-      .returning({ id: schema.consolidatedKnowledge.id });
+      .delete(this.schema.consolidatedKnowledge)
+      .where(this.orm.and(this.orm.eq(this.schema.consolidatedKnowledge.agentId, agentId), this.orm.eq(this.schema.consolidatedKnowledge.worldId, worldId)))
+      .returning({ id: this.schema.consolidatedKnowledge.id });
     const policyAudits = await this.db
-      .delete(schema.privacyPolicyAudits)
-      .where(and(eq(schema.privacyPolicyAudits.agentId, agentId), eq(schema.privacyPolicyAudits.worldId, worldId)))
-      .returning({ id: schema.privacyPolicyAudits.id });
+      .delete(this.schema.privacyPolicyAudits)
+      .where(this.orm.and(this.orm.eq(this.schema.privacyPolicyAudits.agentId, agentId), this.orm.eq(this.schema.privacyPolicyAudits.worldId, worldId)))
+      .returning({ id: this.schema.privacyPolicyAudits.id });
     const consents = await this.db
-      .delete(schema.privacyConsents)
-      .where(and(eq(schema.privacyConsents.subjectId, agentId), eq(schema.privacyConsents.worldId, worldId)))
-      .returning({ id: schema.privacyConsents.id });
+      .delete(this.schema.privacyConsents)
+      .where(this.orm.and(this.orm.eq(this.schema.privacyConsents.subjectId, agentId), this.orm.eq(this.schema.privacyConsents.worldId, worldId)))
+      .returning({ id: this.schema.privacyConsents.id });
 
     return {
       memoryEntries: memoryEntries.length,

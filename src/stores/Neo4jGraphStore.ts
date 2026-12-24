@@ -1,4 +1,5 @@
-import neo4j, { type Driver } from "neo4j-driver";
+import type { Driver } from "neo4j-driver";
+import { loadOptionalDriver } from "./optionalDriver.js";
 import type {
   GraphStore,
   Relationship,
@@ -7,6 +8,7 @@ import type {
 } from "../types/GraphTypes.js";
 
 export class Neo4jGraphStore implements GraphStore {
+  private readonly neo4j: typeof import("neo4j-driver");
   private driver: Driver;
 
   constructor(
@@ -14,7 +16,8 @@ export class Neo4jGraphStore implements GraphStore {
     user = "neo4j",
     password = "testpassword",
   ) {
-    this.driver = neo4j.driver(uri, neo4j.auth.basic(user, password));
+    this.neo4j = loadOptionalDriver<typeof import("neo4j-driver")>("neo4j-driver", "Neo4jGraphStore");
+    this.driver = this.neo4j.driver(uri, this.neo4j.auth.basic(user, password));
   }
 
   async addRelationship(rel: Relationship): Promise<void> {
@@ -31,9 +34,9 @@ export class Neo4jGraphStore implements GraphStore {
           to: rel.to,
           type: rel.type,
           strength: rel.strength,
-          since: neo4j.int(rel.since),
+          since: this.neo4j.int(rel.since),
           lastInteraction: rel.lastInteraction != null
-            ? neo4j.int(rel.lastInteraction)
+            ? this.neo4j.int(rel.lastInteraction)
             : null,
           metadata: JSON.stringify(rel.metadata ?? {}),
         },
@@ -60,7 +63,7 @@ export class Neo4jGraphStore implements GraphStore {
       }
       if (updates.lastInteraction != null) {
         setClauses.push("r.lastInteraction = $lastInteraction");
-        params.lastInteraction = neo4j.int(updates.lastInteraction);
+        params.lastInteraction = this.neo4j.int(updates.lastInteraction);
       }
       if (updates.metadata) {
         setClauses.push("r.metadata = $metadata");

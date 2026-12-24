@@ -26,6 +26,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:smoke": "tsx scripts/smoke-simulation.mts",
+    "test:package": "tsx scripts/test-package.mts",
     "test:integration": "dotenv -e .env -- vitest run --config vitest.integration.config.ts",
     "test:integration:emergence": "dotenv -e .env -- vitest run --config vitest.integration.config.ts tests/integration/emergence-cross-vendor.integration.test.ts",
     "emergence:chart": "dotenv -e .env -- tsx scripts/generate-emergence-chart.ts --run",
