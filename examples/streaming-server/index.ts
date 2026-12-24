@@ -49,7 +49,7 @@ for (let i = 0; i < 3; i++) {
     systemPrompt: `Sei una persona con personalità ${personalities[i]}.`,
     profile: {
       name: `Persona ${i}`,
-      personality: [personalities[i]],
+      personality: [personalities[i]!],
       goals: ["Esplorare il mondo", "Interagire con gli altri"],
     },
   });

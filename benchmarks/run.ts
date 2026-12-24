@@ -11,7 +11,6 @@ import {
   createBenchEngine,
   InstrumentedLLMAdapter,
   formatMs,
-  formatMB,
   formatTokens,
   formatCost,
   percentile,

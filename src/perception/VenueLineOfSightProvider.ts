@@ -1,5 +1,4 @@
 import type { LocationIndex } from "../location/LocationIndex.js";
-import type { Percept } from "../types/PerceptionTypes.js";
 import type { PerceptionFilter } from "../types/PerceptionTypes.js";
 
 export interface VenueLineOfSightOptions {

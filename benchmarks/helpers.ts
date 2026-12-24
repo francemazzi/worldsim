@@ -2,7 +2,7 @@ import type { AgentMessage } from "../src/types/AgentTypes.js";
 import type { AgentTool } from "../src/types/PluginTypes.js";
 import type { LLMAdapter, LLMResponse, ChatOptions } from "../src/llm/LLMAdapter.js";
 import { WorldEngine } from "../src/engine/WorldEngine.js";
-import type { WorldConfig, LLMConfig } from "../src/types/WorldTypes.js";
+import type { WorldConfig } from "../src/types/WorldTypes.js";
 import { InMemoryGraphStore } from "../tests/helpers/InMemoryGraphStore.js";
 import { InMemoryMemoryStore } from "../tests/helpers/InMemoryMemoryStore.js";
 

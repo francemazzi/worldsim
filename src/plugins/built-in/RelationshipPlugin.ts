@@ -269,7 +269,6 @@ export class RelationshipPlugin implements WorldSimPlugin {
           if (!meta) return;
           const witnesses = new Set(meta.socialWitnesses ?? []);
           witnesses.add(witness);
-          const isMutual = meta.status === "mutual";
           const bothMutual = meta1?.status === "mutual" && meta2?.status === "mutual";
 
           const updatedMeta: RelationshipMeta = {
@@ -448,8 +447,6 @@ export class RelationshipPlugin implements WorldSimPlugin {
     graphStore: GraphStore,
   ): Promise<void> {
     for (const { from, to, type } of initialRelationships) {
-      const typeDef = this.typeRegistry.get(type);
-
       const meta: RelationshipMeta = {
         status: "validated",
         declaredBy: [from, to],

@@ -356,5 +356,5 @@ radius so face-to-face conversations stay local.
 
 - [Architecture overview](./architecture.md)
 - [Plugin authoring](./plugins.md)
-- [Evaluation scenarios](../evaluation/README.md)
-- [`examples/realistic-village/`](../examples/realistic-village/)
+- [Evaluation scenarios](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md)
+- [`examples/realistic-village/`](https://github.com/francemazzi/worldsim/tree/main/examples/realistic-village)

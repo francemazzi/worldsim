@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "types": ["node"],
+    "paths": {
+      "worldsim": ["./src/index.ts"],
+      "worldsim/federation": ["./src/federation/index.ts"]
+    }
+  },
+  "include": ["src", "tests", "scripts", "examples", "evaluation", "benchmarks", "*.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -106,7 +106,7 @@ export class TokenBudgetTracker {
    * Resets all counters for all agents at tick boundary.
    */
   resetAllTicks(currentTick: number, hourPeriod: number = 60): void {
-    for (const [agentId, usage] of this.usage) {
+    for (const usage of this.usage.values()) {
       usage.tickTokens = 0;
       usage.tickRequests = 0;
       usage.lastResetTick = currentTick;

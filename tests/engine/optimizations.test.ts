@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
 import { CircularBuffer } from "../../src/engine/CircularBuffer.js";
 import { ResponseCache } from "../../src/llm/ResponseCache.js";

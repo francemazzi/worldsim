@@ -146,7 +146,7 @@ export class ConversationManager {
    * Advances the turn to the next participant after the current speaker.
    * Round-robin among participants.
    */
-  advanceTurn(conversationId: string, speakerId: string, currentTick: number): void {
+  advanceTurn(conversationId: string, speakerId: string, _currentTick: number): void {
     const conv = this.conversations.get(conversationId);
     if (!conv || conv.status === "ended") return;
     if (conv.currentSpeakerId !== speakerId) return;

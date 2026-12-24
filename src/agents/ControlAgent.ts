@@ -104,7 +104,7 @@ export class ControlAgent extends BaseAgent {
     }
   }
 
-  async tick(ctx: WorldContext, rules: RulesContext): Promise<AgentAction[]> {
+  async tick(ctx: WorldContext, _rules: RulesContext): Promise<AgentAction[]> {
     if (this.shouldSkipTick()) return [];
 
     return [

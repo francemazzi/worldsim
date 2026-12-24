@@ -22,6 +22,7 @@ import {
   PERCEPTION_SCENARIOS,
 } from "./run-evaluation.js";
 import { hasLlmApiKey } from "../src/llm/resolveLlmEnv.js";
+import type { InteractionConfig } from "../src/types/WorldTypes.js";
 import type { SimulationReport } from "../src/types/ReportTypes.js";
 import { computePerceptionInsights } from "../src/analysis/narrative.js";
 
@@ -178,7 +179,7 @@ async function main(): Promise<void> {
             { channel: "sound", radiusKm: 0.05 },
             { channel: "language", languages: ["it"] },
           ],
-        } as const);
+        } satisfies InteractionConfig);
 
   await runScenario(scenarioName, {
     ...(perceptionInteraction ? { interaction: perceptionInteraction } : {}),

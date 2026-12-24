@@ -17,6 +17,9 @@ npm run build
 # Unit tests
 npm test
 
+# Keyless simulation against the build, with outbound network blocked
+npm run build && npm run test:smoke
+
 # Integration tests (requires LLM provider credentials)
 npm run test:integration
 
@@ -40,13 +43,19 @@ npm run docs:build    # production build (required before merging docs changes)
 npm run docs:preview  # preview the production build locally
 ```
 
-When you change files under `docs/`, run `npm run docs:build` to verify the site builds without errors before opening a PR.
+When you change files under `docs/`, run `npm run docs:build` to verify the site builds without errors before opening a PR. Dead links fail the build.
+
+TypeScript code blocks are type-checked against the sources with `npm run docs:check`. Mark a block that is not meant to compile with `` ```ts no-check ``.
 
 ## Code Style
 
 - TypeScript strict mode is enabled; do not weaken it.
-- Run `npx eslint .` before submitting. CI will enforce it.
+- Run `npm run lint` and `npm run typecheck` before submitting. CI enforces both.
 - Avoid unnecessary comments. Let types and names speak.
+
+## Continuous Integration
+
+Every pull request runs [`ci.yml`](.github/workflows/ci.yml), without secrets: lint, type checks (sources, tests, examples and scripts), documentation snippets and site, then unit tests, build and the keyless simulation on Node 22, 24 and 26. Integration tests that need services or model credentials do not run there.
 
 ## Pull Request Guidelines
 

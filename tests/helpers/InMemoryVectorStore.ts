@@ -32,10 +32,6 @@ export class InMemoryVectorStore implements VectorStore {
   }
 
   async search(query: VectorQuery): Promise<VectorSearchResult[]> {
-    const queryEmbedding = query.embedding ?? query.text
-      ? undefined
-      : undefined;
-
     if (!query.embedding) {
       // Without an embedding we cannot perform similarity search.
       // Return empty — callers should embed via EmbeddingAdapter first.

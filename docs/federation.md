@@ -75,7 +75,7 @@ optionally provides a directory and a travel map.
 
 ## Type surface (Phase 0)
 
-The full type vocabulary lives under [`src/federation/`](../src/federation/)
+The full type vocabulary lives under [`src/federation/`](https://github.com/francemazzi/worldsim/tree/main/src/federation)
 and is re-exported in two places:
 
 - `import type { FederatedAgentId, ... } from "worldsim";` — convenience.

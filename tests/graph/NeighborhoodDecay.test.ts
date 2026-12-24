@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { NeighborhoodManager } from "../../src/graph/NeighborhoodManager.js";
 import { InMemoryGraphStore } from "../../src/stores/InMemoryGraphStore.js";
-import type { Relationship } from "../../src/types/GraphTypes.js";
 import type { RelationshipMeta } from "../../src/plugins/built-in/RelationshipPlugin.js";
 
 function makeMeta(status: RelationshipMeta["status"]): Record<string, unknown> {

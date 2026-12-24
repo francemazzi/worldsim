@@ -22,6 +22,7 @@ describe("TickContextLoader active needs idle gate", () => {
       goals: [],
       beliefs: {},
       knowledge: {},
+      custom: {},
     });
     expect(idle).toBe(false);
   });

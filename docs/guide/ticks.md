@@ -63,9 +63,11 @@ The scenario uses the tick counter as a **narrative timeline**:
 - **Tick 10** — the `on("tick", …)` handler fires the policy trigger:
 
   ```typescript
+  const { atTick, announcement } = scenario.trigger;
+
   world.on("tick", (tick) => {
-    if (tick === triggerTick && announcement) {
-      console.log(`POLICY TRIGGER — Tick ${tick}`);
+    if (tick === atTick) {
+      console.log(`POLICY TRIGGER — Tick ${tick}: ${announcement}`);
     }
   });
   ```

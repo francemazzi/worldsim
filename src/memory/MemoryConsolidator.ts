@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { MemoryStore, MemoryEntry } from "../types/MemoryTypes.js";
-import type { PersistenceStore, ConsolidatedKnowledge } from "../types/PersistenceTypes.js";
+import type { PersistenceStore } from "../types/PersistenceTypes.js";
 import type { VectorStore } from "../types/VectorTypes.js";
 import type {
   ConsolidationConfig,

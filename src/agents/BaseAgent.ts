@@ -19,7 +19,6 @@ import type {
   AgentAction,
   AgentStatus,
   AgentControlEvent,
-  AgentMessage,
   AgentProfile,
   AgentInternalState,
 } from "../types/AgentTypes.js";
@@ -27,11 +26,9 @@ import type { WorldContext, WorldEvent } from "../types/WorldTypes.js";
 import type { RulesContext, Rule } from "../types/RulesTypes.js";
 import type { MemoryStore, MemoryEntry } from "../types/MemoryTypes.js";
 import type { GraphStore, Relationship } from "../types/GraphTypes.js";
-import type { VectorStore, EmbeddingAdapter } from "../types/VectorTypes.js";
-import type { PersistenceStore, ConsolidatedKnowledge } from "../types/PersistenceTypes.js";
+import type { ConsolidatedKnowledge } from "../types/PersistenceTypes.js";
 import type { Message } from "../messaging/Message.js";
 import type { BrainMemory } from "../memory/BrainMemory.js";
-import type { ActivitySchedule, TokenBudget } from "../types/ScheduleTypes.js";
 import { ActivityScheduler } from "../scheduling/ActivityScheduler.js";
 import { TokenBudgetTracker } from "../scheduling/TokenBudgetTracker.js";
 import type { TokenBudgetResult } from "../scheduling/TokenBudgetTracker.js";

@@ -17,7 +17,7 @@ const assetStore = new InMemoryAssetStore();
 const locationIndex = new LocationIndex();
 
 const engine = new WorldEngine({
-  /* ...llm, stores... */
+  llm,
   assetStore,
   // Default policy allows walking within 1.5 km, requires a vehicle beyond.
   walkingRadiusMeters: 1500,

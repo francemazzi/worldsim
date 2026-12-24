@@ -112,7 +112,6 @@ function loadScenarioFile(scenarioName: string): ScenarioConfig {
 
 function resolveRulePaths(
   scenarioName: string,
-  scenario: ScenarioConfig,
 ): { json?: string[]; pdf?: string[] } {
   const scenarioDir = join(SCENARIOS_DIR, scenarioName);
 
@@ -173,7 +172,7 @@ async function runScenario(
   console.log(`${"=".repeat(70)}\n`);
 
   const scenario = loadScenarioFile(scenarioName);
-  const rulesPath = resolveRulePaths(scenarioName, scenario);
+  const rulesPath = resolveRulePaths(scenarioName);
 
   console.log(`  Name:    ${scenario.name}`);
   console.log(`  Agents:  ${scenario.agents.length}`);
@@ -325,7 +324,7 @@ async function main(): Promise<void> {
   let scenariosToRun: string[];
 
   if (args.length > 0) {
-    const requested = args[0];
+    const requested = args[0] ?? "";
     if (!SCENARIO_NAMES.includes(requested as ScenarioName)) {
       console.error(
         `Unknown scenario: "${requested}"\nAvailable: ${SCENARIO_NAMES.join(", ")}`,
