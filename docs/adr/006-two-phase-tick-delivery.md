@@ -1,0 +1,32 @@
+# ADR 006 — Deliver messages through a two-phase tick
+
+- **Status**: Accepted
+- **Date**: 2026-12-24
+- **Supersedes**: —
+- **Related**: RM-004, AUD-001, AUD-023, AUD-010
+
+## Context
+
+In legacy mode, the default, `MessageBus.newTick` deletes the previous tick's messages and agents read only the current tick. All agents run in parallel, so with default settings nobody has spoken yet when an agent reads its inbox. In probe 1, 12 of 12 prompts contained no message from another agent. With sequential execution, later agents hear earlier ones, never the reverse. SMS and call notices use the same bus and are lost the same way.
+
+Perception mode retains two ticks of stimuli, so there speech does arrive on the next tick.
+
+## Options
+
+1. **Keep same-tick delivery and document it.** No change, but conversations depend on array order and LLM latency.
+2. **Two-phase tick.** During tick *t* every agent reads a frozen inbox of what was sent in *t − 1*, and writes go to *t + 1*. Order and latency stop mattering. Replies take one tick.
+3. **Per-agent inbox with a read cursor.** Messages stay until read. Also handles agents that skip ticks, but needs limits on inbox size and age.
+
+## Decision
+
+Option 2 for delivery, with the cursor from option 3 for agents that were inactive. Use the same rule for messages, stimuli, SMS and calls. Multi-turn exchanges inside one tick remain possible only through an explicit conversation API.
+
+## Consequences
+
+- Same inputs give the same prompts whatever the concurrency, which ADR 009 needs.
+- Existing legacy runs change behaviour: agents start to hear each other. It ships as the default in version 2.0, not behind a flag in 1.x (this settles OQ-003).
+- The "agents with pending messages run first" rule in `TickOrchestrator` starts to work.
+
+## Done when
+
+- A test shows that every agent receives the messages addressed to it exactly once, for concurrency 1 and 100 and for shuffled latencies.

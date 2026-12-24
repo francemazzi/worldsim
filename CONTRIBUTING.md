@@ -50,6 +50,13 @@ When you change files under `docs/`, run `npm run docs:build` to verify the site
 
 TypeScript code blocks are type-checked against the sources with `npm run docs:check`. Mark a block that is not meant to compile with `` ```ts no-check ``.
 
+## Decisions, Roadmap and Audits
+
+- [Roadmap](docs/ROADMAP.md): planned work, with the reason and the "done when" of each item. Update the status in your PR.
+- [Decision register](docs/DECISIONS.md): what is decided, proposed or open.
+- [ADR guide](docs/adr/README.md): when a change needs an Architecture Decision Record, and how to write one.
+- [Audits](docs/audits/2026-12-audit.md): dated snapshots, not updated afterwards.
+
 ## Code Style
 
 - TypeScript strict mode is enabled; do not weaken it.

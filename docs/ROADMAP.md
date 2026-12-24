@@ -1,36 +1,110 @@
 # WorldSim Roadmap
 
-## Phase 1 -- Core Foundation (Done)
+What we plan to work on, why, and how we will know it is done.
 
-- WorldEngine simulation loop
-- PersonAgent with LLM-backed personality and memory
-- ControlAgent for multi-agent orchestration
-- Plugin system
-- Rules engine
-- Persistence: Redis memory store, Neo4j graph store, PostgreSQL via Drizzle
+- **Decisions** behind these items: [decision register](./DECISIONS.md)
+- **Evidence** (`AUD-nnn`): [December 2026 audit](./audits/2026-12-audit.md)
+- **Competitors and literature**: [landscape review](./research/landscape-2026-12.md)
 
-## Phase 2 -- Observability and Tooling (Done)
+*Last reviewed: 2026-12-24, against `9e276d4` (1.5.0 plus PR #9); statuses updated at `1b09169`.* The order below is a proposal until the maintainer confirms it.
 
-- Real-time streaming via Socket.IO
-- Studio dashboard for live agent visualization
-- CLI for simulation management
-- Benchmark suite for latency and throughput
+GitHub also has a finer list of issues with suggested releases, from a separate technical review: [issue 71](https://github.com/francemazzi/worldsim/issues/71). The two lists are not fully mapped to each other yet.
 
-## Phase 3 -- Evaluation and Community (Current)
+## Where we are
 
-- YAML-based evaluation scenarios
-- Automated report generation (Markdown and JSON)
-- Scenario loader and runner
-- Community templates, contributing guide, issue templates
+The engine, perception layer, plugins, stores, Studio, reports and first federation phases exist and have unit tests. Several of them do not yet deliver what the docs promise when a simulation runs. The plan is therefore:
 
-## Phase 4 -- Replay and Comparison (Next)
+1. **Now**: make existing promises true and safe.
+2. **Next**: make results reproducible and measurable.
+3. **Later**: add the capabilities that set WorldSim apart.
 
-- Deterministic replay of past simulation runs
-- Side-by-side run comparison with diff views
-- Advanced visualizations (relationship graphs, mood timelines)
+**Size**: S, M or L, relative to each other. **Status**: `todo`, `doing`, `blocked`, `done`.
 
-## Phase 5 -- Platform (Future)
+## Now — correct, honest, safe
 
-- Hosted demo sandbox for trying WorldSim without local setup
-- SDK for building custom UIs on top of WorldSim
-- Multi-world federation: connect independent simulations
+| ID | Item | Why | Needs | Size | Status | Done when |
+|---|---|---|---|---|---|---|
+| RM-001 | Import works after a plain install | AUD-004, [issue 46](https://github.com/francemazzi/worldsim/issues/46) | — | S | done | An empty project installs the package and imports it without optional drivers |
+| RM-002 | CI on pull requests, working lint | AUD-040, AUD-041, [issue 44](https://github.com/francemazzi/worldsim/issues/44) | ADR 015 | S | done | Typecheck, lint, tests, build and the install check run on every pull request |
+| RM-003 | Secure defaults for Studio, streaming, federation and control events | AUD-030, AUD-031, AUD-032 | ADR 016, OQ-006 | M | todo | Unauthenticated, foreign and forged requests are refused in tests, and `SECURITY.md` exists |
+| RM-004 | Agents reliably hear each other | AUD-001, AUD-023 | ADR 006 (ships in 2.0) | M | todo | Each message is delivered exactly once at any concurrency or latency |
+| RM-005 | Interventions reach agents, in every runner | AUD-002, AUD-008 | ADR 008 | M | todo | The announcement and rule appear in the prompts of the right agents, at the right tick; the demo shows it |
+| RM-006 | Governance that enforces | AUD-003 | ADR 007 (ships in 2.0), RM-004 | L | todo | A blocked action is absent from prompts, memory and state; a stop request works |
+| RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014 | ADR 011 | S | todo | One test per action type and one for `senses: []` |
+| RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, OQ-005 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
+| RM-009 | Safe pause, resume and failure | AUD-021, AUD-022 | — | S | todo | Only one tick loop can exist; a failed run ends in a clear state and still runs its cleanup |
+
+**Version 2.0** contains, as decided so far:
+
+- the changes in default behaviour: message delivery (RM-004), enforcing governance (RM-006) and English prompts (RM-016);
+- replay (RM-010), checkpoints (RM-037), forks (RM-033), branch comparison, also in Studio (RM-034), and the irrigation demo (RM-042).
+
+Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004, RM-005, RM-007 and RM-006.
+
+## Next — reproducible and measurable
+
+| ID | Item | Why | Needs | Size | Status | Done when |
+|---|---|---|---|---|---|---|
+| RM-010 | Seeds, stable IDs, record and replay, run manifest | AUD-010 | ADR 009, RM-004 | L | todo | Replaying a recording gives the same event log with no model calls |
+| RM-011 | Evaluation harness with repeated runs, controls, baselines and assertions | AUD-009, AUD-005, [issue #10](https://github.com/francemazzi/worldsim/issues/10) | ADR 010, RM-005 | L | todo | Reports show intervals; the cross-vendor study balances models across roles; perception has an ablation |
+| RM-012 | Metrics that mean what they say | AUD-006 | ADR 010, RM-007 | M | todo | Links stated by the model and links inferred by the engine are counted apart; a chain of unrelated messages scores low |
+| RM-013 | Working benchmarks with published numbers | AUD-007 | ADR 010 | M | todo | A tiered table lists agents, ticks, latency, tokens and cost, with mock and real models separate |
+| RM-014 | Attention that skips model calls | AUD-012 | ADR 011, RM-007 | M | todo | Nothing attended means no call; the saving is reported; the default interval for agents with goals is backed by measurements |
+| RM-015 | Integration tests against real stores | AUD-042, AUD-024 | ADR 015, RM-002 | M | todo | Tests import the shipped stores, and a missing service fails the job |
+| RM-016 | Prompt locale packs | AUD-045 | ADR 012 (ships in 2.0) | M | todo | `en` and `it` are complete; no mixed-language prompts |
+| RM-017 | Traceable releases | AUD-043 | ADR 015 | S | todo | Tag, version and changelog agree on every release |
+| RM-018 | Validated agent state | AUD-016 | — | S | todo | Out-of-range or mistyped values are clamped or refused, and logged |
+| RM-019 | Docs checked against the code | AUD-044, AUD-046 | RM-002 | M | doing | Snippets compile in CI, dead links fail the build, the Docker image starts |
+| RM-020 | Privacy checks before execution | AUD-033 | ADR 007, RM-006 | M | todo | Without consent, nothing is executed, published or stored |
+| RM-021 | Guardrails for tools | AUD-034 | ADR 016 | M | todo | Arguments are validated; time, size and destination limits apply; results are not re-broadcast as speech |
+
+## Later — what sets WorldSim apart
+
+| ID | Item | Why | Needs | Size | Status | Done when |
+|---|---|---|---|---|---|---|
+| RM-030 | World state with coded outcomes | AUD-019, AUD-020 | ADR 013 | L | todo | Quantities are conserved under any sequence of actions |
+| RM-031 | Better memory, then explicit beliefs | AUD-017, AUD-018 | ADR 014, RM-004 | L | todo | Every belief traces back to its evidence; rumour runs plot belief over time |
+| RM-032 | Economy module | AUD-019 | RM-030 | L | todo | A price shock propagates through trades between agents |
+| RM-033 | Counterfactual branches | Landscape review | RM-005, RM-010 | L | todo | Two branches share history up to tick *t* and differ only by the intervention |
+| RM-034 | Compare runs side by side | Old phase 4 | RM-010, RM-012 | M | todo | Studio shows the differences between two runs |
+| RM-035 | Validation against real data | Landscape review | RM-011 | L | todo | One scenario is compared with a public dataset and a simple baseline |
+| RM-036 | Walls, doors and partial intelligibility | AUD-013, AUD-015 | ADR 011 | M | todo | Occlusion works from geometry, not only from labels |
+| RM-037 | Resumable runs and isolated storage | AUD-024 | ADR 009 | L | todo | A stopped run resumes; clearing one world leaves the others intact |
+| RM-038 | Scale with real models | AUD-007 | RM-013, RM-014 | L | todo | Published tiers at 50, 100 and more agents over long runs |
+| RM-039 | Federation phases 2 to 5 | Old phase 5, [federation](./federation.md) | ADR 001, RM-003 | L | todo | Directory, calls and travel work across worlds |
+| RM-040 | Studio views for relationships, moods and beliefs over time | Old phase 4 | RM-012 | M | todo | Views read from recorded runs |
+| RM-041 | SDK for custom interfaces | Old phase 5 | RM-003 | M | todo | An external app can follow and control a run through a documented API |
+| RM-042 | Irrigation consortium demo comparing two water policies | [Issue 63](https://github.com/francemazzi/worldsim/issues/63) | RM-030, RM-033, RM-034 | M | todo | Without a model, the water balance closes in both branches, which are identical up to the fork |
+
+## Exploring — not committed
+
+| ID | Idea | What would make us commit |
+|---|---|---|
+| RM-050 | Agri-food scenarios based on real data, beyond the demo in RM-042, for example an input-price and irrigation shock in the Po valley | A dataset, a partner and a question (OQ-007), after RM-030 and RM-032 |
+| RM-051 | Hosted sandbox | RM-003 done, and a budget for model costs |
+| RM-052 | Visual perception from images | A scenario that text cannot represent |
+
+## From the previous roadmap
+
+| Previous item | Status now |
+|---|---|
+| Simulation loop, agents, plugins, rules, persistence (phase 1) | Shipped. Gaps: RM-004, RM-006, RM-015, RM-037 |
+| Streaming, Studio, CLI (phase 2) | Shipped. Gap: RM-003 |
+| Benchmark suite (phase 2) | Shipped, currently not measuring: RM-013 |
+| Evaluation scenarios, scenario loader and runner (phase 3) | Shipped as JSON, triggers inactive: RM-005, RM-011 |
+| Automated reports (phase 3) | Shipped. Gap: RM-012 |
+| Community templates and contributing guide (phase 3) | Shipped |
+| Deterministic replay (phase 4) | RM-010 |
+| Run comparison with diffs (phase 4) | RM-034 |
+| Advanced visualisations (phase 4) | Relationship graph and mood charts are in Studio; the rest is RM-040 |
+| Hosted sandbox, SDK (phase 5) | RM-051, RM-041 |
+| Multi-world federation (phase 5) | Phases 0 and 1 shipped; the rest is RM-039 |
+
+The perception layer was never on the old roadmap and shipped in 1.4.x and 1.5.x.
+
+## Maintenance
+
+- A pull request that changes an item updates its status here. Finished items stay until the next release, then move to the changelog.
+- IDs are never reused. New work takes the next free number in its section and needs a reason and a "done when".
+- An item that needs a Proposed ADR does not start until the ADR is accepted.
+- Priorities are reviewed at each release, and a new audit adds a file under `docs/audits/`.
