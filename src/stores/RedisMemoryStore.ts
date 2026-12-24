@@ -1,4 +1,5 @@
-import Redis from "ioredis";
+import type { Redis } from "ioredis";
+import { loadOptionalDriver } from "./optionalDriver.js";
 import type {
   MemoryStore,
   MemoryEntry,
@@ -11,6 +12,7 @@ export class RedisMemoryStore implements MemoryStore {
   private redis: Redis;
 
   constructor(redisUrl = "redis://localhost:6379") {
+    const { Redis } = loadOptionalDriver<typeof import("ioredis")>("ioredis", "RedisMemoryStore");
     this.redis = new Redis(redisUrl);
   }
 

@@ -1,5 +1,4 @@
-import Redis, { type Redis as RedisType } from "ioredis";
-
+import { loadOptionalDriver } from "../stores/optionalDriver.js";
 import type { FederationTransport } from "./FederationTransport.js";
 import type {
   CrossWorldEnvelope,
@@ -12,13 +11,28 @@ const NODES_KEY = "worldsim:fed:nodes";
 
 type Handler = (envelope: CrossWorldEnvelope) => Promise<void>;
 
+/**
+ * The part of an `ioredis` client this transport uses. Declared here so that the published types
+ * do not require `ioredis` to be installed.
+ */
+export interface RedisFederationClient {
+  on(event: "message", listener: (channel: string, message: string) => void): unknown;
+  publish(channel: string, message: string): Promise<unknown>;
+  subscribe(channel: string): Promise<unknown>;
+  unsubscribe(channel: string): Promise<unknown>;
+  hset(key: string, field: string, value: string): Promise<unknown>;
+  hdel(key: string, field: string): Promise<unknown>;
+  hgetall(key: string): Promise<Record<string, string>>;
+  quit(): Promise<unknown>;
+}
+
 export interface RedisFederationTransportOptions {
   /** Redis connection URL. Defaults to `redis://localhost:6379`. */
   redisUrl?: string;
   /** Inject an existing publisher client. Useful in tests / shared connection setups. */
-  publisherClient?: RedisType;
+  publisherClient?: RedisFederationClient;
   /** Inject an existing subscriber client. MUST be a different connection than the publisher. */
-  subscriberClient?: RedisType;
+  subscriberClient?: RedisFederationClient;
 }
 
 /**
@@ -37,8 +51,8 @@ export interface RedisFederationTransportOptions {
  * no authentication or encryption at the Pub/Sub layer.
  */
 export class RedisFederationTransport implements FederationTransport {
-  private readonly publisher: RedisType;
-  private readonly subscriber: RedisType;
+  private readonly publisher: RedisFederationClient;
+  private readonly subscriber: RedisFederationClient;
   private readonly ownClients: boolean;
   private readonly handlers = new Map<string, Set<Handler>>();
 
@@ -54,6 +68,7 @@ export class RedisFederationTransport implements FederationTransport {
       this.ownClients = false;
     } else {
       const url = options.redisUrl ?? "redis://localhost:6379";
+      const { Redis } = loadOptionalDriver<typeof import("ioredis")>("ioredis", "RedisFederationTransport");
       this.publisher = new Redis(url);
       this.subscriber = new Redis(url);
       this.ownClients = true;
