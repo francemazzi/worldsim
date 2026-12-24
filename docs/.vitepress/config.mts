@@ -62,6 +62,9 @@ export default defineConfig({
         text: "Project",
         items: [
           { text: "Roadmap", link: "/ROADMAP" },
+          { text: "Decisions", link: "/DECISIONS" },
+          { text: "Audit, December 2026", link: "/audits/2026-12-audit" },
+          { text: "Landscape Review", link: "/research/landscape-2026-12" },
           {
             text: "Contributing",
             link: "https://github.com/francemazzi/worldsim/blob/main/CONTRIBUTING.md",

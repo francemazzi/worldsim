@@ -1,0 +1,68 @@
+# Decision register
+
+The one place to look up what is decided, what is proposed and what is still open. How it works: [ADR 005](./adr/005-decision-and-work-tracking.md). How to write an ADR: [guide](./adr/README.md).
+
+*Last reviewed: 2026-12-24*
+
+## Architecture decisions
+
+| ADR | Title | Status | Roadmap |
+|---|---|---|---|
+| [001](./adr/001-federation-model.md) | Multi-world federation model | Accepted | RM-039 |
+| 002 | Transport ordering guarantees | Reserved by ADR 001 | — |
+| 003 | `globalAgentId` migration | Reserved by ADR 001 | — |
+| 004 | Directory permission model | Reserved by ADR 001 | — |
+| [005](./adr/005-decision-and-work-tracking.md) | Track decisions, audits and work in the repository | **Accepted** | — |
+| [006](./adr/006-two-phase-tick-delivery.md) | Two-phase tick delivery | **Accepted** | RM-004 |
+| [007](./adr/007-governance-before-commit.md) | Governance before an action takes effect | **Accepted** | RM-006 |
+| [008](./adr/008-world-interventions.md) | World interventions as an API | **Accepted** | RM-005 |
+| [009](./adr/009-reproducible-runs.md) | Reproducible runs | Proposed | RM-010 |
+| [010](./adr/010-evidence-policy.md) | Evidence policy for published claims | **Accepted** | RM-008, RM-011 |
+| [011](./adr/011-perception-semantics.md) | Stimulus mapping and attention gating | **Accepted** | RM-007, RM-014 |
+| [012](./adr/012-prompt-locale.md) | Prompt language and locale packs | **Accepted** | RM-016 |
+| [013](./adr/013-world-state-and-outcomes.md) | Code decides outcomes, the model decides intentions | Proposed | RM-030 |
+| [014](./adr/014-memory-and-beliefs.md) | Agent memory and beliefs | Proposed | RM-031 |
+| [015](./adr/015-quality-gates-and-releases.md) | Quality gates and releases | **Accepted** | RM-002, RM-017 |
+| [016](./adr/016-trust-boundaries.md) | Trust boundaries | **Accepted** | RM-003 |
+
+Proposed means written up with a recommendation and waiting for the maintainer.
+
+## Small decisions
+
+| ID | Date | Decision | Source |
+|---|---|---|---|
+| D-001 | before 2026-12 | Repository docs are in English; scenario content may use any language | `CONTRIBUTING.md` |
+| D-002 | before 2026-12 | Perception is opt-in and legacy routing stays the default | [Perception](./perception.md) |
+| D-003 | before 2026-12 | Unroutable legacy messages are broadcast unless configured otherwise | Changelog, 1.5.0 |
+| D-004 | 2026-12-24 | Two-phase delivery ships as the default in 2.0, not behind a flag in 1.x (was OQ-003) | [ADR 006](./adr/006-two-phase-tick-delivery.md) |
+| D-005 | 2026-12-24 | From 2.0, governance blocks by default when a world has a control agent; observing only is a configuration choice | [ADR 007](./adr/007-governance-before-commit.md) |
+| D-006 | 2026-12-24 | From 2.0, prompts default to English and Italian is selected with `locale: "it"` (was OQ-004) | [ADR 012](./adr/012-prompt-locale.md) |
+| D-007 | 2026-12-24 | Agents with goals act without stimuli at a configurable interval; the default comes from measurements, not from a guess | [ADR 011](./adr/011-perception-semantics.md) |
+| D-008 | 2026-12-24 | Audits and competitor reviews are published on the docs site; security findings are described by class and impact only until they are fixed (was OQ-002) | Maintainer, with the [first audit](./audits/2026-12-audit.md) |
+| D-009 | 2026-12-24 | Checkpoints, replay, forks, branch comparison, branches in Studio and the irrigation demo ship in 2.0 | Issues [54](https://github.com/francemazzi/worldsim/issues/54), [55](https://github.com/francemazzi/worldsim/issues/55), [56](https://github.com/francemazzi/worldsim/issues/56), [57](https://github.com/francemazzi/worldsim/issues/57), [61](https://github.com/francemazzi/worldsim/issues/61), [63](https://github.com/francemazzi/worldsim/issues/63) |
+
+## Open questions
+
+| ID | Question | Why it matters | Blocks |
+|---|---|---|---|
+| OQ-001 | Is WorldSim mainly a developer library, a research instrument, or the base of a vertical product? | Orders everything after the P0 work | Order of Later items |
+| OQ-005 | Remove the cross-vendor chart now, or annotate it until it is re-run? | It is on the README and the npm page | RM-008 |
+| OQ-006 | Which private channel receives vulnerability reports? | Needed before security fixes are announced | RM-003 |
+| OQ-007 | Which real dataset and partner could support an agri-food pilot? | Without data the vertical is a demo | RM-050 |
+
+## Known divergences
+
+Places where an accepted decision disagrees with the code, a GitHub issue or another record here.
+
+| Decision | What disagrees | Track |
+|---|---|---|
+| ADR 001: inbound messages are drained *before* `MessageBus.newTick` | Drained just after `newTick`, which is needed for them to survive it. The ADR text looks wrong, not the code | Clarify in the next federation ADR |
+| ADR 001: IDs with a colon are rejected at the boundaries | Not checked on every inbound path | RM-003 |
+| ADR 001: transport security is documented | Mentioned in a code comment only | RM-003 |
+| D-009: replay ships in 2.0 | [ADR 009](./adr/009-reproducible-runs.md), which describes how, is still Proposed | Decide ADR 009 before RM-010 starts |
+
+## Maintenance
+
+- Change a status here in the same pull request that changes the ADR.
+- When a question is answered, move it to small decisions or to an ADR and remove it from the open list.
+- Review the page at each release.
