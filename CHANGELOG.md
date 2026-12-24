@@ -6,8 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-24
+
+The changes to needs and rooms below apply only to `interaction.mode: "perception"`.
+Legacy mode, the default, is not affected by them.
+
 ### Added
 
+- Interaction presets: `realisticInteractionPreset`, `animalInteractionPreset`
+  and `officeInteractionPreset`.
+- `interaction.sharedVenueLabels` and `createVenueLineOfSightFilter`: agents in
+  rooms with different labels do not see or hear each other, except in the
+  shared spaces you list.
+- `interaction.autoNeedsSatisfier`, `interaction.requireNeedsLoop` and
+  `WorldEngine.ensureNeedsSatisfier()` to control how needs recover.
+- `structuredNeedsSatisfyRules`: affordance verbs and tool results can satisfy
+  needs. `NeedsSatisfierPlugin` includes these rules by default; turn them off
+  with `structuredRules: false`.
 - CI on every pull request: lint, type checks, unit tests, build, documentation
   checks and a simulation with no API key and no outbound network, on Node 22,
   24 and 26.
@@ -16,6 +31,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- `NeedsSatisfierPlugin` is registered automatically when agents have needs. Set
+  `interaction.autoNeedsSatisfier: false` to keep the previous behaviour.
+- An agent with an active need is no longer idle; before, only a critical need
+  had this effect. Worlds with needs can make more model calls than in 1.5.0.
+- Prompts list the goals that come from active needs and warn about fatigue, and
+  fatigue recovers during the agent's sleep cycle.
 - `ioredis`, `neo4j-driver`, `pg` and `drizzle-orm` are loaded when a store or
   transport that needs them is created, not when `worldsim` is imported. If one
   is missing, the error says which package to install.
