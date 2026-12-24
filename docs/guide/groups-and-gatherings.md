@@ -21,7 +21,7 @@ const gatheringStore = new InMemoryGatheringStore();
 
 const world = new WorldEngine({
   worldId: "my-village",
-  llm: { /* … */ },
+  llm,
   groupStore,
   gatheringStore,
 });
@@ -32,15 +32,19 @@ const world = new WorldEngine({
 **By design, WorldSim ships no built-in tools on top of these stores.** No `organize_party`, no `invite_to_gathering`, no `rsvp` in the core. You compose your own plugin — the vocabulary, the tool names, the side-effects (phone notifications, movement to the venue, mood boosts on attendance, capacity checks) are *your* simulation's story to tell. Minimal sketch:
 
 ```typescript
-import type { WorldSimPlugin, AgentTool } from "worldsim";
+import type { WorldSimPlugin, AgentTool, GroupStore, GatheringStore } from "worldsim";
 
-function partyPlugin(opts: { groupStore, gatheringStore }): WorldSimPlugin {
+function partyPlugin(opts: {
+  groupStore: GroupStore;
+  gatheringStore: GatheringStore;
+}): WorldSimPlugin {
   const tools: AgentTool[] = [
     {
       name: "invite_friends_to_bar",
       description: "Organizza una serata al bar con amici",
       inputSchema: { /* friendIds, venueId, atTick */ },
-      async execute(input, ctx) {
+      async execute(raw, ctx) {
+        const input = raw as { friendIds: string[]; venueId: string; atTick: number };
         const organizer = ctx.metadata?.currentAgentId as string;
         await opts.groupStore.addGroup({
           id: `grp_${crypto.randomUUID()}`,
@@ -57,7 +61,7 @@ function partyPlugin(opts: { groupStore, gatheringStore }): WorldSimPlugin {
           organizer,
           participants: [
             { agentId: organizer, rsvp: "accepted" },
-            ...input.friendIds.map(id => ({ agentId: id, rsvp: "invited" })),
+            ...input.friendIds.map(id => ({ agentId: id, rsvp: "invited" as const })),
           ],
           status: "scheduled",
           createdAtTick: ctx.tickCount,

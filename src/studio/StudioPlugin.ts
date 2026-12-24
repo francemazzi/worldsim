@@ -52,7 +52,7 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
     version: "1.0.0",
     parallel: true,
 
-    async onBootstrap(ctx: WorldContext): Promise<void> {
+    async onBootstrap(_ctx: WorldContext): Promise<void> {
       await server.start();
       const url = `http://localhost:${port}`;
       console.log(`[WorldSim Studio] Dashboard ready at ${url}`);

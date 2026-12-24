@@ -44,7 +44,7 @@ function waitForEvent<K extends keyof ServerToClientEvents>(
       () => reject(new Error(`Timeout waiting for "${String(event)}" (${timeoutMs}ms)`)),
       timeoutMs,
     );
-    socket.once(event as string, (data: any) => {
+    (socket as unknown as ClientSocket).once(event as string, (data: any) => {
       clearTimeout(timer);
       resolve(data);
     });
@@ -67,11 +67,11 @@ function collectEvents<K extends keyof ServerToClientEvents>(
       collected.push(data);
       if (collected.length >= count) {
         clearTimeout(timer);
-        socket.off(event as string, handler);
+        (socket as unknown as ClientSocket).off(event as string, handler);
         resolve(collected);
       }
     };
-    socket.on(event as string, handler);
+    (socket as unknown as ClientSocket).on(event as string, handler);
   });
 }
 

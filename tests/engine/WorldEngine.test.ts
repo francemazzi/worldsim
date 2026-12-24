@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
 import type { WorldConfig } from "../../src/types/WorldTypes.js";
 import type { WorldSimPlugin } from "../../src/types/PluginTypes.js";

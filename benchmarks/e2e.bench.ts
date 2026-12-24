@@ -86,7 +86,7 @@ describe.skipIf(!apiKey)("WorldSim E2E Benchmark", () => {
       await engine.start();
       printReport("5 agents, 3 ticks", 5, 3, instrumented);
     },
-    { iterations: 1, warmupIterations: 0, timeout: 120_000 },
+    { iterations: 1, warmupIterations: 0 },
   );
 
   bench(
@@ -98,7 +98,7 @@ describe.skipIf(!apiKey)("WorldSim E2E Benchmark", () => {
       await engine.start();
       printReport("10 agents, 3 ticks", 10, 3, instrumented);
     },
-    { iterations: 1, warmupIterations: 0, timeout: 180_000 },
+    { iterations: 1, warmupIterations: 0 },
   );
 
   bench(
@@ -110,6 +110,6 @@ describe.skipIf(!apiKey)("WorldSim E2E Benchmark", () => {
       await engine.start();
       printReport("20 agents, neighborhood, 3 ticks", 20, 3, instrumented);
     },
-    { iterations: 1, warmupIterations: 0, timeout: 300_000 },
+    { iterations: 1, warmupIterations: 0 },
   );
 });

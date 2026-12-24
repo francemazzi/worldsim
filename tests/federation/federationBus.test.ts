@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { MessageBus, createMessageId } from "../../src/messaging/MessageBus.js";
-import type { Message } from "../../src/messaging/Message.js";
 import { PluginRegistry } from "../../src/plugins/PluginRegistry.js";
 import { FederationBus } from "../../src/federation/FederationBus.js";
 import { InMemoryFederationTransport } from "../../src/federation/InMemoryFederationTransport.js";

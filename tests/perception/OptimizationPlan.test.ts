@@ -14,6 +14,7 @@ import { reportGeneratorPlugin } from "../../src/plugins/built-in/ReportGenerato
 import { MessageRouter } from "../../src/agents/internal/MessageRouter.js";
 import { PluginRegistry } from "../../src/plugins/PluginRegistry.js";
 import { loadScenario } from "../../src/studio/ScenarioLoader.js";
+import type { AffordanceResolver } from "../../src/entities/AffordanceResolver.js";
 import type { LLMAdapter, LLMResponse } from "../../src/llm/LLMAdapter.js";
 import type { AgentMessage } from "../../src/types/AgentTypes.js";
 import type { Stimulus } from "../../src/types/StimulusTypes.js";
@@ -256,7 +257,7 @@ describe("Perception optimization plan", () => {
           ],
           forEntityIds: () => [],
           hasAffordance: () => true,
-        },
+        } as unknown as AffordanceResolver,
       },
     );
     alice.start(0);

@@ -5,7 +5,6 @@ import { ChatPlugin } from "../../src/plugins/built-in/ChatPlugin.js";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
-  WorldSnapshot,
 } from "../../src/streaming/types.js";
 import type { ChatResponsePayload } from "../../src/types/ChatTypes.js";
 
@@ -51,34 +50,10 @@ function waitForEvent<K extends keyof ServerToClientEvents>(
       () => reject(new Error(`Timeout waiting for "${String(event)}" (${timeoutMs}ms)`)),
       timeoutMs,
     );
-    socket.once(event as string, (data: any) => {
+    (socket as unknown as ClientSocket).once(event as string, (data: any) => {
       clearTimeout(timer);
       resolve(data);
     });
-  });
-}
-
-function collectEvents<K extends keyof ServerToClientEvents>(
-  socket: TypedClientSocket,
-  event: K,
-  count: number,
-  timeoutMs = 10_000,
-): Promise<Parameters<ServerToClientEvents[K]>[0][]> {
-  return new Promise((resolve, reject) => {
-    const collected: any[] = [];
-    const timer = setTimeout(
-      () => reject(new Error(`Timeout collecting ${count} "${String(event)}" events (got ${collected.length})`)),
-      timeoutMs,
-    );
-    const handler = (data: any) => {
-      collected.push(data);
-      if (collected.length >= count) {
-        clearTimeout(timer);
-        socket.off(event as string, handler);
-        resolve(collected);
-      }
-    };
-    socket.on(event as string, handler);
   });
 }
 

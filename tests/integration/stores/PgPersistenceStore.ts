@@ -150,7 +150,8 @@ export class PgPersistenceStore implements PersistenceStore {
       .select()
       .from(schema.memoryEntries)
       .where(and(...conditions))
-      .orderBy(desc(schema.memoryEntries.timestamp));
+      .orderBy(desc(schema.memoryEntries.timestamp))
+      .$dynamic();
 
     if (opts?.offset) {
       query = query.offset(opts.offset);
@@ -247,7 +248,8 @@ export class PgPersistenceStore implements PersistenceStore {
           eq(schema.stateSnapshots.worldId, worldId),
         ),
       )
-      .orderBy(desc(schema.stateSnapshots.tick));
+      .orderBy(desc(schema.stateSnapshots.tick))
+      .$dynamic();
 
     if (limit != null) {
       query = query.limit(limit);
@@ -302,7 +304,8 @@ export class PgPersistenceStore implements PersistenceStore {
       .select()
       .from(schema.conversations)
       .where(and(...conditions))
-      .orderBy(desc(schema.conversations.timestamp));
+      .orderBy(desc(schema.conversations.timestamp))
+      .$dynamic();
 
     if (opts?.limit != null) {
       query = query.limit(opts.limit);

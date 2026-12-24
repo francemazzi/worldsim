@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- CI on every pull request: lint, type checks, unit tests, build, documentation
+  checks and a simulation with no API key and no outbound network, on Node 22,
+  24 and 26.
+
+### Fixed
+
+- Documentation examples that did not compile: store imports and constructors,
+  `LifeSkillsPlugin` usage, agents without a `name` and the `onAgentAction`
+  payload. Dead links now fail the docs build.
+
 ## [1.5.0] - 2026-07-13
 
 ### Added

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { PluginRegistry } from "../../src/plugins/PluginRegistry.js";
+import type { AgentAction } from "../../src/types/AgentTypes.js";
 import type { WorldSimPlugin } from "../../src/types/PluginTypes.js";
 
 function makePlugin(name: string, overrides: Partial<WorldSimPlugin> = {}): WorldSimPlugin {
@@ -136,7 +137,7 @@ describe("PluginRegistry", () => {
       }),
     );
 
-    const action = { agentId: "a1", actionType: "speak", payload: {}, tick: 1 };
+    const action: AgentAction = { agentId: "a1", actionType: "speak", payload: {}, tick: 1 };
     const buildState = () => ({
       agentId: "a1",
       status: "running" as const,

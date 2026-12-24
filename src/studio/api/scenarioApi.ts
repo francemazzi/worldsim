@@ -1,7 +1,6 @@
 import type { StudioRouter } from "../StudioRouter.js";
 import { json, readBody } from "../StudioRouter.js";
-import { loadScenario, type ScenarioConfig } from "../ScenarioLoader.js";
-import type { StudioServer } from "../StudioServer.js";
+import { type ScenarioConfig } from "../ScenarioLoader.js";
 import type { LLMConfig } from "../../types/WorldTypes.js";
 import { hasLlmApiKey, resolveLlmEnv } from "../../llm/resolveLlmEnv.js";
 

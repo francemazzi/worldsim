@@ -8,7 +8,7 @@ Plugins are the primary extension mechanism in `worldsim`. They can observe and 
 
 A plugin is any object that satisfies the `WorldSimPlugin` interface (defined in [`../src/types/PluginTypes.ts`](../src/types/PluginTypes.ts)):
 
-```ts
+```ts no-check
 interface WorldSimPlugin {
   name: string;
   version: string;
@@ -94,9 +94,9 @@ Called once per action. Receives the action and the agent's current state. Must 
 
 ```ts
 async onAgentAction(action, state) {
-  if (action.actionType === "speak") {
+  if (action.actionType === "speak" && typeof action.payload === "string") {
     // Censor profanity
-    action.payload.content = censor(action.payload.content);
+    action.payload = censor(action.payload);
   }
   return action;
 }
@@ -211,6 +211,7 @@ By default, every person agent receives all tools from all registered plugins. T
 engine.addAgent({
   id: "farmer",
   role: "person",
+  name: "Farmer",
   toolNames: ["plant_seed", "harvest_crop", "walk_to"],
   // ...
 });
@@ -241,7 +242,7 @@ Provides a comprehensive set of simulation tools across multiple skill categorie
 ```ts
 import { LifeSkillsPlugin } from "worldsim";
 
-engine.use(LifeSkillsPlugin);
+engine.use(new LifeSkillsPlugin());
 ```
 
 The skill categories and their tools are defined using a resolver pattern. See [`../src/plugins/built-in/LifeSkillsPlugin.ts`](../src/plugins/built-in/LifeSkillsPlugin.ts) for the full list.

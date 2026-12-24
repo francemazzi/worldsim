@@ -24,7 +24,7 @@ function baseReport(): SimulationReport {
         name: "A",
         role: "person",
         personality: ["curious", "open"],
-        actions: { speak: 1, observe: 0, interact: 0, tool_call: 1, finish: 0 },
+        actions: { speak: 1, observe: 0, interact: 0, tool_call: 1, finish: 0, perceive: 0 },
         totalActions: 2,
         moodTrajectory: [],
         energyTrajectory: [],

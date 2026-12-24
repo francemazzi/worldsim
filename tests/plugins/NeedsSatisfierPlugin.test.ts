@@ -102,18 +102,20 @@ describe("NeedsSatisfierPlugin", () => {
       id: "stim-1",
       tick: 0,
       kind: "speech",
-      channel: "voice",
+      channel: "sound",
       source: { kind: "agent", id: "alice" },
-      content: "Ciao",
+      intensity: 1,
+      payload: "Ciao",
       topicId: sharedTopicId,
     });
     topics.ingest({
       id: "stim-2",
       tick: 0,
       kind: "speech",
-      channel: "voice",
+      channel: "sound",
       source: { kind: "agent", id: "bob" },
-      content: "Ehi",
+      intensity: 1,
+      payload: "Ehi",
       topicId: sharedTopicId,
     });
 

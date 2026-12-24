@@ -6,7 +6,6 @@ export default defineConfig({
     "Simulate how communities react to new rules, events, or policies — multi-agent simulation engine for TypeScript",
   base: "/worldsim/",
   cleanUrls: true,
-  ignoreDeadLinks: true,
   markdown: {
     mermaid: true,
   },

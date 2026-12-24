@@ -31,9 +31,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const scenario = JSON.parse(
   readFileSync(join(__dirname, "scenario.json"), "utf-8"),
 );
-const triggerRules = JSON.parse(
-  readFileSync(join(__dirname, "rules/water-rationing.json"), "utf-8"),
-);
 
 // ── Validate env ───────────────────────────────────────────────────
 const llmConfig = resolveLlmEnv();

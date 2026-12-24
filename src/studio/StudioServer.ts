@@ -14,7 +14,7 @@ import { registerVectorApi } from "./api/vectorApi.js";
 import { registerReportApi } from "./api/reportApi.js";
 import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
-import { loadScenario, type ScenarioConfig } from "./ScenarioLoader.js";
+import { loadScenario } from "./ScenarioLoader.js";
 import { detectCapabilities, type StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
 import { MultiWorldRegistry } from "./MultiWorldRegistry.js";

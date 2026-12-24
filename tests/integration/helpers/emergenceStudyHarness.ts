@@ -225,7 +225,7 @@ export async function runWorld(
     throw new Error(`No report produced for condition ${condition}`);
   }
 
-  const eventLog = engine.getEventLog();
+  const eventLog = [...engine.getEventLog()];
   const awiLite = computeAwiLite(condition, report, eventLog, models);
 
   return { condition, report, eventLog, awiLite };
@@ -257,7 +257,7 @@ export function computeAwiLite(
 
   const densityPoints = report.network?.density ?? [];
   const finalDensity =
-    densityPoints.length > 0 ? densityPoints.at(-1)!.density : null;
+    densityPoints.length > 0 ? densityPoints.at(-1)!.value : null;
 
   return {
     condition,

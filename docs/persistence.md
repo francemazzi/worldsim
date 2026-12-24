@@ -32,7 +32,7 @@ interface MemoryStore {
 
 Defined in [`../src/types/GraphTypes.ts`](../src/types/GraphTypes.ts). Stores agent-to-agent relationships (friendship, rivalry, trust, etc.) with strength, decay, and metadata.
 
-```ts
+```ts no-check
 interface GraphStore {
   addRelationship(rel: Relationship): Promise<void>;
   updateRelationship(from, to, type, updates): Promise<void>;
@@ -74,7 +74,7 @@ interface EmbeddingAdapter {
 
 Defined in [`../src/types/PersistenceTypes.ts`](../src/types/PersistenceTypes.ts). Durable storage for agent configs, memory entries, state snapshots, conversation records, and consolidated knowledge. This is the most comprehensive interface and is used by `BrainMemory` for long-term persistence and `MemoryConsolidator` for memory promotion.
 
-```ts
+```ts no-check
 interface PersistenceStore {
   // Agent config CRUD
   saveAgentConfig(config: PersistedAgentConfig): Promise<void>;
@@ -136,25 +136,23 @@ All production stores are exported from [`../src/stores/index.ts`](../src/stores
 Pass store instances to `WorldConfig` when creating the engine:
 
 ```ts
-import { WorldEngine } from "worldsim";
-import { RedisMemoryStore } from "worldsim/stores";
-import { Neo4jGraphStore } from "worldsim/stores";
-import { PgVectorStore } from "worldsim/stores";
-import { PgPersistenceStore } from "worldsim/stores";
-import { OpenAIEmbeddingAdapter } from "worldsim/stores";
+import {
+  WorldEngine,
+  RedisMemoryStore,
+  Neo4jGraphStore,
+  PgVectorStore,
+  PgPersistenceStore,
+  OpenAIEmbeddingAdapter,
+} from "worldsim";
 
 const engine = new WorldEngine({
   llm: { baseURL: "...", apiKey: "...", model: "gpt-4o" },
 
   // Ephemeral memory (cross-tick, in-process)
-  memoryStore: new RedisMemoryStore({ url: "redis://localhost:6379" }),
+  memoryStore: new RedisMemoryStore("redis://localhost:6379"),
 
   // Relationship graph
-  graphStore: new Neo4jGraphStore({
-    uri: "bolt://localhost:7687",
-    user: "neo4j",
-    password: "password",
-  }),
+  graphStore: new Neo4jGraphStore("bolt://localhost:7687", "neo4j", "password"),
 
   // Semantic search
   vectorStore: new PgVectorStore({ connectionString: "postgres://..." }),
@@ -164,7 +162,7 @@ const engine = new WorldEngine({
   }),
 
   // Durable persistence (state snapshots, conversation history, knowledge)
-  persistenceStore: new PgPersistenceStore({ connectionString: "postgres://..." }),
+  persistenceStore: new PgPersistenceStore("postgres://..."),
 
   // Memory consolidation settings
   consolidation: {
@@ -207,7 +205,7 @@ Source: [`../docker-compose.test.yml`](../docker-compose.test.yml)
 
 To implement a custom store, create a class that satisfies the relevant interface. For example, a MongoDB-backed `MemoryStore`:
 
-```ts
+```ts no-check
 import type { MemoryStore, MemoryEntry, MemoryQuery } from "worldsim";
 
 export class MongoMemoryStore implements MemoryStore {
@@ -251,9 +249,9 @@ export class MongoMemoryStore implements MemoryStore {
 
 Then pass it to the engine:
 
-```ts
+```ts no-check
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   memoryStore: new MongoMemoryStore(db.collection("memories")),
 });
 ```

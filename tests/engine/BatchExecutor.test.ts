@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BatchExecutor, type SettledResult } from "../../src/engine/BatchExecutor.js";
+import { BatchExecutor } from "../../src/engine/BatchExecutor.js";
 
 describe("BatchExecutor", () => {
   it("executes empty task array", async () => {

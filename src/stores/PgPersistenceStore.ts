@@ -237,7 +237,7 @@ export class PgPersistenceStore implements PersistenceStore {
     worldId: string,
     limit?: number,
   ): Promise<StateSnapshot[]> {
-    let query = this.db
+    const query = this.db
       .select()
       .from(schema.stateSnapshots)
       .where(

@@ -10,7 +10,7 @@ By default, all active agents execute in parallel each tick. Use `maxConcurrentA
 
 ```ts
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   maxConcurrentAgents: 20, // At most 20 agent LLM calls in flight
 });
 ```
@@ -29,7 +29,7 @@ Set `defaultActiveTickRatio` to randomly skip agents each tick. A value of `0.1`
 
 ```ts
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   defaultActiveTickRatio: 0.1, // 10% of agents active per tick
 });
 ```
@@ -42,6 +42,7 @@ Each agent can have a fine-grained `schedule` in its config:
 engine.addAgent({
   id: "shopkeeper",
   role: "person",
+  name: "Shopkeeper",
   schedule: {
     activeTickRatio: 0.5,       // Active 50% of ticks
     sleepCycle: {
@@ -68,6 +69,7 @@ The scheduler uses deterministic hashing so the same agent on the same tick alwa
 engine.addAgent({
   id: "expensive-agent",
   role: "person",
+  name: "Expensive agent",
   tokenBudget: {
     perTick: 4_000,        // Max tokens per tick
     perHour: 50_000,       // Max tokens per simulated hour
@@ -95,6 +97,7 @@ Token tracking is done transparently by `TrackingLLMAdapter`, which wraps each a
 engine.addAgent({
   id: "villager",
   role: "person",
+  name: "Villager",
   neighborhood: {
     maxContacts: 20,     // Hard cap on active relationships
     groups: ["village"],  // Group-scoped queries
@@ -117,7 +120,7 @@ Enable LLM response caching to avoid redundant calls when agents receive similar
 
 ```ts
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   enableResponseCache: true,
   responseCacheTtl: 5, // Responses expire after 5 ticks
 });
@@ -140,6 +143,7 @@ const engine = new WorldEngine({
 engine.addAgent({
   id: "background-npc",
   role: "person",
+  name: "Background npc",
   llmTier: "light", // Uses lightLlm config instead of main llm
   // ...
 });
@@ -157,7 +161,7 @@ At scale, having a `ControlAgent` evaluate every action is expensive. Use `contr
 
 ```ts
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   controlSamplingRate: 0.2, // Evaluate 20% of actions, auto-approve the rest
 });
 ```
@@ -172,7 +176,7 @@ In large worlds, broadcasting messages to all agents is wasteful. Use `defaultBr
 
 ```ts
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   defaultBroadcastRadius: 1.0, // 1km radius
 });
 ```
@@ -258,7 +262,7 @@ The event log uses a `CircularBuffer` (default 10,000 entries). Oldest events ar
 
 ```ts
 const engine = new WorldEngine({
-  llm: { ... },
+  llm,
   eventLogMaxSize: 50_000, // Increase if you need more history
 });
 ```

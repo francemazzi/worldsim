@@ -34,7 +34,7 @@ export class SocketIOStreamPlugin implements WorldSimPlugin {
     this.io = io;
   }
 
-  async onBootstrap(ctx: WorldContext, _rules: RulesContext): Promise<void> {
+  async onBootstrap(_ctx: WorldContext, _rules: RulesContext): Promise<void> {
     // Agent names will be populated by WorldSimServer after bootstrap
     this.io.emit("world:status", { status: "running" });
   }

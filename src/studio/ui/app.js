@@ -451,7 +451,6 @@
   function renderSidebar() {
     const cap = state.capabilities;
     const hasGraph = cap?.stores?.graph?.connected;
-    const hasMemory = cap?.stores?.memory?.connected;
     const hasPersistence = cap?.stores?.persistence?.connected;
     const hasVector = cap?.stores?.vector?.connected;
 
@@ -1275,7 +1274,7 @@
       case "dialogue": return renderDialogueSubTab(r);
       case "shock": return renderShockSubTab(r);
       case "archetypes": return renderArchetypesSubTab(r);
-      case "narrative": return renderNarrativeSubTab(r);
+      case "narrative": return renderNarrativeSubTab();
       default: return renderOverviewSubTab(r);
     }
   }
@@ -1643,7 +1642,7 @@
     `;
   }
 
-  function renderNarrativeSubTab(r) {
+  function renderNarrativeSubTab() {
     const n = state.narrative;
     const quotes = n?.quotes || (n ? [] : []);
     return `
@@ -1934,7 +1933,6 @@
   }
 
   function renderStoreRequired(storeName, feature) {
-    const cap = state.capabilities?.stores?.[storeName];
     return `
       <div class="section-title">${feature}</div>
       <div class="empty-state" style="padding:60px">
