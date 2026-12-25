@@ -84,6 +84,8 @@ function makeOffice(
     pluginRegistry: plugins,
     getCurrentTick: () => tick.current,
     hasLocalAgent: (id) => agentSet.has(id),
+    // Each department accepts messages only from the worlds listed here.
+    peers: ["hr", "admin"],
   });
 
   return { node, bus, fed, tick, agents: agentSet };

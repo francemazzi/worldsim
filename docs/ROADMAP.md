@@ -26,7 +26,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 |---|---|---|---|---|---|---|
 | RM-001 | Import works after a plain install | AUD-004, [issue 46](https://github.com/francemazzi/worldsim/issues/46) | — | S | done | An empty project installs the package and imports it without optional drivers |
 | RM-002 | CI on pull requests, working lint | AUD-040, AUD-041, [issue 44](https://github.com/francemazzi/worldsim/issues/44) | ADR 015 | S | done | Typecheck, lint, tests, build and the install check run on every pull request |
-| RM-003 | Secure defaults for Studio, streaming, federation and control events | AUD-030, AUD-031, AUD-032 | ADR 016, OQ-006 | M | todo | Unauthenticated, foreign and forged requests are refused in tests, and `SECURITY.md` exists |
+| RM-003 | Secure defaults for Studio, streaming, federation and control events | AUD-030, AUD-031, AUD-032 | ADR 016 | M | done | Unauthenticated, foreign and forged requests are refused in tests, and `SECURITY.md` exists |
 | RM-004 | Agents reliably hear each other | AUD-001, AUD-023 | ADR 006 (ships in 2.0) | M | todo | Each message is delivered exactly once at any concurrency or latency |
 | RM-005 | Interventions reach agents, in every runner | AUD-002, AUD-008 | ADR 008 | M | todo | The announcement and rule appear in the prompts of the right agents, at the right tick; the demo shows it |
 | RM-006 | Governance that enforces | AUD-003 | ADR 007 (ships in 2.0), RM-004 | L | todo | A blocked action is absent from prompts, memory and state; a stop request works |
@@ -54,7 +54,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-016 | Prompt locale packs | AUD-045 | ADR 012 (ships in 2.0) | M | todo | `en` and `it` are complete; no mixed-language prompts |
 | RM-017 | Traceable releases | AUD-043 | ADR 015 | S | todo | Tag, version and changelog agree on every release |
 | RM-018 | Validated agent state | AUD-016 | — | S | todo | Out-of-range or mistyped values are clamped or refused, and logged |
-| RM-019 | Docs checked against the code | AUD-044, AUD-046 | RM-002 | M | doing | Snippets compile in CI, dead links fail the build, the Docker image starts |
+| RM-019 | Docs checked against the code | AUD-044, AUD-046 | RM-002 | M | doing | Snippets compile in CI, dead links fail the build, the Docker image starts and its Studio can be reached (it needs a host and a token since RM-003) |
 | RM-020 | Privacy checks before execution | AUD-033 | ADR 007, RM-006 | M | todo | Without consent, nothing is executed, published or stored |
 | RM-021 | Guardrails for tools | AUD-034 | ADR 016 | M | todo | Arguments are validated; time, size and destination limits apply; results are not re-broadcast as speech |
 
@@ -89,7 +89,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | Previous item | Status now |
 |---|---|
 | Simulation loop, agents, plugins, rules, persistence (phase 1) | Shipped. Gaps: RM-004, RM-006, RM-015, RM-037 |
-| Streaming, Studio, CLI (phase 2) | Shipped. Gap: RM-003 |
+| Streaming, Studio, CLI (phase 2) | Shipped |
 | Benchmark suite (phase 2) | Shipped, currently not measuring: RM-013 |
 | Evaluation scenarios, scenario loader and runner (phase 3) | Shipped as JSON, triggers inactive: RM-005, RM-011 |
 | Automated reports (phase 3) | Shipped. Gap: RM-012 |

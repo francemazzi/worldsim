@@ -28,6 +28,8 @@ async function setupBus(
   options: {
     transport?: InMemoryFederationTransport;
     knownAgents?: string[];
+    peers?: string[];
+    maxInboundQueue?: number;
   } = {},
 ): Promise<BusFixture> {
   const transport = options.transport ?? new InMemoryFederationTransport();
@@ -42,6 +44,8 @@ async function setupBus(
     pluginRegistry: plugins,
     getCurrentTick: () => tick.current,
     hasLocalAgent: (id) => knownAgents.has(id),
+    peers: options.peers ?? ["firenze", "roma"],
+    maxInboundQueue: options.maxInboundQueue,
   });
   await fed.start();
   return { bus, fed, transport, plugins, tick, knownAgents };
@@ -271,5 +275,92 @@ describe("FederationBus end-to-end (two engines, in-memory transport)", () => {
 
     await firenze.fed.stop();
     await roma.fed.stop();
+  });
+});
+
+describe("FederationBus inbound checks", () => {
+  const envelope = (overrides: Partial<CrossWorldEnvelope> = {}): CrossWorldEnvelope => ({
+    id: "env-1",
+    fromWorldId: "firenze",
+    toWorldId: "roma",
+    fromAgentId: "maria",
+    toAgentId: "luca",
+    channel: "sms",
+    payload: { content: "ciao" },
+    sentAtTick: 1,
+    sentAtRealTime: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  });
+
+  async function setupRoma(options: { peers?: string[]; maxInboundQueue?: number } = {}) {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const roma = await setupBus("roma", { knownAgents: ["luca"], ...options });
+    const deliver = async (tick: number) => {
+      roma.bus.newTick(tick);
+      await roma.fed.drainInbound(tick);
+      return roma.bus.getMessages("luca", tick).map((m) => m.content);
+    };
+    return { ...roma, warn, deliver };
+  }
+
+  it.each([
+    ["an unknown world", { fromWorldId: "milano" }],
+    ["a sender claiming to be the local world", { fromWorldId: "roma" }],
+    ["a world id with a colon", { fromWorldId: "firenze:x" }],
+    ["a sender id with a colon", { fromAgentId: "maria:x" }],
+    ["a recipient id with a colon", { toAgentId: "luca:x" }],
+    ["an oversized payload", { payload: { content: "x".repeat(70_000) } }],
+  ])("drops %s on arrival", async (_name, overrides) => {
+    const { transport, fed, warn, deliver } = await setupRoma({ peers: ["firenze", "roma"] });
+    await transport.publish(envelope(overrides));
+    expect(fed.inboundSize()).toBe(0);
+    expect(await deliver(1)).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("accepts nothing, and says so, when no peers are configured", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const transport = new InMemoryFederationTransport();
+    const fed = new FederationBus({
+      worldNode: node("roma"),
+      transport,
+      messageBus: new MessageBus(),
+      pluginRegistry: new PluginRegistry(),
+      getCurrentTick: () => 0,
+      hasLocalAgent: () => true,
+    });
+    await fed.start();
+    expect(warn.mock.calls[0]?.[0]).toContain("peers");
+    await transport.publish(envelope());
+    expect(fed.inboundSize()).toBe(0);
+    warn.mockRestore();
+  });
+
+  it("delivers a repeated envelope once, also across ticks", async () => {
+    const { transport, warn, deliver } = await setupRoma();
+    await transport.publish(envelope());
+    await transport.publish(envelope());
+    expect(await deliver(1)).toEqual(["ciao"]);
+    await transport.publish(envelope());
+    expect(await deliver(2)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it("limits the queue, reports it once, and recovers", async () => {
+    const { transport, fed, warn, deliver } = await setupRoma({ maxInboundQueue: 2 });
+    for (let i = 0; i < 50; i += 1) await transport.publish(envelope({ id: `env-${i}` }));
+    expect(fed.inboundSize()).toBe(2);
+    expect(await deliver(1)).toHaveLength(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain("48 queue full");
+    // An envelope refused for lack of room is not remembered as already seen.
+    await transport.publish(envelope({ id: "env-49" }));
+    expect(await deliver(2)).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it("refuses a local world id that contains the separator", async () => {
+    await expect(setupBus("roma:nord")).rejects.toThrow();
   });
 });

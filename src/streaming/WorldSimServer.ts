@@ -5,6 +5,7 @@ import { SocketIOStreamPlugin } from "./SocketIOStreamPlugin.js";
 import type { WorldConfig } from "../types/WorldTypes.js";
 import type { AgentConfig } from "../types/AgentTypes.js";
 import type { WorldSimPlugin } from "../types/PluginTypes.js";
+import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
 import { ChatPlugin } from "../plugins/built-in/ChatPlugin.js";
 import type {
   ServerToClientEvents,
@@ -15,14 +16,15 @@ import type {
 
 type TypedSocketIOServer = SocketIOServer<ClientToServerEvents, ServerToClientEvents>;
 
-export interface WorldSimServerOptions {
+export interface WorldSimServerOptions extends ServerAccessOptions {
   /** Port to listen on. Default: 3000. */
   port?: number;
-  /** CORS origin for Socket.IO. Default: "*". */
-  corsOrigin?: string | string[];
-  /** Existing HTTP server to attach to (skips creating a new one). */
+  /**
+   * Existing HTTP server to attach to (skips creating a new one). `host` then has no effect, and
+   * without a `token` only connections from this machine are accepted.
+   */
   httpServer?: HttpServer;
-  /** Additional Socket.IO server options. */
+  /** Additional Socket.IO server options. The access checks always apply. */
   socketIOOptions?: Partial<Record<string, unknown>>;
 }
 
@@ -45,6 +47,10 @@ export interface WorldSimServerOptions {
  * - `agent:status` — agent lifecycle changes (start, pause, resume, stop)
  * - `agent:message` — messages on the bus
  *
+ * By default only this machine can connect. To accept other machines set `host` and `token`; to
+ * accept a web page served elsewhere, list its origin in `corsOrigin`. A connected client has full
+ * control of the world.
+ *
  * Client commands:
  * - `subscribe:agent` / `unsubscribe:agent` — join/leave agent-specific rooms
  * - `command:pause` / `command:resume` / `command:stop` — control agents
@@ -59,9 +65,11 @@ export class WorldSimServer {
   private port: number;
   private agentConfigs: AgentConfig[] = [];
   private ownsHttpServer: boolean;
+  private access: ServerAccess;
 
   constructor(worldConfig: WorldConfig, options: WorldSimServerOptions = {}) {
     this.port = options.port ?? 3000;
+    this.access = new ServerAccess("WorldSimServer", options);
 
     // Create or reuse HTTP server
     if (options.httpServer) {
@@ -73,13 +81,11 @@ export class WorldSimServer {
     }
 
     // Create Socket.IO server
-    this.io = new SocketIOServer(this.httpServer, {
-      cors: {
-        origin: options.corsOrigin ?? "*",
-        methods: ["GET", "POST"],
-      },
-      ...options.socketIOOptions,
-    }) as TypedSocketIOServer;
+    this.io = new SocketIOServer(
+      this.httpServer,
+      this.access.socketOptions(options.socketIOOptions),
+    ) as TypedSocketIOServer;
+    this.io.use(this.access.socketMiddleware);
 
     // Create the stream plugin
     this.streamPlugin = new SocketIOStreamPlugin(this.io);
@@ -119,7 +125,7 @@ export class WorldSimServer {
   async listen(): Promise<void> {
     if (this.ownsHttpServer && !this.httpServer.listening) {
       await new Promise<void>((resolve) => {
-        this.httpServer.listen(this.port, () => {
+        this.httpServer.listen(this.port, this.access.host, () => {
           resolve();
         });
       });
@@ -188,7 +194,7 @@ export class WorldSimServer {
   async close(): Promise<void> {
     await this.stop();
     await this.io.close();
-    if (this.ownsHttpServer) {
+    if (this.ownsHttpServer && this.httpServer.listening) {
       await new Promise<void>((resolve, reject) => {
         this.httpServer.close((err) => (err ? reject(err) : resolve()));
       });

@@ -18,6 +18,7 @@ import { loadScenario } from "./ScenarioLoader.js";
 import { detectCapabilities, type StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
 import { MultiWorldRegistry } from "./MultiWorldRegistry.js";
+import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
 import type { WorldEngine } from "../engine/WorldEngine.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
 import type {
@@ -38,6 +39,22 @@ const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
 };
 
+/** The page only runs its own scripts and cannot be framed by another site. */
+const PAGE_HEADERS = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' ws: wss:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
 export class StudioServer {
   private httpServer: HttpServer;
   private io: TypedSocketIOServer;
@@ -49,15 +66,16 @@ export class StudioServer {
   private reportGetter: (() => SimulationReport | null) | null;
   private scenarioPresets: ScenarioPreset[];
   private worldRegistry: MultiWorldRegistry;
+  private access: ServerAccess;
 
-  constructor(options: {
+  constructor(options: ServerAccessOptions & {
     engine?: WorldEngine | undefined;
     stores?: StoreRefs | undefined;
     port?: number | undefined;
-    corsOrigin?: string | string[] | undefined;
     reportGetter?: (() => SimulationReport | null) | undefined;
     scenarioPresets?: ScenarioPreset[] | undefined;
   }) {
+    this.access = new ServerAccess("WorldSim Studio", options);
     this.engine = options.engine ?? null;
     this.stores = options.stores ?? {};
     this.port = options.port ?? STUDIO_DEFAULTS.port;
@@ -84,15 +102,16 @@ export class StudioServer {
     }) ?? defaultUiDir;
 
     this.router = new StudioRouter();
-    this.httpServer = createServer((req, res) => this.handleRequest(req, res));
+    this.httpServer = createServer((req, res) => {
+      this.handleRequest(req, res).catch(() => {
+        // An address that cannot be parsed, for example. It must not end the process.
+        if (!res.headersSent) res.writeHead(400);
+        res.end();
+      });
+    });
 
-    const corsOrigin = options.corsOrigin ?? STUDIO_DEFAULTS.corsOrigin;
-    this.io = new SocketIOServer(this.httpServer, {
-      cors: {
-        origin: corsOrigin,
-        methods: ["GET", "POST"],
-      },
-    }) as TypedSocketIOServer;
+    this.io = new SocketIOServer(this.httpServer, this.access.socketOptions()) as TypedSocketIOServer;
+    this.io.use(this.access.socketMiddleware);
 
     this.registerRoutes();
     this.setupSocketHandlers();
@@ -120,19 +139,22 @@ export class StudioServer {
 
   async start(): Promise<void> {
     await new Promise<void>((resolve) => {
-      this.httpServer.listen(this.port, () => resolve());
+      this.httpServer.listen(this.port, this.access.host, () => resolve());
     });
   }
 
   async close(): Promise<void> {
-    await this.io.close();
+    await this.io.close(); // also closes the HTTP server
+    if (!this.httpServer.listening) return;
     await new Promise<void>((resolve, reject) => {
       this.httpServer.close((err) => (err ? reject(err) : resolve()));
     });
   }
 
+  /** The port in use, which differs from the configured one when that is 0. */
   getPort(): number {
-    return this.port;
+    const address = this.httpServer.address();
+    return address !== null && typeof address === "object" ? address.port : this.port;
   }
 
   private registerRoutes(): void {
@@ -228,14 +250,30 @@ export class StudioServer {
   }
 
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const decision = this.access.checkSource(req);
+    if (!decision.allowed) {
+      refuse(res, 403, decision.reason);
+      return;
+    }
+
+    res.setHeader("Vary", "Origin");
+    if (decision.crossOrigin) res.setHeader("Access-Control-Allow-Origin", decision.crossOrigin);
+
     // Handle CORS preflight
     if (req.method === "OPTIONS") {
       res.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
       });
       res.end();
+      return;
+    }
+
+    // The page itself holds no data and is what asks the user for the token.
+    const { pathname } = new URL(req.url ?? "/", "http://localhost");
+    if (pathname.startsWith("/api/") && !this.access.hasToken(req)) {
+      res.setHeader("WWW-Authenticate", "Bearer");
+      refuse(res, 401, "Missing or invalid token");
       return;
     }
 
@@ -248,7 +286,7 @@ export class StudioServer {
   }
 
   private serveStatic(req: IncomingMessage, res: ServerResponse): void {
-    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    const url = new URL(req.url ?? "/", "http://localhost");
     let pathname = url.pathname;
 
     // SPA: all non-API, non-file routes serve index.html
@@ -262,7 +300,7 @@ export class StudioServer {
 
     try {
       const content = readFileSync(filePath);
-      res.writeHead(200, { "Content-Type": contentType });
+      res.writeHead(200, { "Content-Type": contentType, ...PAGE_HEADERS });
       res.end(content);
     } catch {
       res.writeHead(404);
@@ -343,4 +381,9 @@ export class StudioServer {
       timestamp: new Date().toISOString(),
     };
   }
+}
+
+function refuse(res: ServerResponse, status: number, error: string): void {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error }));
 }

@@ -40,7 +40,7 @@ export class StudioRouter {
   }
 
   async handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    const url = new URL(req.url ?? "/", "http://localhost");
     const method = req.method ?? "GET";
     const pathname = url.pathname;
     const query: Record<string, string | undefined> = {};
@@ -61,7 +61,6 @@ export class StudioRouter {
         }
       });
 
-      res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Content-Type", "application/json");
 
       try {

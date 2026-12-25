@@ -1,6 +1,7 @@
 import type { StudioRouter } from "../StudioRouter.js";
 import { json, readBody } from "../StudioRouter.js";
 import { type ScenarioConfig } from "../ScenarioLoader.js";
+import { CallerScenarioError, checkCallerScenario } from "../callerScenario.js";
 import type { LLMConfig } from "../../types/WorldTypes.js";
 import { hasLlmApiKey, resolveLlmEnv } from "../../llm/resolveLlmEnv.js";
 
@@ -34,11 +35,17 @@ export function registerScenarioApi(
 
   router.post("/api/scenario/start", async (req, res) => {
     try {
-      const body = await readBody(req) as {
+      const body = (await readBody(req) ?? {}) as {
         presetId?: string;
-        scenario?: ScenarioConfig;
+        scenario?: unknown;
         llm?: Partial<LLMConfig>;
       };
+
+      // The host's key goes only where the host decided: a caller who wants another provider,
+      // model or header brings their own key.
+      if (body.llm && !(typeof body.llm.apiKey === "string" && body.llm.apiKey.length > 0)) {
+        throw new CallerScenarioError("llm settings require llm.apiKey. Leave llm out to use the host's provider.");
+      }
 
       const llmConfig = resolveLlmEnv(body.llm);
       if (!llmConfig) {
@@ -59,7 +66,7 @@ export function registerScenarioApi(
         }
         scenario = preset.scenario;
       } else if (body.scenario) {
-        scenario = body.scenario;
+        scenario = await checkCallerScenario(body.scenario);
       } else {
         json(res, { started: false, error: "Provide either presetId or scenario." }, 400);
         return;
@@ -68,7 +75,7 @@ export function registerScenarioApi(
       const result = await onStartScenario(scenario, llmConfig);
       json(res, result, result.started ? 200 : 500);
     } catch (err) {
-      json(res, { started: false, error: (err as Error).message }, 500);
+      json(res, { started: false, error: (err as Error).message }, err instanceof CallerScenarioError ? 400 : 500);
     }
   });
 }

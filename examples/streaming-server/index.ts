@@ -25,7 +25,8 @@ const server = new WorldSimServer(
   },
   {
     port: 3000,
-    corsOrigin: "*",
+    // Only this machine can connect. For a web page served elsewhere, list its origin.
+    corsOrigin: "http://localhost:5173",
   },
 );
 

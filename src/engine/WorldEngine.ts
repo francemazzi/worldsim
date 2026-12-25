@@ -4,6 +4,7 @@ import { createWorldContext } from "./WorldContext.js";
 import { BatchExecutor } from "./BatchExecutor.js";
 import { CircularBuffer } from "./CircularBuffer.js";
 import { IntraTickTimeline } from "./IntraTickTimeline.js";
+import { ControlChannel } from "./ControlChannel.js";
 import { WorldBootstrapper } from "./internal/WorldBootstrapper.js";
 import { autoRegisterNeedsSatisfierIfNeeded } from "./internal/needsLoop.js";
 import { ControlEventApplier } from "./internal/ControlEventApplier.js";
@@ -82,6 +83,7 @@ export class WorldEngine {
       context: createWorldContext(config.worldId ?? randomUUID()),
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline),
+      controlChannel: new ControlChannel(timeline),
       timeline,
       rulesContext: null,
       pluginRegistry: new PluginRegistry(),
@@ -144,6 +146,8 @@ export class WorldEngine {
         transport: config.federation.transport,
         messageBus: this.runtime.messageBus,
         pluginRegistry: this.runtime.pluginRegistry,
+        peers: config.federation.peers,
+        maxInboundQueue: config.federation.maxInboundQueue,
         getCurrentTick: () => this.runtime.clock.current(),
         hasLocalAgent: (agentId) => this.runtime.agentRegistry.get(agentId) !== undefined,
       });

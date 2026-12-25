@@ -35,6 +35,8 @@ function makeWorld(node: WorldNode, knownAgents: string[]) {
     pluginRegistry,
     getCurrentTick: () => tick.current,
     hasLocalAgent: (id) => known.has(id),
+    // Each city accepts messages only from the worlds listed here.
+    peers: ["firenze", "roma"],
   });
   return { node, messageBus, pluginRegistry, federationBus, tick };
 }

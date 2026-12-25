@@ -247,8 +247,9 @@ const cityA = new WorldEngine({
   worldId: "city-a",
   /* ... */
   federation: {
-    worldNode: { worldId: "city-a", region: "north" },
+    worldNode: { worldId: "city-a", displayName: "City A", capabilities: ["messaging"] },
     transport,
+    peers: ["city-b"], // without peers, nothing gets in
   },
 });
 
@@ -256,8 +257,9 @@ const cityB = new WorldEngine({
   worldId: "city-b",
   /* ... */
   federation: {
-    worldNode: { worldId: "city-b", region: "south" },
+    worldNode: { worldId: "city-b", displayName: "City B", capabilities: ["messaging"] },
     transport,
+    peers: ["city-a"],
   },
 });
 ```

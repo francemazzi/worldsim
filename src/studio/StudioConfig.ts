@@ -4,16 +4,15 @@ import type { GraphStore } from "../types/GraphTypes.js";
 import type { VectorStore, EmbeddingAdapter } from "../types/VectorTypes.js";
 import type { PersistenceStore } from "../types/PersistenceTypes.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
+import type { ServerAccessOptions } from "../security/ServerAccess.js";
 
-export interface StudioOptions {
+export interface StudioOptions extends ServerAccessOptions {
   /** Reference to the WorldEngine instance. Required for live mode. */
   engine: WorldEngine;
   /** Port for the Studio HTTP server. Default: 4400. */
   port?: number;
   /** Auto-open browser on start. Default: true. */
   open?: boolean;
-  /** CORS origin. Default: "*". */
-  corsOrigin?: string | string[];
 
   // Optional stores — pass the same ones from your WorldConfig
   memoryStore?: MemoryStore;
@@ -28,6 +27,7 @@ export interface StudioOptions {
 
 export interface StudioCliConfig {
   port?: number;
+  host?: string;
   stores?: {
     neo4j?: { uri: string; user: string; password: string };
     postgres?: { connectionString: string };
@@ -38,5 +38,4 @@ export interface StudioCliConfig {
 export const STUDIO_DEFAULTS = {
   port: 4400,
   open: true,
-  corsOrigin: "*" as string | string[],
 } as const;

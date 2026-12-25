@@ -100,6 +100,13 @@ export interface TravelMap {
 export interface FederationConfig {
   worldNode: WorldNode;
   transport: FederationTransport;
+  /**
+   * Ids of the worlds whose messages are accepted. Without it nothing gets in. The sender's id is
+   * what the envelope claims: the transport must make sure that only trusted worlds can publish.
+   */
+  peers?: readonly string[] | undefined;
+  /** Envelopes kept while waiting for the next tick; the rest is dropped. Default: 1000. */
+  maxInboundQueue?: number | undefined;
   directory?: FederatedAgentDirectory;
   travelMap?: TravelMap;
 }

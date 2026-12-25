@@ -3,6 +3,7 @@ import { AgentRegistry } from "../../agents/AgentRegistry.js";
 import { ControlAgent } from "../../agents/ControlAgent.js";
 import { PersonAgent } from "../../agents/PersonAgent.js";
 import { MessageBus } from "../../messaging/MessageBus.js";
+import type { ControlChannel } from "../ControlChannel.js";
 import { IntraTickTimeline } from "../IntraTickTimeline.js";
 import { PluginRegistry } from "../../plugins/PluginRegistry.js";
 import { LLMAdapterPool } from "../../llm/LLMAdapterPool.js";
@@ -39,6 +40,8 @@ export interface WorldEngineRuntime {
   context: WorldContext;
   agentRegistry: AgentRegistry;
   messageBus: MessageBus;
+  /** Not reachable from the public API, from plugins or from tools. */
+  controlChannel: ControlChannel;
   timeline: IntraTickTimeline;
   rulesContext: RulesContext | null;
   pluginRegistry: PluginRegistry;

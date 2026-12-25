@@ -5,7 +5,7 @@ import type { LLMAdapter } from "../llm/LLMAdapter.js";
 import type { WorldConfig } from "../types/WorldTypes.js";
 import type { Rule, RuleSet, RulesContext } from "../types/RulesTypes.js";
 
-async function resolveGlobs(patterns: string[]): Promise<string[]> {
+export async function resolveGlobs(patterns: string[]): Promise<string[]> {
   const files: string[] = [];
   for (const pattern of patterns) {
     if (pattern.includes("*")) {

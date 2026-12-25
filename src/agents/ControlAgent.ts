@@ -1,7 +1,7 @@
 import { BaseAgent } from "./BaseAgent.js";
 import type { AgentStoreOptions } from "./BaseAgent.js";
 import { buildControlGraph } from "../graph/ControlGraph.js";
-import { createMessageId } from "../messaging/MessageBus.js";
+import { z } from "zod";
 import type { MessageBus } from "../messaging/MessageBus.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
 import type {
@@ -21,6 +21,12 @@ export interface EvaluationResult {
   suggestion?: string;
 }
 
+const controlRequestSchema = z.object({
+  targetAgentId: z.string().min(1),
+  action: z.enum(["pause", "resume", "stop"]),
+  reason: z.string(),
+});
+
 export class ControlAgent extends BaseAgent {
   private watchPatterns: string[] = [];
 
@@ -34,8 +40,8 @@ export class ControlAgent extends BaseAgent {
   }
 
   private buildControlAgentTool(): AgentTool {
-    const bus = this.bus;
     const agentId = this.config.id;
+    const notifyEngine = this.notifyEngine.bind(this);
 
     return {
       name: "control_agent",
@@ -50,11 +56,11 @@ export class ControlAgent extends BaseAgent {
         required: ["targetAgentId", "action", "reason"],
       },
       async execute(input: unknown, ctx: WorldContext): Promise<unknown> {
-        const { targetAgentId, action, reason } = input as {
-          targetAgentId: string;
-          action: "pause" | "resume" | "stop";
-          reason: string;
-        };
+        const parsed = controlRequestSchema.safeParse(input);
+        if (!parsed.success) {
+          return { success: false, message: parsed.error.issues[0]?.message ?? "Input non valido." };
+        }
+        const { targetAgentId, action, reason } = parsed.data;
 
         const event: AgentControlEvent = {
           type: `agent:${action}`,
@@ -64,14 +70,7 @@ export class ControlAgent extends BaseAgent {
           reason,
         };
 
-        bus.publish({
-          id: createMessageId(),
-          from: agentId,
-          to: "world-engine",
-          type: "system",
-          content: JSON.stringify(event),
-          tick: ctx.tickCount,
-        });
+        notifyEngine("governance", event);
 
         return {
           success: true,
