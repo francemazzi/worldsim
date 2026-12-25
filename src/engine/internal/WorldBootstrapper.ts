@@ -94,6 +94,7 @@ export class WorldBootstrapper {
         pluginRegistry: this.runtime.pluginRegistry,
         getWorldContext: () => this.runtime.context,
         timeline: this.runtime.timeline,
+        controlChannel: this.runtime.controlChannel,
         ...(perceptionEnabled
           ? {
               stimulusBus: this.runtime.stimulusBus,

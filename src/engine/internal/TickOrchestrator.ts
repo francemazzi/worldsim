@@ -41,6 +41,8 @@ export class TickOrchestrator {
   async executeTick(): Promise<void> {
     const tick = this.runtime.clock.increment();
     this.runtime.messageBus.newTick(tick);
+    // Requests that arrived too late for the previous tick are dropped, as before (RM-006).
+    this.runtime.controlChannel.clear();
     this.runtime.stimulusBus.newTick(tick);
     this.runtime.context.tickCount = tick;
     this.runtime.llmPool.setTick(tick);

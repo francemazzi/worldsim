@@ -41,6 +41,7 @@ import type {
   AgentSocialDeps,
   AgentPerceptionDeps,
   AgentTimelineDeps,
+  AgentControlDeps,
 } from "./internal/AgentDeps.js";
 
 export type {
@@ -62,7 +63,8 @@ export type AgentStoreOptions = AgentStorageDeps &
   AgentSchedulingDeps &
   AgentSocialDeps &
   AgentPerceptionDeps &
-  AgentTimelineDeps;
+  AgentTimelineDeps &
+  AgentControlDeps;
 
 export interface TickContext {
   memories: MemoryEntry[];
@@ -98,6 +100,7 @@ export abstract class BaseAgent {
   protected locationIndex?: LocationIndex | undefined;
   protected defaultBroadcastRadius?: number | undefined;
   protected timeline?: import("../engine/IntraTickTimeline.js").IntraTickTimeline | undefined;
+  protected controlChannel?: import("../engine/ControlChannel.js").ControlChannel | undefined;
   protected internalState: AgentInternalState;
   private lifecycle: AgentLifecycle = new AgentLifecycle();
 
@@ -120,6 +123,7 @@ export abstract class BaseAgent {
     this.locationIndex = options?.locationIndex;
     this.defaultBroadcastRadius = options?.defaultBroadcastRadius;
     this.timeline = options?.timeline;
+    this.controlChannel = options?.controlChannel;
     this.assetStore = options?.assetStore;
     this.internalState = {
       ...DEFAULT_INTERNAL_STATE,
@@ -369,13 +373,20 @@ export abstract class BaseAgent {
       tick,
       reason,
     };
+    this.notifyEngine("lifecycle", event);
+  }
+
+  /** Reports a control event to the engine, and announces it on the bus for observers. */
+  protected notifyEngine(origin: "lifecycle" | "governance", event: AgentControlEvent): void {
+    const metadata = this.controlChannel?.send(origin, event).metadata;
     this.bus.publish({
       id: createMessageId(),
       from: this.config.id,
       to: "world-engine",
       type: "system",
       content: JSON.stringify(event),
-      tick,
+      tick: event.tick,
+      ...(metadata ? { metadata: { ...metadata } } : {}),
     });
   }
 }

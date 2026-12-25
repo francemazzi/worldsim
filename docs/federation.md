@@ -73,6 +73,36 @@ the exact behaviour it has today. Federation is configured by passing a
 `FederationConfig` that names the local `WorldNode`, picks a transport, and
 optionally provides a directory and a travel map.
 
+## Trust between worlds
+
+A world receives messages only from the worlds it lists. Without `peers` it can send, but accepts nothing:
+
+```typescript
+import { WorldEngine } from "worldsim";
+import { RedisFederationTransport } from "worldsim/federation";
+
+const world = new WorldEngine({
+  worldId: "roma",
+  llm,
+  federation: {
+    worldNode: { worldId: "roma", displayName: "Roma", capabilities: ["messaging"] },
+    transport: new RedisFederationTransport({ redisUrl: "rediss://redis.internal:6380" }),
+    peers: ["firenze", "milano"],
+  },
+});
+```
+
+An incoming envelope is dropped, and counted in one warning per tick, when:
+
+- it is malformed, its payload exceeds 65,536 characters, or an id contains a colon;
+- it does not come from a listed peer or is addressed to another world;
+- it has already been received;
+- the queue is full. The limit is `maxInboundQueue`, 1000 by default.
+
+**The transport must be trusted.** `peers` checks the sender an envelope *declares*; envelopes are not signed. Whoever can publish on the transport can use the name of a listed peer. With Redis, use TLS (`rediss://`), credentials for each world, and access rules that keep everyone else out.
+
+A message from a peer is only ever a message. Pausing, resuming and stopping agents happens through the engine and its control agents, on a channel that peers, agents and tools cannot reach.
+
 ## Type surface (Phase 0)
 
 The full type vocabulary lives under [`src/federation/`](https://github.com/francemazzi/worldsim/tree/main/src/federation)

@@ -15,7 +15,11 @@ import type {
 } from "./types.js";
 import { format, parse } from "./FederatedAgentId.js";
 import { FederationInboundQueue } from "./FederationInboundQueue.js";
-import { crossWorldEnvelopeSchema } from "./schemas.js";
+import { crossWorldEnvelopeSchema, worldNodeSchema } from "./schemas.js";
+
+const DEFAULT_MAX_INBOUND_QUEUE = 1000;
+/** Envelope ids remembered to recognise duplicates. */
+const SEEN_LIMIT = 10_000;
 
 export interface FederationBusOptions {
   worldNode: WorldNode;
@@ -26,6 +30,10 @@ export interface FederationBusOptions {
   getCurrentTick: () => number;
   /** Returns true when an agent with that bare id exists locally. */
   hasLocalAgent: (agentId: string) => boolean;
+  /** Worlds whose envelopes are accepted. Without it nothing gets in. */
+  peers?: readonly string[] | undefined;
+  /** Envelopes kept while waiting for the next tick. Default: 1000. */
+  maxInboundQueue?: number | undefined;
 }
 
 /**
@@ -35,18 +43,27 @@ export interface FederationBusOptions {
  * `worldId:agentId`, the `MessageBus` external router (set by `start()`)
  * forwards it here, we serialize an envelope, and hand it to the transport.
  *
- * Inbound: arriving envelopes are buffered in `FederationInboundQueue`. The
+ * Inbound: envelopes that are malformed, repeated, not addressed to this
+ * world or not from a configured peer are dropped on arrival. The others are
+ * buffered in `FederationInboundQueue`, up to a limit. The
  * `TickOrchestrator` calls `drainInbound(tick)` at the start of every tick,
  * which translates each envelope into a local `Message` and publishes it
  * through the bus. Envelopes addressed to unknown agents are dropped with a
  * warning (no crash).
  */
 export class FederationBus {
-  private readonly inboundQueue = new FederationInboundQueue();
+  private readonly inboundQueue: FederationInboundQueue;
+  private readonly peers: ReadonlySet<string>;
+  private readonly seen = new Set<string>();
+  private readonly dropped = new Map<string, number>();
   private unsubscribe: Unsubscribe | undefined;
   private started = false;
 
-  constructor(private readonly options: FederationBusOptions) {}
+  constructor(private readonly options: FederationBusOptions) {
+    const { worldId } = worldNodeSchema.pick({ worldId: true }).parse(options.worldNode);
+    this.inboundQueue = new FederationInboundQueue(options.maxInboundQueue ?? DEFAULT_MAX_INBOUND_QUEUE);
+    this.peers = new Set((options.peers ?? []).filter((peer) => peer !== worldId));
+  }
 
   get worldNode(): WorldNode {
     return this.options.worldNode;
@@ -63,13 +80,18 @@ export class FederationBus {
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
+    if (this.options.peers === undefined) {
+      console.warn(
+        `[FederationBus] world "${this.options.worldNode.worldId}" accepts no inbound messages: list the worlds it trusts in "peers".`,
+      );
+    }
 
     await this.options.transport.registerNode(this.options.worldNode);
 
     this.unsubscribe = await this.options.transport.subscribe(
       this.options.worldNode.worldId,
       async (envelope: CrossWorldEnvelope) => {
-        this.inboundQueue.push(envelope);
+        this.receive(envelope);
       },
     );
 
@@ -111,13 +133,9 @@ export class FederationBus {
    * as a Message. Called by `TickOrchestrator` at the start of each tick.
    */
   async drainInbound(tick: number): Promise<void> {
-    const envelopes = this.inboundQueue.drain();
-    if (envelopes.length === 0) return;
+    this.reportDropped();
 
-    for (const envelope of envelopes) {
-      const validated = this.validateInbound(envelope);
-      if (!validated) continue;
-
+    for (const validated of this.inboundQueue.drain()) {
       if (
         validated.toAgentId !== "*"
         && !this.options.hasLocalAgent(validated.toAgentId)
@@ -139,20 +157,36 @@ export class FederationBus {
     }
   }
 
-  private validateInbound(
-    envelope: CrossWorldEnvelope,
-  ): CrossWorldEnvelope | null {
-    try {
-      return crossWorldEnvelopeSchema.parse(envelope) as CrossWorldEnvelope;
-    } catch (err) {
-      const reason =
-        err instanceof z.ZodError ? err.issues : (err as Error).message;
-      console.warn(
-        "[FederationBus] dropping malformed inbound envelope:",
-        reason,
-      );
-      return null;
+  /** Decides on arrival, so that unwanted traffic never takes up room in the queue. */
+  private receive(input: unknown): void {
+    const parsed = crossWorldEnvelopeSchema.safeParse(input);
+    if (!parsed.success) return this.drop("malformed");
+    const envelope = parsed.data as CrossWorldEnvelope;
+
+    if (envelope.toWorldId !== this.options.worldNode.worldId) return this.drop("addressed to another world");
+    if (!this.peers.has(envelope.fromWorldId)) return this.drop("not from a configured peer");
+
+    const key = `${envelope.fromWorldId}:${envelope.id}`;
+    if (this.seen.has(key)) return this.drop("duplicate");
+    if (!this.inboundQueue.push(envelope)) return this.drop("queue full");
+
+    this.seen.add(key);
+    if (this.seen.size > SEEN_LIMIT) {
+      const oldest = this.seen.values().next().value;
+      if (oldest !== undefined) this.seen.delete(oldest);
     }
+  }
+
+  private drop(reason: string): void {
+    this.dropped.set(reason, (this.dropped.get(reason) ?? 0) + 1);
+  }
+
+  /** One line per tick: a line per envelope would let a sender flood the log. */
+  private reportDropped(): void {
+    if (this.dropped.size === 0) return;
+    const summary = [...this.dropped].map(([reason, count]) => `${count} ${reason}`).join(", ");
+    this.dropped.clear();
+    console.warn(`[FederationBus] dropped inbound envelopes: ${summary}`);
   }
 
   private envelopeToMessage(
@@ -271,7 +305,7 @@ function extractStringContent(payload: unknown): string {
   }
   if (typeof payload === "string") return payload;
   try {
-    return JSON.stringify(payload);
+    return JSON.stringify(payload) ?? "";
   } catch {
     return String(payload);
   }

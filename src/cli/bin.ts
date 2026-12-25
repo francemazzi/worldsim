@@ -6,6 +6,8 @@ import { StudioServer } from "../studio/StudioServer.js";
 import { loadScenario } from "../studio/ScenarioLoader.js";
 import { studioPlugin } from "../studio/StudioPlugin.js";
 import { LifeSkillsPlugin } from "../plugins/built-in/LifeSkillsPlugin.js";
+import { ServerAccessError } from "../security/ServerAccess.js";
+import { dashboardUrl, openBrowser } from "../studio/openBrowser.js";
 import { resolveLlmEnv } from "../llm/resolveLlmEnv.js";
 
 const HELP = `
@@ -17,6 +19,8 @@ Commands:
 
 Options:
   --port, -p <number>     Port for the Studio server (default: 4400)
+  --host <address>        Address to listen on (default: 127.0.0.1, this machine only).
+                          Any other address requires WORLDSIM_STUDIO_TOKEN
   --config, -c <path>     Path to worldsim.studio.json config file
   --model, -m <string>    LLM model name (default: gpt-4o-mini)
   --base-url <string>     LLM base URL (default: https://api.openai.com/v1)
@@ -30,6 +34,7 @@ Usage:
   npx worldsim studio --port 5000
 
 Environment:
+  WORLDSIM_STUDIO_TOKEN    Token that Studio asks for, at least 16 characters
   OPENAI_API_KEY           OpenAI API key (demo command)
   OPENROUTER_API_KEY       OpenRouter API key (alternative to OpenAI)
   LLM_BASE_URL             Override LLM endpoint
@@ -43,6 +48,7 @@ async function main(): Promise<void> {
     args: process.argv.slice(2),
     options: {
       port: { type: "string", short: "p" },
+      host: { type: "string" },
       config: { type: "string", short: "c" },
       model: { type: "string", short: "m" },
       "base-url": { type: "string" },
@@ -87,6 +93,7 @@ async function runDemo(values: Record<string, unknown>): Promise<void> {
   }
 
   const port = values.port ? parseInt(values.port as string, 10) : 4400;
+  const host = (values.host as string | undefined) ?? "127.0.0.1";
   const shouldOpen = !values["no-open"];
 
   // Load bundled demo scenario
@@ -142,6 +149,8 @@ async function runDemo(values: Record<string, unknown>): Promise<void> {
     studioPlugin({
       engine: result.engine,
       port,
+      host,
+      token: studioToken(),
       open: shouldOpen,
       memoryStore: result.memoryStore,
       graphStore: result.graphStore,
@@ -149,7 +158,7 @@ async function runDemo(values: Record<string, unknown>): Promise<void> {
     }),
   );
 
-  console.log(`  Studio dashboard: http://localhost:${port}\n`);
+  console.log(`  Studio dashboard: ${dashboardUrl(host, port)}\n`);
 
   await result.engine.start();
 
@@ -181,16 +190,17 @@ async function runStudio(values: Record<string, unknown>): Promise<void> {
   const port = values.port
     ? parseInt(values.port as string, 10)
     : (config.port as number) ?? 4400;
+  const host = (values.host as string | undefined) ?? (config.host as string | undefined) ?? "127.0.0.1";
 
   const shouldOpen = !values["no-open"];
 
   const multiWorldEnabled = process.env.STUDIO_MULTI_WORLD !== "false";
   console.log(`[WorldSim Studio] Starting in live mode (${multiWorldEnabled ? "multi-world enabled" : "single-world compatibility"})...`);
 
-  const server = new StudioServer({ port });
+  const server = new StudioServer({ port, host, token: studioToken() });
 
   await server.start();
-  const url = `http://localhost:${port}`;
+  const url = dashboardUrl(host, port);
   console.log(`[WorldSim Studio] Dashboard ready at ${url}`);
 
   if (shouldOpen) {
@@ -200,6 +210,11 @@ async function runStudio(values: Record<string, unknown>): Promise<void> {
   setupShutdown(async () => {
     await server.close();
   });
+}
+
+/** Read from the environment only: command-line arguments are visible to other users. */
+function studioToken(): string | undefined {
+  return process.env.WORLDSIM_STUDIO_TOKEN || undefined;
 }
 
 function setupShutdown(cleanup: () => Promise<void>): void {
@@ -214,20 +229,6 @@ function setupShutdown(cleanup: () => Promise<void>): void {
   });
 }
 
-function openBrowser(url: string): void {
-  import("node:child_process").then(({ exec }) => {
-    import("node:os").then(({ platform }) => {
-      const cmd =
-        platform() === "darwin"
-          ? `open "${url}"`
-          : platform() === "win32"
-            ? `start "${url}"`
-            : `xdg-open "${url}"`;
-      exec(cmd, () => {});
-    });
-  });
-}
-
 function findConfig(): string | null {
   const candidates = ["worldsim.studio.json", ".worldsim-studio.json"];
   for (const candidate of candidates) {
@@ -237,6 +238,10 @@ function findConfig(): string | null {
 }
 
 main().catch((err) => {
+  if (err instanceof ServerAccessError) {
+    console.error(`${err.message}\nThe command line reads the token from WORLDSIM_STUDIO_TOKEN.`);
+    process.exit(1);
+  }
   console.error("Fatal error:", err);
   process.exit(1);
 });

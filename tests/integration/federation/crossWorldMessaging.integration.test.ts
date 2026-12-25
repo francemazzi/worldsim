@@ -38,6 +38,7 @@ async function makeSide(
     pluginRegistry: plugins,
     getCurrentTick: () => tick.current,
     hasLocalAgent: (id) => set.has(id),
+    peers: ["firenze", "roma"],
   });
   await fed.start();
   return { bus, fed, transport, tick, knownAgents: set };

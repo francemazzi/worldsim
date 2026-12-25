@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-25
+
+**Security release: please update.** It changes some defaults. Check the list
+below if you open Studio or the streaming server from another machine, use a
+separate web client, send Studio scenarios with their own model or MCP settings,
+connect worlds in a federation, or control agents through messages.
+
+### Security
+
+Secure defaults for Studio, the streaming server, control events and federation
+([ADR 016](./docs/adr/016-trust-boundaries.md)):
+
+- **Studio and `WorldSimServer` listen on `127.0.0.1`.** To accept other machines
+  set `host` and a `token` of at least 16 characters. On the command line use
+  `--host` and the `WORLDSIM_STUDIO_TOKEN` variable.
+- **Web pages from other origins are refused.** List the ones you use in
+  `corsOrigin`. `"*"`, until now the default, requires a token.
+- **Scenarios sent to Studio cannot use the host's provider key with another
+  address, model or header**, start MCP servers, or read rule files outside the
+  folder Studio was started from.
+- **Agents are paused, resumed and stopped only through the engine.** Messages to
+  `world-engine` on the `MessageBus` are now notifications. If a plugin published
+  them to control agents, call `engine.pauseAgent()`, `resumeAgent()` or
+  `stopAgent()` instead. A control agent can act on persons, not on other control
+  agents.
+- **Federated worlds accept messages only from the worlds listed in
+  `federation.peers`.** Malformed, repeated and excess envelopes are dropped
+  without stopping the run.
+
+### Added
+
+- [`SECURITY.md`](./SECURITY.md): how to report a vulnerability privately.
+- `host` and `token` for `studioPlugin` and `WorldSimServer`, `--host` for the
+  command line, `peers` and `maxInboundQueue` for federation.
+- Studio asks for the token in the page, and loads the Socket.IO client from the
+  server itself instead of a public CDN.
+
+### Fixed
+
+- A request with an invalid address no longer ends the Studio process.
+- `close()` on Studio and on `WorldSimServer` no longer fails with "Server is not
+  running".
+
 ## [1.5.1] - 2026-12-24
 
 The changes to needs and rooms below apply only to `interaction.mode: "perception"`.

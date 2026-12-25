@@ -9,6 +9,7 @@ import type { TokenBudgetTracker } from "../../scheduling/TokenBudgetTracker.js"
 import type { NeighborhoodManager } from "../../graph/NeighborhoodManager.js";
 import type { ConversationManager } from "../../messaging/ConversationManager.js";
 import type { LocationIndex } from "../../location/LocationIndex.js";
+import type { ControlChannel } from "../../engine/ControlChannel.js";
 import type { IntraTickTimeline } from "../../engine/IntraTickTimeline.js";
 import type { StimulusBus } from "../../perception/StimulusBus.js";
 import type { PerceptionEngine } from "../../perception/PerceptionEngine.js";
@@ -93,4 +94,9 @@ export interface AgentPerceptionDeps {
 
 export interface AgentTimelineDeps {
   timeline?: IntraTickTimeline | undefined;
+}
+
+/** Internal line to the engine. Never expose it to tools, plugins or peers. */
+export interface AgentControlDeps {
+  controlChannel?: ControlChannel | undefined;
 }

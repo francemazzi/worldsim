@@ -1,7 +1,6 @@
-import { exec } from "node:child_process";
-import { platform } from "node:os";
 import { StudioServer } from "./StudioServer.js";
 import { STUDIO_DEFAULTS, type StudioOptions } from "./StudioConfig.js";
+import { dashboardUrl, openBrowser } from "./openBrowser.js";
 import type { WorldSimPlugin } from "../types/PluginTypes.js";
 import type { AgentAction, AgentState, AgentControlEvent, AgentStatus } from "../types/AgentTypes.js";
 import type { WorldContext, WorldEvent } from "../types/WorldTypes.js";
@@ -23,6 +22,7 @@ import type { WorldContext, WorldEvent } from "../types/WorldTypes.js";
  */
 export function studioPlugin(options: StudioOptions): WorldSimPlugin {
   const port = options.port ?? STUDIO_DEFAULTS.port;
+  const url = dashboardUrl(options.host ?? "127.0.0.1", port);
   const shouldOpen = options.open ?? STUDIO_DEFAULTS.open;
 
   const stores: import("./StoreDetector.js").StoreRefs = {};
@@ -32,17 +32,15 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
   if (options.embeddingAdapter) stores.embeddingAdapter = options.embeddingAdapter;
   if (options.persistenceStore) stores.persistenceStore = options.persistenceStore;
 
-  const serverOpts: {
-    engine?: import("../engine/WorldEngine.js").WorldEngine;
-    stores?: import("./StoreDetector.js").StoreRefs;
-    port?: number;
-    corsOrigin?: string | string[];
-    reportGetter?: (() => import("../types/ReportTypes.js").SimulationReport | null) | undefined;
-  } = { engine: options.engine, stores, port };
-  if (options.corsOrigin) serverOpts.corsOrigin = options.corsOrigin;
-  if (options.reportGetter) serverOpts.reportGetter = options.reportGetter;
-
-  const server = new StudioServer(serverOpts);
+  const server = new StudioServer({
+    engine: options.engine,
+    stores,
+    port,
+    host: options.host,
+    token: options.token,
+    corsOrigin: options.corsOrigin,
+    reportGetter: options.reportGetter,
+  });
 
   // Agent name lookup for WS events
   const agentNames = new Map<string, string>();
@@ -54,7 +52,6 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
 
     async onBootstrap(_ctx: WorldContext): Promise<void> {
       await server.start();
-      const url = `http://localhost:${port}`;
       console.log(`[WorldSim Studio] Dashboard ready at ${url}`);
 
       if (shouldOpen) {
@@ -125,22 +122,9 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
 
     async onWorldStop(_ctx: WorldContext, _events: WorldEvent[]): Promise<void> {
       server.getIO().emit("world:status", { status: "stopped" });
-      console.log(`[WorldSim Studio] World stopped. Dashboard still available at http://localhost:${port}`);
+      console.log(`[WorldSim Studio] World stopped. Dashboard still available at ${url}`);
     },
   };
 
   return plugin;
-}
-
-function openBrowser(url: string): void {
-  const cmd =
-    platform() === "darwin"
-      ? `open "${url}"`
-      : platform() === "win32"
-        ? `start "${url}"`
-        : `xdg-open "${url}"`;
-
-  exec(cmd, () => {
-    // Ignore errors — browser open is best-effort
-  });
 }

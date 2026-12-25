@@ -5,7 +5,7 @@ WorldSim includes a built-in web dashboard for real-time simulation monitoring:
 ```bash
 npx worldsim studio
 # Open http://localhost:4400
-# Optional: --port 5000, --no-open
+# Optional: --port 5000, --host 0.0.0.0, --no-open
 ```
 
 - **Live agent state** — mood, energy, goals, status
@@ -28,6 +28,53 @@ npx worldsim studio
 import { studioPlugin } from "worldsim";
 
 engine.use(studioPlugin({ engine, port: 4400, memoryStore, graphStore }));
+```
+
+## Who can connect
+
+By default Studio serves only the machine it runs on, and refuses requests from web pages of other sites. No configuration is needed for local use.
+
+To open it from another machine, choose a host and a token of at least 16 characters. Without the token Studio does not start.
+
+```bash
+export WORLDSIM_STUDIO_TOKEN="$(openssl rand -hex 32)"
+npx worldsim studio --host 0.0.0.0
+```
+
+In code:
+
+```typescript
+import { studioPlugin } from "worldsim";
+
+engine.use(
+  studioPlugin({
+    engine,
+    host: "0.0.0.0",
+    token: process.env.WORLDSIM_STUDIO_TOKEN,
+  }),
+);
+```
+
+The page asks for the token and keeps it until the tab is closed. Scripts send it as `Authorization: Bearer <token>`.
+
+- **Use HTTPS outside a trusted network.** The token and the data travel in clear text otherwise. Put Studio behind a reverse proxy that adds TLS. The proxy must keep the original `Host` header, or its public address must be listed in `corsOrigin`.
+- **A token gives full control**: whoever has it can start runs, which cost money, and change or delete stored data.
+- **Another web page** can use the API only if its origin is in `corsOrigin`, for example `"http://localhost:5173"`. `"*"` requires a token.
+
+### Scenarios sent to Studio
+
+A scenario uploaded in the page or sent to the API has fewer permissions than code you run yourself:
+
+- it uses the provider configured on the host. To choose another address, model or header, the request must include its own `llm.apiKey`;
+- its agents cannot set `llm` or `mcp`;
+- its rule files must be `.json` or `.pdf` files inside the folder Studio was started from.
+
+### Streaming server
+
+`WorldSimServer` follows the same rules, with the same `host`, `token` and `corsOrigin` options. Clients pass the token when they connect:
+
+```typescript no-check
+const socket = io("https://simulation.example", { auth: { token } });
 ```
 
 ## UI Examples

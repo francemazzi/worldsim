@@ -26,6 +26,7 @@ export class WorldLifecycle {
 
     this.runtime.agentRegistry.clear();
     this.runtime.messageBus.clear();
+    this.runtime.controlChannel.clear();
     this.runtime.controlAgents = [];
     this.runtime.personAgents = [];
   }

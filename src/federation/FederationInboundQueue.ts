@@ -16,8 +16,13 @@ import type { CrossWorldEnvelope } from "./types.js";
 export class FederationInboundQueue {
   private buffer: CrossWorldEnvelope[] = [];
 
-  push(envelope: CrossWorldEnvelope): void {
+  constructor(private readonly limit = Infinity) {}
+
+  /** Returns false, without queueing the envelope, when the queue is full. */
+  push(envelope: CrossWorldEnvelope): boolean {
+    if (this.buffer.length >= this.limit) return false;
     this.buffer.push(envelope);
+    return true;
   }
 
   drain(): CrossWorldEnvelope[] {

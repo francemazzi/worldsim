@@ -13,6 +13,7 @@
     events: [],
     capabilities: null,
     connected: false,
+    needsToken: false,
     // Graph data
     graph: null,
     // Report data
@@ -49,8 +50,59 @@
     },
   };
 
+  // ── Access token ───────────────────────────────────────────────────
+  // Needed only when Studio runs with a token. It can arrive in the address as #token=..., a part
+  // the browser never sends to the server, or be typed in the form.
+  const TOKEN_KEY = "worldsim-studio-token";
+  const hashToken = new URLSearchParams(location.hash.slice(1)).get("token");
+  if (hashToken) {
+    sessionStorage.setItem(TOKEN_KEY, hashToken);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  const token = sessionStorage.getItem(TOKEN_KEY);
+
+  async function authFetch(url, options = {}) {
+    const headers = { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401) askForToken();
+    return res;
+  }
+
+  function askForToken() {
+    if (state.needsToken) return;
+    state.needsToken = true;
+    render();
+  }
+
+  function renderTokenForm() {
+    return `
+      <div style="max-width:360px;margin:15vh auto;padding:0 16px">
+        <div class="section-title">WorldSim Studio</div>
+        <div class="section-subtitle">${token ? "This token was not accepted." : "This Studio is protected by a token."}</div>
+        <input class="filter-input" type="password" id="token-input" aria-label="Access token" placeholder="Access token" autocomplete="off" style="width:100%;margin:12px 0">
+        <button class="btn btn-primary" id="token-submit">Open Studio</button>
+      </div>
+    `;
+  }
+
+  function attachTokenForm() {
+    const input = document.getElementById("token-input");
+    const submit = () => {
+      if (!input.value) return;
+      sessionStorage.setItem(TOKEN_KEY, input.value);
+      location.reload();
+    };
+    document.getElementById("token-submit").addEventListener("click", submit);
+    input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); });
+    input.focus();
+  }
+
   // ── Socket.IO ──────────────────────────────────────────────────────
-  const socket = io({ transports: ["websocket", "polling"] });
+  const socket = io({ transports: ["websocket", "polling"], auth: token ? { token } : {} });
+
+  socket.on("connect_error", (err) => {
+    if (err.message === "Unauthorized") askForToken();
+  });
 
   socket.on("connect", () => {
     state.connected = true;
@@ -129,7 +181,7 @@
 
   // ── API helpers ────────────────────────────────────────────────────
   async function api(path, options) {
-    const res = await fetch("/api" + path, options);
+    const res = await authFetch("/api" + path, options);
     return res.json();
   }
 
@@ -429,6 +481,13 @@
   // ── Render ─────────────────────────────────────────────────────────
   function render() {
     const app = document.getElementById("app");
+    if (state.needsToken) {
+      // Later renders must not wipe what the user is typing.
+      if (document.getElementById("token-input")) return;
+      app.innerHTML = renderTokenForm();
+      attachTokenForm();
+      return;
+    }
     app.innerHTML = `
       <div class="app">
         ${renderSidebar()}
@@ -479,7 +538,7 @@
           <div style="margin-bottom:8px">
             <select id="world-selector" class="filter-select" style="width:100%">
               <option value="">All worlds</option>
-              ${state.worlds.map((w) => `<option value="${esc(w.worldId)}" ${state.selectedWorldId === w.worldId ? "selected" : ""}>${esc(w.worldId)} (${w.status})</option>`).join("")}
+              ${state.worlds.map((w) => `<option value="${esc(w.worldId)}" ${state.selectedWorldId === w.worldId ? "selected" : ""}>${esc(w.worldId)} (${esc(w.status)})</option>`).join("")}
             </select>
           </div>
           <div>WS: ${connStatus}</div>
@@ -608,19 +667,19 @@
       <div class="section-subtitle">${state.agents.length} agents registered</div>
       <div class="agent-grid">
         ${state.agents.map((agent) => `
-          <div class="agent-card" data-agent-detail="${agent.id}">
+          <div class="agent-card" data-agent-detail="${esc(agent.id)}">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <div class="agent-name">${esc(agent.name || agent.id)}</div>
-              <span class="status status-${agent.status}">${agent.status}</span>
+              <span class="status status-${esc(agent.status)}">${esc(agent.status)}</span>
             </div>
-            <div class="agent-role">${agent.role}</div>
+            <div class="agent-role">${esc(agent.role)}</div>
             ${agent.state ? `
               <div class="agent-state">
                 <div class="agent-state-item">
                   <span class="agent-state-label">Mood:</span> ${esc(agent.state.mood || "—")}
                 </div>
                 <div class="agent-state-item">
-                  <span class="agent-state-label">Energy:</span> ${agent.state.energy ?? "—"}
+                  <span class="agent-state-label">Energy:</span> ${esc(agent.state.energy ?? "—")}
                 </div>
               </div>
               ${agent.state.goals?.length ? `
@@ -644,13 +703,13 @@
     return `
       <div class="back-link" data-nav="agents">&larr; Back to Agents</div>
       <div class="section-title">${esc(a.profile?.name || a.id)}</div>
-      <div class="section-subtitle">${a.role} &middot; <span class="status status-${a.status}">${a.status}</span></div>
+      <div class="section-subtitle">${esc(a.role)} &middot; <span class="status status-${esc(a.status)}">${esc(a.status)}</span></div>
 
       ${a.profile ? `
         <div class="card">
           <div class="card-title">Profile</div>
           <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px">
-            ${a.profile.age ? `<div><span class="agent-state-label">Age:</span> ${a.profile.age}</div>` : ""}
+            ${a.profile.age ? `<div><span class="agent-state-label">Age:</span> ${esc(a.profile.age)}</div>` : ""}
             ${a.profile.profession ? `<div><span class="agent-state-label">Profession:</span> ${esc(a.profile.profession)}</div>` : ""}
             ${a.profile.personality?.length ? `<div style="grid-column:1/-1"><span class="agent-state-label">Personality:</span> ${a.profile.personality.map((p) => esc(p)).join(", ")}</div>` : ""}
             ${a.profile.goals?.length ? `<div style="grid-column:1/-1"><span class="agent-state-label">Goals:</span> ${a.profile.goals.map((g) => esc(g)).join(", ")}</div>` : ""}
@@ -663,7 +722,7 @@
         <div class="card-title">Internal State</div>
         <div style="margin-top:8px;font-size:13px">
           <div><span class="agent-state-label">Mood:</span> ${esc(a.state?.mood || "—")}</div>
-          <div><span class="agent-state-label">Energy:</span> ${a.state?.energy ?? "—"}</div>
+          <div><span class="agent-state-label">Energy:</span> ${esc(a.state?.energy ?? "—")}</div>
           <div><span class="agent-state-label">Goals:</span> ${(a.state?.goals || []).map((g) => esc(g)).join(", ") || "—"}</div>
         </div>
       </div>
@@ -691,8 +750,8 @@
             <span class="badge">${agentMemories.length}</span>
           </div>
           ${agentMemories.map((m) => `
-            <div class="memory-item" data-type="${m.type}">
-              <div class="memory-meta">Tick ${m.tick} &middot; ${m.type}${m.importance ? ` &middot; importance: ${m.importance}` : ""}</div>
+            <div class="memory-item" data-type="${esc(m.type)}">
+              <div class="memory-meta">Tick ${esc(m.tick)} &middot; ${esc(m.type)}${m.importance ? ` &middot; importance: ${esc(m.importance)}` : ""}</div>
               <div class="memory-content">${esc(m.content)}</div>
             </div>
           `).join("")}
@@ -726,7 +785,7 @@
           ${agentSnapshots.map((s) => `
             <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
               <div class="memory-meta">Tick ${s.tick} &middot; ${new Date(s.timestamp).toLocaleString()}</div>
-              <div>Mood: ${esc(s.state.mood)} &middot; Energy: ${s.state.energy}</div>
+              <div>Mood: ${esc(s.state.mood)} &middot; Energy: ${esc(s.state.energy)}</div>
             </div>
           `).join("")}
           ${agentSnapshots.length === 0 ? "<div class='empty-state'><div class='empty-state-text'>No snapshots.</div></div>" : ""}
@@ -1138,7 +1197,7 @@
     render();
 
     try {
-      const result = await fetch("/api/scenario/start", {
+      const result = await authFetch("/api/scenario/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ presetId }),
@@ -1163,7 +1222,7 @@
     state.scenarioStarting = true;
 
     try {
-      const result = await fetch("/api/scenario/start", {
+      const result = await authFetch("/api/scenario/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scenario }),
@@ -1191,7 +1250,7 @@
         const runId = data.runId;
         state.reportRunId = runId || null;
         if (runId) {
-          const runData = await fetch(`/api/reports/${encodeURIComponent(runId)}`)
+          const runData = await authFetch(`/api/reports/${encodeURIComponent(runId)}`)
             .then((r) => r.json())
             .catch(() => null);
           state.topics = runData?.topics || null;
@@ -1281,8 +1340,19 @@
 
   function exportButton(dataset, label) {
     if (!state.reportRunId) return "";
-    const href = `/api/reports/${encodeURIComponent(state.reportRunId)}/export.csv?dataset=${encodeURIComponent(dataset)}`;
-    return `<a class="btn btn-sm" href="${href}" download>Export ${esc(label)} CSV</a>`;
+    return `<button class="btn btn-sm" data-export="${esc(dataset)}">Export ${esc(label)} CSV</button>`;
+  }
+
+  // A plain link could not carry the access token.
+  async function downloadCsv(dataset) {
+    const res = await authFetch(`/api/reports/${encodeURIComponent(state.reportRunId)}/export.csv?dataset=${encodeURIComponent(dataset)}`);
+    if (!res.ok) return;
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || `${dataset}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function renderOverviewSubTab(r) {
@@ -1368,7 +1438,7 @@
         </div>
         <div class="report-timeline">
           ${r.timeline.slice(0, 100).map((t) => `
-            <div class="timeline-entry timeline-${t.type}">
+            <div class="timeline-entry timeline-${esc(t.type)}">
               <span class="event-tick">${formatSimTime(t)}</span>
               <span class="timeline-desc">${esc(t.description)}</span>
             </div>
@@ -2085,12 +2155,16 @@
       });
     }
 
+    document.querySelectorAll("[data-export]").forEach((el) => {
+      el.addEventListener("click", () => downloadCsv(el.getAttribute("data-export")));
+    });
+
     const topicsRefresh = document.getElementById("topics-refresh");
     if (topicsRefresh && state.selectedWorldId) {
       topicsRefresh.addEventListener("click", async () => {
         const live = await api(`/worlds/${encodeURIComponent(state.selectedWorldId)}/report/live`);
         if (!live?.runId) return;
-        await fetch(`/api/reports/${encodeURIComponent(live.runId)}/topics`, {
+        await authFetch(`/api/reports/${encodeURIComponent(live.runId)}/topics`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ forceRefresh: true }),
@@ -2124,7 +2198,7 @@
         state.narrativeLoading = true;
         render();
         try {
-          const res = await fetch(`/api/reports/${encodeURIComponent(state.reportRunId)}/narrative`, {
+          const res = await authFetch(`/api/reports/${encodeURIComponent(state.reportRunId)}/narrative`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ forceRefresh: !!state.narrative }),
@@ -2188,7 +2262,7 @@
 
     container.innerHTML = "<div>Searching...</div>";
     try {
-      const data = await fetch("/api/search", {
+      const data = await authFetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query, agentId: agentId || undefined, worldId: state.selectedWorldId || undefined, topK: 20 }),

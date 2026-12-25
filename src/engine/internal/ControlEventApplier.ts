@@ -1,5 +1,6 @@
-import type { AgentStatus, AgentControlEvent } from "../../types/AgentTypes.js";
+import type { AgentStatus } from "../../types/AgentTypes.js";
 import type { TimelineMetadata } from "../../types/TimelineTypes.js";
+import type { ControlSignal } from "../ControlChannel.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
 export class ControlEventApplier {
@@ -9,20 +10,9 @@ export class ControlEventApplier {
   ) {}
 
   apply(tick: number): void {
-    const messages = this.runtime.messageBus.getMessages("world-engine", tick);
-
-    for (const msg of messages) {
-      if (msg.type !== "system") continue;
-
-      let event: AgentControlEvent;
-      try {
-        event = JSON.parse(msg.content) as AgentControlEvent;
-        if (msg.metadata) event.metadata = msg.metadata;
-      } catch {
-        continue;
-      }
-
-      if (!event.type?.startsWith("agent:")) continue;
+    for (const signal of this.runtime.controlChannel.drain()) {
+      if (!this.isAuthorized(signal)) continue;
+      const { event } = signal;
 
       const target = this.runtime.agentRegistry.get(event.agentId);
       if (!target) continue;
@@ -47,7 +37,7 @@ export class ControlEventApplier {
 
       const newStatus = event.type === "agent:stop" ? "stopped" : target.status;
 
-      this.logEvent(event.type.replace("agent:", "agent:"), event.agentId, {
+      this.logEvent(event.type, event.agentId, {
         requestedBy: event.requestedBy,
         reason: event.reason,
       }, event.metadata);
@@ -59,5 +49,17 @@ export class ControlEventApplier {
         newStatus as AgentStatus,
       );
     }
+  }
+
+  /**
+   * A control agent's request comes from a model, which other agents can try to talk into
+   * anything. It may act on persons, never on the agents that watch them.
+   */
+  private isAuthorized({ origin, event }: ControlSignal): boolean {
+    if (origin === "lifecycle") return true;
+    return (
+      this.runtime.controlAgents.some((agent) => agent.id === event.requestedBy)
+      && this.runtime.agentRegistry.get(event.agentId)?.role === "person"
+    );
   }
 }
