@@ -6,10 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-25
+
+**Security release: please update.** It changes some defaults. Check the list
+below if you open Studio or the streaming server from another machine, use a
+separate web client, send Studio scenarios with their own model or MCP settings,
+connect worlds in a federation, or control agents through messages.
+
 ### Security
 
 Secure defaults for Studio, the streaming server, control events and federation
-([ADR 016](./docs/adr/016-trust-boundaries.md)). **Some setups need a change**:
+([ADR 016](./docs/adr/016-trust-boundaries.md)):
 
 - **Studio and `WorldSimServer` listen on `127.0.0.1`.** To accept other machines
   set `host` and a `token` of at least 16 characters. On the command line use
