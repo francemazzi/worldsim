@@ -8,7 +8,7 @@ what is worth reacting to, and the topic tracker keeps conversations
 threaded.
 
 The whole layer is opt-in. A `WorldEngine` constructed without an
-`interaction` field keeps the legacy routing exactly as before.
+`interaction` field keeps the legacy routing.
 
 ## Status
 
@@ -51,8 +51,9 @@ Each tick:
    then asks each `Entity` to emit its passive stimuli (a bell rings,
    the weather shifts, a fountain murmurs).
 2. Active agents publish their action through the `MessageRouter`. In
-   perception mode every `speak` is converted into a `Stimulus` and
-   dropped into the `StimulusBus` instead of broadcast to everyone.
+   perception mode observable actions become a `Stimulus` on the
+   `StimulusBus` instead of being broadcast to everyone (see
+   [What others can notice](#what-others-can-notice)).
 3. The `PerceptionEngine` walks every (agent, stimulus) pair and decides
    if the agent perceives it: channel match, distance, sensitivity,
    intelligibility, optional `PerceptionFilter`s.
@@ -63,6 +64,21 @@ Each tick:
    say "you are responding inside topic Y started by Maria".
 6. The `NeedsTracker` decays/regenerates needs and feeds the result back
    into the prompt and the salience function.
+
+## What others can notice
+
+| Action | Perception mode | Legacy mode |
+|---|---|---|
+| `speak` | `speech` stimulus on `sound`, plus a message to those who heard it | message to the resolved audience |
+| `interact` | `action` stimulus on `sight`, with the description of the act | nothing: there is no sight in this mode |
+| `tool_call`, `observe`, `perceive`, `finish` | nothing | nothing |
+
+Tool results go back to the caller only. If the agent then speaks or acts, that is
+recorded as a second action of the same turn and follows the table. Plugins,
+reports and control agents still receive every action
+([ADR 011](./adr/011-perception-semantics.md)).
+
+Agents need a `sight` sense to see physical acts.
 
 ## Configuration
 

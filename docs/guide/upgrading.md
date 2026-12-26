@@ -6,6 +6,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 
 - **Agent state is copied.** `getInternalState()` and `buildChatContext()` return snapshots, and `initialState` is copied when the agent is created. To change the state call `updateInternalState()`. Arrays, plain objects, `Date`, `Map` and `Set` are copied at any depth; class instances and functions stay shared.
 - **Invalid model responses are not speech.** A response must be a JSON object with a known `actionType`, and `speak` needs a text in `content`. Otherwise other agents see nothing and the event log records `action:invalid` with the reason. Models that often miss the format can be asked again with `responseRepairAttempts` (each attempt is a model call). Mock models in tests must return this format too: `{"actionType": "speak", "content": "Hello"}`.
+- **Other agents only notice speech and, in perception mode, physical acts.** `observe`, `perceive`, `finish` and `tool_call` were delivered as if spoken aloud. `interact` is now a stimulus of kind `action` on the `sight` channel, so give agents a `sight` sense if they should see each other act. In legacy mode there is no sight and physical acts are not visible: use `speak`, or switch to perception mode. An agent that uses a tool and then speaks now produces two actions in that turn. See [What others can notice](/perception#what-others-can-notice).
 
 ## Supported public imports
 

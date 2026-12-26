@@ -169,18 +169,17 @@ export class PersonAgent extends BaseAgent {
       }
 
       const incomingMessages = this.bus.getMessages(this.id, ctx.tickCount);
-      const action = await this.singleIteration(
+      const iterationActions = await this.singleIteration(
         ctx,
         rules,
         incomingMessages,
         i,
         tickContext,
       );
-      if (action) {
+      for (const action of iterationActions) {
         this.stampActionTiming(action, incomingMessages, i);
         actions.push(action);
 
-        // Publish to neighbors or broadcast
         await this.publishAction(action, ctx);
       }
 
@@ -207,11 +206,10 @@ export class PersonAgent extends BaseAgent {
   }
 
   /**
-   * Publishes action to the most relevant audience via the MessageRouter
-   * (conversation → neighborhood → proximity → broadcast cascade).
+   * Hands the action to the MessageRouter, which decides who notices it.
    */
   private async publishAction(action: AgentAction, ctx: WorldContext): Promise<void> {
-    await this.messageRouter.publish(
+    await this.messageRouter.dispatch(
       this.id,
       action,
       ctx.tickCount,
@@ -391,13 +389,17 @@ export class PersonAgent extends BaseAgent {
     }
   }
 
+  /**
+   * Asks the model for one turn. Returns no action when the response is not
+   * valid, and two when the agent used tools and then spoke or acted.
+   */
   private async singleIteration(
     ctx: WorldContext,
     rules: RulesContext,
     incomingMessages: Message[],
     iterationIndex: number,
     tickContext: TickContext,
-  ): Promise<AgentAction | undefined> {
+  ): Promise<AgentAction[]> {
     const perceptionActive =
       this.perceptionEngine != null
       && this.stimulusBus != null
@@ -562,7 +564,7 @@ REGOLE DI RISPOSTA:
     const parsed = lastMsg?.role === "assistant"
       ? await this.parseResponse(result.messages, lastMsg.content)
       : undefined;
-    if (!parsed && toolResults.length === 0) return undefined;
+    if (!parsed && toolResults.length === 0) return [];
 
     if (parsed?.stateUpdate) {
       this.updateInternalState(parsed.stateUpdate);
@@ -573,21 +575,25 @@ REGOLE DI RISPOSTA:
     }
 
     const metadata = this.buildActionMetadata(parsed?.metadata, rankedPercepts);
-    // If tools were executed, override actionType and enrich payload
-    const { actionType, payload } = toolResults.length > 0
-      ? {
-          actionType: "tool_call" as const,
-          payload: { toolResults, summary: parsed?.payload ?? "" },
-        }
-      : parsed!;
-
-    return {
+    const base = {
       agentId: this.id,
-      actionType,
-      payload,
       tick: ctx.tickCount,
       ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
     };
+    if (toolResults.length === 0) {
+      return parsed ? [{ ...base, actionType: parsed.actionType, payload: parsed.payload }] : [];
+    }
+
+    // Tool results stay with the caller. What it then says or does is an action of its own.
+    const observable = parsed?.actionType === "speak" || parsed?.actionType === "interact";
+    const toolAction: AgentAction = {
+      ...base,
+      actionType: "tool_call",
+      payload: { toolResults, summary: observable ? "" : parsed?.payload ?? "" },
+    };
+    return observable
+      ? [toolAction, { ...base, actionType: parsed.actionType, payload: parsed.payload }]
+      : [toolAction];
   }
 
   /**

@@ -54,19 +54,24 @@ type PerceptionPublishResult =
   | { status: "cancelled"; reason: string };
 
 /**
- * Publishes an agent's action to the most relevant audience.
+ * Decides who can notice an agent's action, and publishes it to them.
+ *
+ * Only two kinds of action are observable (ADR 011): `speak` is heard, and
+ * `interact` is seen by agents with a `sight` sense. The others are private,
+ * tool calls and their results included.
  *
  * Two modes coexist:
  *
  *   - **Perception** mode (when both `stimulusBus` and `perceptionEngine`
- *     are wired): the action is converted into a `Stimulus` published on
+ *     are wired): the speech is converted into a `Stimulus` published on
  *     the stimulus bus, and the corresponding chat-room style messages are
  *     emitted only to the agents whose senses actually picked it up.
  *
  *   - **Legacy** cascade (default): conversation participants
  *     → neighborhood peers (if configured + graph store available)
  *     → agents within proximity radius (if locationIndex + radius set)
- *     → global broadcast (fallback).
+ *     → global broadcast (fallback). There is no sight in this mode, so
+ *     physical acts are not visible to others.
  *
  * The legacy behavior is preserved when no perception layer is supplied so
  * existing scenarios keep working unchanged.
@@ -77,6 +82,31 @@ export class MessageRouter {
     private readonly deps: MessageRouterDeps,
   ) {}
 
+  /**
+   * Makes the action observable, when it is. Returns the delivery receipt of
+   * a `speak` action, and undefined for every other type.
+   */
+  async dispatch(
+    agentId: string,
+    action: AgentAction,
+    tick: number,
+    hasNeighborhoodConfig: boolean,
+  ): Promise<MessageDeliveryReceipt | undefined> {
+    if (action.actionType === "speak") {
+      return this.publish(agentId, action, tick, hasNeighborhoodConfig);
+    }
+    if (action.actionType === "interact" && this.deps.stimulusBus && this.deps.perceptionEngine) {
+      const stim = await this.runEmitHooks({
+        ...createActionStimulus(agentId, action, tick),
+        kind: "action",
+        channel: "sight",
+      });
+      if (stim) this.deps.stimulusBus.publish(stim);
+    }
+    return undefined;
+  }
+
+  /** Delivers speech. Use {@link dispatch} for an action of any type. */
   async publish(
     agentId: string,
     action: AgentAction,
@@ -252,8 +282,14 @@ export class MessageRouter {
     return receipt;
   }
 
+  private async runEmitHooks(stim: Stimulus): Promise<Stimulus | null> {
+    const worldCtx = this.deps.getWorldContext?.();
+    if (!this.deps.pluginRegistry || !worldCtx) return stim;
+    return this.deps.pluginRegistry.runStimulusEmitHooks(stim, worldCtx);
+  }
+
   /**
-   * Emits the action as a stimulus on the StimulusBus, then mirrors it as
+   * Emits the speech as a stimulus on the StimulusBus, then mirrors it as
    * directed messages to whoever's senses picked the stimulus up. Returns
    * true when at least one perceiver was reached (so the caller knows to
    * skip the legacy cascade).
@@ -267,38 +303,14 @@ export class MessageRouter {
     const bus = this.deps.stimulusBus!;
     const engine = this.deps.perceptionEngine!;
 
-    const actionMeta = (action.metadata as Record<string, unknown> | undefined) ?? {};
-    let stim: Stimulus = {
-      id: createStimulusId(),
+    const base = createActionStimulus(agentId, action, tick);
+    const stim = await this.runEmitHooks({
+      ...base,
       kind: "speech",
       channel: "sound",
-      source: { kind: "agent", id: agentId },
-      tick,
-      intensity: extractSpeechIntensity(action),
-      payload: action.payload,
-      ...(actionMeta["topicId"] != null
-        ? { topicId: String(actionMeta["topicId"]) }
-        : {}),
-      ...(actionMeta["inResponseTo"] != null
-        ? { causedByStimulusId: String(actionMeta["inResponseTo"]) }
-        : {}),
-      metadata: {
-        ...actionMeta,
-        messageId: msg.id,
-      },
-    };
-
-    const worldCtx = this.deps.getWorldContext?.();
-    if (this.deps.pluginRegistry && worldCtx) {
-      const transformed = await this.deps.pluginRegistry.runStimulusEmitHooks(
-        stim,
-        worldCtx,
-      );
-      if (!transformed) {
-        return { status: "cancelled", reason: "stimulus_cancelled" };
-      }
-      stim = transformed;
-    }
+      metadata: { ...base.metadata, messageId: msg.id },
+    });
+    if (!stim) return { status: "cancelled", reason: "stimulus_cancelled" };
 
     const topicId = this.deps.topicTracker?.ingest(stim);
     if (topicId) stim.topicId = topicId;
@@ -306,6 +318,7 @@ export class MessageRouter {
     bus.publish(stim);
 
     // Build the per-receiver message set from the perception engine.
+    const worldCtx = this.deps.getWorldContext?.();
     const allPercepts = engine.perceiveAll(bus, tick);
     const recipients: string[] = [];
     for (const [perceiverId, percepts] of allPercepts) {
@@ -348,7 +361,25 @@ export class MessageRouter {
   }
 }
 
-function extractSpeechIntensity(action: AgentAction): number {
+function createActionStimulus(
+  agentId: string,
+  action: AgentAction,
+  tick: number,
+): Omit<Stimulus, "kind" | "channel"> {
+  const { topicId, inResponseTo } = action.metadata ?? {};
+  return {
+    id: createStimulusId(),
+    source: { kind: "agent", id: agentId },
+    tick,
+    intensity: extractIntensity(action),
+    payload: action.payload,
+    ...(topicId != null ? { topicId: String(topicId) } : {}),
+    ...(inResponseTo != null ? { causedByStimulusId: String(inResponseTo) } : {}),
+    metadata: { ...action.metadata },
+  };
+}
+
+function extractIntensity(action: AgentAction): number {
   const meta = action.metadata as Record<string, unknown> | undefined;
   const explicit = meta?.["intensity"];
   if (typeof explicit === "number") {

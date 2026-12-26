@@ -115,4 +115,27 @@ describe("MessageRouter — perception mode", () => {
     expect(bus.getMessages("bob", 1).length).toBeGreaterThan(0);
     expect(receipt.route).toBe("proximity");
   });
+
+  it("turns speech into sound, physical acts into sight, and nothing else into a stimulus", async () => {
+    const bus = new MessageBus();
+    bus.newTick(1);
+    const stimBus = new StimulusBus();
+    stimBus.newTick(1);
+    const engine = new PerceptionEngine({});
+    engine.registerAgent("hears", [{ channel: "sound" }]);
+    engine.registerAgent("sees", [{ channel: "sight" }]);
+    const router = new MessageRouter(bus, { stimulusBus: stimBus, perceptionEngine: engine });
+
+    for (const actionType of ["speak", "interact", "tool_call", "observe", "perceive", "finish"] as const) {
+      await router.dispatch("alice", { agentId: "alice", actionType, payload: `did ${actionType}`, tick: 1 }, 1, false);
+    }
+
+    expect(stimBus.getForTick(1).map((s) => [s.kind, s.channel, s.payload])).toEqual([
+      ["speech", "sound", "did speak"],
+      ["action", "sight", "did interact"],
+    ]);
+    expect(engine.perceiveFor("hears", stimBus, 1).map((p) => p.stimulus.kind)).toEqual(["speech"]);
+    expect(engine.perceiveFor("sees", stimBus, 1).map((p) => p.stimulus.kind)).toEqual(["action"]);
+    expect(bus.getAllMessagesForTick(1).map((m) => m.to)).toEqual(["hears"]);
+  });
 });

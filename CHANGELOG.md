@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Only `speak` is heard. `observe`, `perceive`, `finish` and `tool_call` no longer
+  reach other agents, and `interact` becomes something to see: a stimulus of the new
+  kind `action` on the `sight` channel in perception mode, nothing in legacy mode.
+  When an agent uses tools and then speaks or acts, that is a second action of the
+  same turn ([#13](https://github.com/francemazzi/worldsim/issues/13),
+  [ADR 011](./docs/adr/011-perception-semantics.md)).
 - A model response that is not a valid action (empty, truncated or malformed JSON,
   unknown `actionType`, `speak` without text) no longer becomes speech. The agent
   does nothing in that turn and the event log gets an `action:invalid` entry with
@@ -28,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Tool results, among them the text and number of an SMS, are no longer published to
+  other agents ([#13](https://github.com/francemazzi/worldsim/issues/13)).
 - Tool arguments that are not valid JSON no longer end the agent's turn: the tool is
   not run and the model is told why. `target` and `language` in a response are kept
   in the action metadata ([#12](https://github.com/francemazzi/worldsim/issues/12)).

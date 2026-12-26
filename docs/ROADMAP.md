@@ -30,7 +30,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-004 | Agents reliably hear each other | AUD-001, AUD-023 | ADR 006 (ships in 2.0) | M | todo | Each message is delivered exactly once at any concurrency or latency |
 | RM-005 | Interventions reach agents, in every runner | AUD-002, AUD-008 | ADR 008 | M | todo | The announcement and rule appear in the prompts of the right agents, at the right tick; the demo shows it |
 | RM-006 | Governance that enforces | AUD-003 | ADR 007 (ships in 2.0), RM-004 | L | todo | A blocked action is absent from prompts, memory and state; a stop request works |
-| RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014 | ADR 011 | S | todo | One test per action type and one for `senses: []` |
+| RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014 | ADR 011 | S | doing | One test per action type and one for `senses: []` |
 | RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, OQ-005 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
 | RM-009 | Safe pause, resume and failure | AUD-021, AUD-022 | — | S | todo | Only one tick loop can exist; a failed run ends in a clear state and still runs its cleanup |
 
