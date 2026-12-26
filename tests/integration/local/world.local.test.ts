@@ -11,6 +11,8 @@ const PEOPLE: [string, string, string][] = [
   ["Lea", "infermiera", "convincere tutti a risparmiare acqua"],
 ];
 const TICKS = 10;
+/** Speaks every turn. With nobody to start, llama3.1 agents only observe and nothing gets judged. */
+const OPENER = "Marta";
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -32,8 +34,10 @@ const modes: [string, Partial<WorldConfig>][] = [
 
 it.each(modes)(`five agents and a control agent live ${TICKS} ticks without errors (%s)`, async (name, config) => {
   const agents: AgentConfig[] = PEOPLE.map(([id, job, goal]) => ({
-    id, role: "person", name: id, // Left alone, llama3.1 only observes, and then there is nothing to judge.
-    systemPrompt: `Sei ${id}, ${job} di un piccolo paese. Sei in piazza con gli altri e parli molto: quasi a ogni turno scegli actionType "speak" e dici una frase concreta sul tuo obiettivo.`,
+    id, role: "person", name: id,
+    systemPrompt: id === OPENER
+      ? `Sei ${id}, ${job}. A OGNI turno scegli actionType "speak" e in "content" scrivi esattamente: Vicini, vorrei ${goal}. Voi cosa ne pensate?`
+      : `Sei ${id}, ${job} di un piccolo paese. Sei in piazza con gli altri e parli molto: quando qualcuno parla, rispondi con una frase concreta sul tuo obiettivo.`,
     profile: {
       name: id, profession: job, personality: ["socievole"], goals: [goal],
       location: { current: { latitude: 45, longitude: 9 } },
