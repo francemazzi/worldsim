@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `npm run test:integration:local`: tests with a real model through Ollama on this
+  computer, outside `npm test` and CI.
 - `governance.mode: "enforce"`: actions are judged before they take effect. A blocked
   action leaves no message, stimulus, memory, relationship or state change, a blocked
   tool call never runs, and the agent reads why in its next turn. A missing or
@@ -41,8 +43,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   names it. A missing, repeated or malformed verdict, or a failed evaluation, is
   logged as `action:undecided`; it used to approve the action. Actions nobody
   evaluated have the verdict `not_evaluated`. With several control agents one
-  outcome per action is logged, the strictest
-  ([#17](https://github.com/francemazzi/worldsim/issues/17)).
+  outcome per action is logged, the strictest. The request now ends with the answer
+  to fill in, and a verdict written as the text of a function call is read too, as
+  `llama3.1` does ([#17](https://github.com/francemazzi/worldsim/issues/17)).
 - SMS, call lines, messages from other worlds and direct messages are delivered on the
   next tick and wait until the recipient has read them, instead of ending with the
   tick. Speech is delivered as before

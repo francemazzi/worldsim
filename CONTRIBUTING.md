@@ -26,10 +26,16 @@ npm run build && npm run test:package
 # Integration tests (requires LLM provider credentials)
 npm run test:integration
 
+# The same guarantees with a real model on this computer, through Ollama (localhost:11434 only)
+npm run test:integration:local
+OLLAMA_MODEL=qwen2.5:7b-instruct-q4_K_M npm run test:integration:local
+
 # Docker-based tests
 npm run test:docker:up    # start services
 npm run test:docker:down  # tear down services
 ```
+
+The local tests need the model (`llama3.1:8b` unless `OLLAMA_MODEL` says otherwise) and fail without it. They check who gets what and when, not the wording. When the model does not do what a test is about, the test fails as "Not conclusive": run it again. The world tests print a `RESULT` line with the share of invalid responses and missing verdicts.
 
 ## Documentation
 
