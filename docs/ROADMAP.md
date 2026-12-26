@@ -33,6 +33,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014 | ADR 011 | S | todo | One test per action type and one for `senses: []` |
 | RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, OQ-005 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
 | RM-009 | Safe pause, resume and failure | AUD-021, AUD-022 | — | S | todo | Only one tick loop can exist; a failed run ends in a clear state and still runs its cleanup |
+| RM-022 | Renew hourly action quotas | [issue 27](https://github.com/francemazzi/worldsim/issues/27) | — | S | done | An agent that used its quota can act again after the window expires. Checking eligibility consumes no quota. |
 
 **Version 2.0** contains, as decided so far:
 

@@ -95,6 +95,30 @@ describe("ActivityScheduler", () => {
   });
 
   describe("actionsPerHour", () => {
+    it("respects a zero quota even before the first action", () => {
+      expect(scheduler.shouldActivate("a", 1, { actionsPerHour: 0 })).toBe(false);
+    });
+
+    it("admits an idle agent again without consuming quota on checks", () => {
+      const schedule = { actionsPerHour: 1 };
+      scheduler.recordAction("a", 1);
+      expect(scheduler.shouldActivate("a", 60, schedule)).toBe(false);
+      expect(scheduler.shouldActivate("a", 61, schedule)).toBe(true);
+      expect(scheduler.shouldActivate("a", 61, schedule)).toBe(true);
+      expect(scheduler.shouldActivate("a", 121, schedule)).toBe(true);
+    });
+
+    it("allows three more actions in the next window", () => {
+      const schedule = { actionsPerHour: 3 };
+      for (const start of [1, 61]) {
+        for (let tick = start; tick < start + 3; tick++) {
+          expect(scheduler.shouldActivate("a", tick, schedule)).toBe(true);
+          scheduler.recordAction("a", tick);
+        }
+        expect(scheduler.shouldActivate("a", start + 3, schedule)).toBe(false);
+      }
+    });
+
     it("allows actions within the limit", () => {
       const schedule = { actionsPerHour: 3 };
       scheduler.recordAction("a", 0);
@@ -114,7 +138,8 @@ describe("ActivityScheduler", () => {
       scheduler.recordAction("a", 0, 10); // hourPeriod = 10
       scheduler.recordAction("a", 1, 10);
       expect(scheduler.shouldActivate("a", 2, schedule)).toBe(false);
-      // Record at tick 10 should reset the hour
+      expect(scheduler.shouldActivate("a", 9, schedule)).toBe(false);
+      expect(scheduler.shouldActivate("a", 10, schedule)).toBe(true);
       scheduler.recordAction("a", 10, 10);
       expect(scheduler.shouldActivate("a", 11, schedule)).toBe(true);
     });

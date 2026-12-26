@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Agents that use up their hourly action quota can act again when the next window opens ([#27](https://github.com/francemazzi/worldsim/issues/27)).
+
 ## [1.6.0] - 2026-12-25
 
 **Security release: please update.** It changes some defaults. Check the list
