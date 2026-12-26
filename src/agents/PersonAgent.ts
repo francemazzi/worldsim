@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { BaseAgent } from "./BaseAgent.js";
 import type { AgentStoreOptions, TickContext } from "./BaseAgent.js";
+import type { AgentDiagnosticsDeps } from "./internal/AgentDeps.js";
 import {
   parseAgentAction,
   applyEnergyDecay,
 } from "./internal/ActionParser.js";
+import type { ParsedAction } from "./internal/ActionParser.js";
 import { cloneValue } from "./internal/cloneState.js";
 import { MessageRouter } from "./internal/MessageRouter.js";
 import { TickContextLoader } from "./internal/TickContextLoader.js";
@@ -48,6 +50,8 @@ export class PersonAgent extends BaseAgent {
   private attentionPolicy?: AttentionPolicy | undefined;
   private pluginRegistry?: Pick<PluginRegistry, "runPerceptDeliveredHooks"> | undefined;
   private getWorldContext?: (() => WorldContext) | undefined;
+  private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
+  private responseRepairAttempts: number;
   private recentPerceivedStimulusIds: string[] = [];
 
   constructor(
@@ -81,6 +85,8 @@ export class PersonAgent extends BaseAgent {
     this.affordanceResolver = options?.affordanceResolver;
     this.pluginRegistry = options?.pluginRegistry;
     this.getWorldContext = options?.getWorldContext;
+    this.logDiagnostic = options?.logDiagnostic;
+    this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
 
     if (this.perceptionEngine && this.stimulusBus) {
       this.attentionPolicy = new AttentionPolicy();
@@ -170,11 +176,13 @@ export class PersonAgent extends BaseAgent {
         i,
         tickContext,
       );
-      this.stampActionTiming(action, incomingMessages, i);
-      actions.push(action);
+      if (action) {
+        this.stampActionTiming(action, incomingMessages, i);
+        actions.push(action);
 
-      // Publish to neighbors or broadcast
-      await this.publishAction(action, ctx);
+        // Publish to neighbors or broadcast
+        await this.publishAction(action, ctx);
+      }
 
       // Advance conversation turn if applicable
       if (this.conversationManager) {
@@ -389,7 +397,7 @@ export class PersonAgent extends BaseAgent {
     incomingMessages: Message[],
     iterationIndex: number,
     tickContext: TickContext,
-  ): Promise<AgentAction> {
+  ): Promise<AgentAction | undefined> {
     const perceptionActive =
       this.perceptionEngine != null
       && this.stimulusBus != null
@@ -544,35 +552,34 @@ REGOLE DI RISPOSTA:
 
     const result = await graph.invoke({ messages });
 
-    // Detect if tools were executed during the graph run
-    const hasToolCalls = result.toolResults && result.toolResults.length > 0;
+    const toolResults = result.toolResults;
+    for (const reason of result.invalidToolCalls) {
+      this.logDiagnostic?.("action:invalid", { reason, response: "", repairAttempts: 0 });
+    }
 
-    const lastMsg = result.messages[result.messages.length - 1];
-    const parsed = parseAgentAction(lastMsg?.content);
-    let { actionType, payload } = parsed;
-    const metadata = this.buildActionMetadata(parsed.metadata, rankedPercepts);
+    // The last message is not an answer when the tool loop reached its limit.
+    const lastMsg = result.messages.at(-1);
+    const parsed = lastMsg?.role === "assistant"
+      ? await this.parseResponse(result.messages, lastMsg.content)
+      : undefined;
+    if (!parsed && toolResults.length === 0) return undefined;
 
-    if (parsed.stateUpdate) {
+    if (parsed?.stateUpdate) {
       this.updateInternalState(parsed.stateUpdate);
     } else {
       this.updateInternalState({
-        energy: applyEnergyDecay(this.internalState.energy, actionType),
+        energy: applyEnergyDecay(this.internalState.energy, parsed?.actionType ?? "tool_call"),
       });
     }
 
+    const metadata = this.buildActionMetadata(parsed?.metadata, rankedPercepts);
     // If tools were executed, override actionType and enrich payload
-    if (hasToolCalls) {
-      actionType = "tool_call";
-      payload = {
-        toolResults: result.toolResults,
-        summary:
-          typeof payload === "string"
-            ? payload
-            : (payload as Record<string, unknown>)?.content
-              ?? lastMsg?.content
-              ?? "",
-      };
-    }
+    const { actionType, payload } = toolResults.length > 0
+      ? {
+          actionType: "tool_call" as const,
+          payload: { toolResults, summary: parsed?.payload ?? "" },
+        }
+      : parsed!;
 
     return {
       agentId: this.id,
@@ -581,6 +588,44 @@ REGOLE DI RISPOSTA:
       tick: ctx.tickCount,
       ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
     };
+  }
+
+  /**
+   * Parses the model's answer. When it is not a valid action it asks again, up
+   * to `responseRepairAttempts` times. Returns undefined if no answer is valid.
+   */
+  private async parseResponse(
+    conversation: AgentMessage[],
+    response: string,
+  ): Promise<ParsedAction | undefined> {
+    const first = parseAgentAction(response);
+    if (first.valid) return first;
+
+    let reason = first.reason;
+    const messages = [...conversation];
+    let repairAttempts = 0;
+    while (repairAttempts < this.responseRepairAttempts) {
+      repairAttempts++;
+      messages.push({
+        role: "user",
+        content: `La tua risposta non e valida: ${reason}. Rispondi di nuovo SOLO con l'oggetto JSON richiesto.`,
+      });
+      const retry = await this.llm.chat(messages);
+      const parsed = parseAgentAction(retry.content);
+      if (parsed.valid) {
+        this.logDiagnostic?.("action:repaired", {
+          reason: first.reason,
+          response: excerpt(response),
+          repairAttempts,
+        });
+        return parsed;
+      }
+      reason = parsed.reason;
+      messages.push({ role: "assistant", content: retry.content });
+    }
+
+    this.logDiagnostic?.("action:invalid", { reason, response: excerpt(response), repairAttempts });
+    return undefined;
   }
 
   /**
@@ -752,6 +797,12 @@ REGOLE DI RISPOSTA:
     }
     return metadata;
   }
+}
+
+const EXCERPT_LENGTH = 500;
+
+function excerpt(text: string): string {
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text;
 }
 
 interface MessageBuckets {

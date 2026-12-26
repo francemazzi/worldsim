@@ -37,6 +37,10 @@ export interface TimelineMetadata extends Partial<TimelineStamp> {
   inResponseTo?: string | undefined;
   /** Stimulus id mirrored by a message in perception mode. */
   stimulusId?: string | undefined;
+  /** Who the agent says it is addressing. Informative: it does not route the message. */
+  target?: string | undefined;
+  /** BCP-47 code of the language spoken. Perceivers with a `language` sense use it. */
+  language?: string | undefined;
   /** Optional normalized source intensity for emitted speech stimuli. */
   intensity?: number | undefined;
 }

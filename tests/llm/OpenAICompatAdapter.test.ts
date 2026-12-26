@@ -98,6 +98,28 @@ describe("OpenAICompatAdapter", () => {
     expect(response.toolCalls![0]!.arguments).toEqual({ city: "Rome" });
   });
 
+  it("chatWithTools() reports unusable tool arguments instead of throwing", async () => {
+    const createMock = await getCreateMock();
+    const call = (id: string, args: string) => ({
+      id,
+      type: "function",
+      function: { name: "get_weather", arguments: args },
+    });
+    createMock.mockResolvedValueOnce({
+      choices: [
+        { message: { content: "", tool_calls: [call("1", '{"city":"Ro'), call("2", "[1]"), call("3", "")] } },
+      ],
+    });
+
+    const { toolCalls } = await adapter.chatWithTools([{ role: "user", content: "Hi" }], []);
+
+    expect(toolCalls).toEqual([
+      { id: "1", name: "get_weather", arguments: {}, argumentsError: "tool arguments are not valid JSON" },
+      { id: "2", name: "get_weather", arguments: {}, argumentsError: "tool arguments are not a JSON object" },
+      { id: "3", name: "get_weather", arguments: {} },
+    ]);
+  });
+
   it("chat() handles tool messages with toolCallId", async () => {
     const createMock = await getCreateMock();
     createMock.mockResolvedValueOnce({

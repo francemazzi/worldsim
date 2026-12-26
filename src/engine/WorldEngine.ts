@@ -117,7 +117,7 @@ export class WorldEngine {
       perceptionEnabled,
     };
 
-    this.bootstrapper = new WorldBootstrapper(this.runtime);
+    this.bootstrapper = new WorldBootstrapper(this.runtime, this.logEvent.bind(this));
     this.lifecycle = new WorldLifecycle(this.runtime);
     const controlEventApplier = new ControlEventApplier(
       this.runtime,

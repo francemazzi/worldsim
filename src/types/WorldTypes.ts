@@ -102,6 +102,13 @@ export interface WorldConfig {
   enableResponseCache?: boolean | undefined;
   /** TTL in ticks for cached LLM responses. Default: 5. */
   responseCacheTtl?: number | undefined;
+  /**
+   * How many times to ask the model again when its response is not a valid
+   * action. Every attempt is a model call. Default: 0. An invalid response is
+   * never shown to other agents: it is logged as `action:invalid`, or as
+   * `action:repaired` when a later attempt succeeds.
+   */
+  responseRepairAttempts?: number | undefined;
   /** Privacy/compliance controls (per-world, integrator-defined profile). */
   privacy?: WorldPrivacyConfig | undefined;
   /** Cost/latency observability configuration (pricing, alert thresholds). */

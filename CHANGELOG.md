@@ -11,8 +11,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - `WorldConfig.adapterFactory`: a supported way to inject a model adapter, used by
   persons, control agents and world-level calls
   ([#20](https://github.com/francemazzi/worldsim/issues/20)).
+- `WorldConfig.responseRepairAttempts`: ask the model again when its response is
+  not a valid action. Default 0
+  ([#12](https://github.com/francemazzi/worldsim/issues/12)).
 
 ### Changed
+
+- A model response that is not a valid action (empty, truncated or malformed JSON,
+  unknown `actionType`, `speak` without text) no longer becomes speech. The agent
+  does nothing in that turn and the event log gets an `action:invalid` entry with
+  the reason ([#12](https://github.com/francemazzi/worldsim/issues/12)).
 
 - `getInternalState()` and `buildChatContext()` return a copy of the agent state.
   Code that changed the returned object must call `updateInternalState()` instead
@@ -20,6 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Tool arguments that are not valid JSON no longer end the agent's turn: the tool is
+  not run and the model is told why. `target` and `language` in a response are kept
+  in the action metadata ([#12](https://github.com/francemazzi/worldsim/issues/12)).
 - Agents no longer share knowledge, beliefs, goals and custom data. Agents created
   without those fields in `initialState` wrote to the same objects, so what one
   learned appeared in the prompts of the others, also across worlds in the same

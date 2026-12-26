@@ -18,7 +18,7 @@ vi.mock("../../src/llm/OpenAICompatAdapter.js", () => {
     OpenAICompatAdapter: class {
       async chat() {
         return {
-          content: '["monitor respectful communication"]',
+          content: '{"actionType":"speak","content":"hello"}',
           usage: { inputTokens: 10, outputTokens: 5 },
         };
       }

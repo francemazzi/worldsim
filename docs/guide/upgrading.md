@@ -5,6 +5,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 ## From 1.6 to 1.7
 
 - **Agent state is copied.** `getInternalState()` and `buildChatContext()` return snapshots, and `initialState` is copied when the agent is created. To change the state call `updateInternalState()`. Arrays, plain objects, `Date`, `Map` and `Set` are copied at any depth; class instances and functions stay shared.
+- **Invalid model responses are not speech.** A response must be a JSON object with a known `actionType`, and `speak` needs a text in `content`. Otherwise other agents see nothing and the event log records `action:invalid` with the reason. Models that often miss the format can be asked again with `responseRepairAttempts` (each attempt is a model call). Mock models in tests must return this format too: `{"actionType": "speak", "content": "Hello"}`.
 
 ## Supported public imports
 

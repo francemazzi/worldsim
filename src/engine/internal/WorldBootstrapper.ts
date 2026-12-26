@@ -16,7 +16,10 @@ import {
 import { createVenueLineOfSightFilter } from "../../perception/VenueLineOfSightProvider.js";
 
 export class WorldBootstrapper {
-  constructor(private runtime: WorldEngineRuntime) {}
+  constructor(
+    private runtime: WorldEngineRuntime,
+    private logEvent: (type: string, agentId: string, payload: unknown) => void,
+  ) {}
 
   async bootstrap(): Promise<void> {
     autoRegisterNeedsSatisfierIfNeeded(
@@ -95,6 +98,8 @@ export class WorldBootstrapper {
         getWorldContext: () => this.runtime.context,
         timeline: this.runtime.timeline,
         controlChannel: this.runtime.controlChannel,
+        logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
+        responseRepairAttempts: this.runtime.config.responseRepairAttempts,
         ...(perceptionEnabled
           ? {
               stimulusBus: this.runtime.stimulusBus,

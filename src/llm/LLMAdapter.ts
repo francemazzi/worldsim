@@ -11,6 +11,11 @@ export interface ToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /**
+   * Set when the model sent arguments that are not a JSON object. The tool is
+   * then not executed, and the model is told why.
+   */
+  argumentsError?: string | undefined;
 }
 
 export interface LLMResponse {

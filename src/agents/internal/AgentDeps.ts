@@ -100,3 +100,19 @@ export interface AgentTimelineDeps {
 export interface AgentControlDeps {
   controlChannel?: ControlChannel | undefined;
 }
+
+/** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */
+export interface AgentDiagnosticsDeps {
+  logDiagnostic?: ((type: AgentDiagnosticType, payload: AgentDiagnostic) => void) | undefined;
+  /** How many times to ask the model again after an invalid response. Default 0. */
+  responseRepairAttempts?: number | undefined;
+}
+
+export type AgentDiagnosticType = "action:invalid" | "action:repaired";
+
+export interface AgentDiagnostic {
+  reason: string;
+  /** Start of the model's response, for debugging. */
+  response: string;
+  repairAttempts: number;
+}

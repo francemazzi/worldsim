@@ -43,6 +43,7 @@ import type {
   AgentPerceptionDeps,
   AgentTimelineDeps,
   AgentControlDeps,
+  AgentDiagnosticsDeps,
 } from "./internal/AgentDeps.js";
 
 export type {
@@ -65,7 +66,8 @@ export type AgentStoreOptions = AgentStorageDeps &
   AgentSocialDeps &
   AgentPerceptionDeps &
   AgentTimelineDeps &
-  AgentControlDeps;
+  AgentControlDeps &
+  AgentDiagnosticsDeps;
 
 export interface TickContext {
   memories: MemoryEntry[];

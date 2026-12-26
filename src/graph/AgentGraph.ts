@@ -21,6 +21,11 @@ export const AgentStateAnnotation = Annotation.Root({
     reducer: (prev, next) => [...prev, ...next],
     default: () => [],
   }),
+  /** Tool calls that were not executed because their arguments were unusable. */
+  invalidToolCalls: Annotation<string[]>({
+    reducer: (prev, next) => [...prev, ...next],
+    default: () => [],
+  }),
   pendingToolCalls: Annotation<ToolCall[]>({
     reducer: (_prev, next) => next,
     default: () => [],
@@ -88,7 +93,21 @@ export function buildAgentGraph(config: AgentGraphConfig) {
     const results: unknown[] = [];
     const newMessages: AgentMessage[] = [];
 
+    const invalidToolCalls: string[] = [];
+
     for (const tc of state.pendingToolCalls) {
+      if (tc.argumentsError) {
+        const errMsg = `Tool "${tc.name}": ${tc.argumentsError}`;
+        invalidToolCalls.push(errMsg);
+        results.push({ error: errMsg });
+        newMessages.push({
+          role: "tool",
+          content: `Error: ${errMsg}`,
+          toolCallId: tc.id,
+          name: tc.name,
+        });
+        continue;
+      }
       const tool = toolMap.get(tc.name);
       if (!tool) {
         const errMsg = `Tool "${tc.name}" not found`;
@@ -126,6 +145,7 @@ export function buildAgentGraph(config: AgentGraphConfig) {
     return {
       messages: newMessages,
       toolResults: results,
+      invalidToolCalls,
       pendingToolCalls: [],
     };
   }
