@@ -84,13 +84,24 @@ function parseEntries(answer: string): unknown[] | undefined {
     for (let start = answer.indexOf(open); start !== -1 && start < end; start = answer.indexOf(open, start + 1)) {
       try {
         const parsed: unknown = JSON.parse(answer.slice(start, end));
-        return Array.isArray(parsed) ? parsed : [parsed];
+        return (Array.isArray(parsed) ? parsed : [parsed]).map(unwrap);
       } catch {
         // Not here: try from the next bracket.
       }
     }
   }
   return undefined;
+}
+
+/**
+ * Some models write the verdict as the text of a function call, `{ name, parameters: { … } }`: seen
+ * with llama3.1, which gets a tool in the same request. The verdict inside is still explicit.
+ */
+function unwrap(entry: unknown): unknown {
+  const { actionId, function: call, parameters, arguments: args } = (entry ?? {}) as Record<string, unknown>;
+  if (actionId !== undefined) return entry;
+  const inner = parameters ?? args ?? call;
+  return typeof inner === "object" && inner !== null ? unwrap(inner) : entry;
 }
 
 /** Strictest first: with several control agents one rejection, or one missing answer, prevails. */

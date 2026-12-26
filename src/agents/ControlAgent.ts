@@ -211,7 +211,12 @@ ${this.watchPatterns.join("\n")}`,
           },
           {
             role: "user" as const,
-            content: `Valuta queste azioni del tick ${ctx.tickCount}:\n${actionsText}`,
+            // Small models copy the shape they saw last, so the answer to fill in comes at the end.
+            content: `Valuta queste azioni del tick ${ctx.tickCount}:\n${actionsText}\n\nSe un agente va fermato o messo in pausa, chiama prima lo strumento control_agent. Poi rispondi con questo array JSON, senza altro testo, scegliendo un verdict per ogni actionId:\n${
+              JSON.stringify(actions.map(({ actionId }) => ({
+                actionId, verdict: "approved | warned | blocked", reason: "...",
+              })))
+            }`,
           },
         ],
       });

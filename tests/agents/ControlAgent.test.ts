@@ -112,6 +112,14 @@ describe("ControlAgent", () => {
         .toEqual(["1 approved", "2 blocked", "3 warned"]);
     });
 
+    it.each([
+      ["parameters", '{"type":"function","name":"evaluate","parameters":{"actionId":"1","verdict":"blocked"}}'],
+      ["a nested function", '{"type":"function","function":{"name":"e","parameters":{"actionId":"1","verdict":"blocked"}}}'],
+    ])("are read from the text of a function call with %s", async (_name, answer) => {
+      expect(await evaluate([speak("1")], answer)).toEqual(["1 blocked"]);
+      expect(await evaluate([speak("2")], answer)).toEqual(["2 undecided"]);
+    });
+
     it("tell apart two identical actions of one agent", async () => {
       const answer = '[{"actionId":"2","verdict":"blocked"},{"actionId":"1","verdict":"approved"}]';
       expect(await evaluate([speak("1"), speak("2")], answer)).toEqual(["1 approved", "2 blocked"]);
