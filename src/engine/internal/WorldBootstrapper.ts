@@ -188,6 +188,8 @@ export class WorldBootstrapper {
       }
     }
 
+    this.recordReceptionOnPublish();
+
     for (const ca of this.runtime.controlAgents) {
       ca.start(0);
       await ca.bootstrap(this.runtime.rulesContext);
@@ -228,6 +230,16 @@ export class WorldBootstrapper {
         activityScheduler: this.runtime.activityScheduler,
       });
     }
+  }
+
+  /** From here on every stimulus is received, or not, at the moment it is emitted. */
+  private recordReceptionOnPublish(): void {
+    if (!this.runtime.perceptionEnabled) return;
+    const { stimulusBus, perceptionEngine } = this.runtime;
+    for (const tick of stimulusBus.getRetainedTicks()) {
+      for (const stim of stimulusBus.getForTick(tick)) perceptionEngine.recordReception(stim);
+    }
+    stimulusBus.setPublishListener((stim) => perceptionEngine.recordReception(stim));
   }
 
   private wireVenueLineOfSight(): void {

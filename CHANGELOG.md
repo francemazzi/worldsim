@@ -43,6 +43,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- In perception mode who receives a stimulus is decided once, when it is emitted. It
+  was recomputed with the current positions, so an agent that walked away lost what it
+  had heard and one that arrived later heard it
+  ([#15](https://github.com/francemazzi/worldsim/issues/15)).
 - Private messages reach the recipient once. With the default concurrency they were
   usually lost, because the bus was cleared before the recipient's next turn. In
   perception mode direct messages were left out of the prompt

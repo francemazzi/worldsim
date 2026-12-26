@@ -54,9 +54,10 @@ Each tick:
    perception mode observable actions become a `Stimulus` on the
    `StimulusBus` instead of being broadcast to everyone (see
    [What others can notice](#what-others-can-notice)).
-3. The `PerceptionEngine` walks every (agent, stimulus) pair and decides
-   if the agent perceives it: channel match, distance, sensitivity,
-   intelligibility, optional `PerceptionFilter`s.
+3. When a stimulus is emitted, the `PerceptionEngine` decides who receives
+   it: channel match, distance, sensitivity, intelligibility, optional
+   `PerceptionFilter`s. The result is recorded and does not change if agents
+   move later. Activation, prompts and Studio all read it.
 4. The `AttentionPolicy` ranks the surviving `Percept`s by salience
    (intensity, novelty, needs, goals, interests, relationships). Anything
    below threshold is silently dropped — the agent is not even prompted.
