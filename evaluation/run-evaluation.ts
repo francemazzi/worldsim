@@ -26,6 +26,8 @@ import type { Entity } from "../src/types/EntityTypes.js";
 import type { SenseConfig, AttentionConfig } from "../src/types/PerceptionTypes.js";
 import type { NeedsState } from "../src/types/NeedsTypes.js";
 import { reportGeneratorPlugin } from "../src/plugins/built-in/ReportGeneratorPlugin.js";
+import { scenarioInterventions, type ScenarioTrigger } from "../src/engine/interventions.js";
+import type { WorldIntervention } from "../src/types/InterventionTypes.js";
 import { resolveLlmEnv } from "../src/llm/resolveLlmEnv.js";
 
 // ---------------------------------------------------------------------------
@@ -89,11 +91,8 @@ interface ScenarioConfig {
   tickIntervalMs?: number;
   agents: ScenarioAgentConfig[];
   rules?: { json?: string[]; pdf?: string[] };
-  trigger?: {
-    atTick: number;
-    addRules?: string[];
-    announcement?: string;
-  };
+  trigger?: ScenarioTrigger;
+  interventions?: WorldIntervention[];
   interaction?: InteractionConfig;
   entities?: Entity[];
 }
@@ -141,15 +140,6 @@ function resolveRulePaths(
   return jsonPaths.length > 0 ? { json: jsonPaths } : {};
 }
 
-function resolveTriggerRulePaths(
-  scenarioName: string,
-  trigger: ScenarioConfig["trigger"],
-): string[] | undefined {
-  if (!trigger?.addRules) return undefined;
-  const scenarioDir = join(SCENARIOS_DIR, scenarioName);
-  return trigger.addRules.map((rulePath) => resolve(scenarioDir, rulePath));
-}
-
 // ---------------------------------------------------------------------------
 // Run a single scenario
 // ---------------------------------------------------------------------------
@@ -161,6 +151,10 @@ interface RunOptions {
   outputName?: string | undefined;
   /** Suppress per-agent printout in the console. Default: false. */
   silent?: boolean | undefined;
+  /** Engine settings that replace the scenario's, for instance another model adapter. */
+  engine?: Partial<WorldConfig> | undefined;
+  /** Where the report is written. Default: `evaluation/results`. */
+  resultsDir?: string | undefined;
 }
 
 async function runScenario(
@@ -177,8 +171,8 @@ async function runScenario(
   console.log(`  Name:    ${scenario.name}`);
   console.log(`  Agents:  ${scenario.agents.length}`);
   console.log(`  Ticks:   ${scenario.maxTicks ?? 30}`);
-  if (scenario.trigger) {
-    console.log(`  Trigger: tick ${scenario.trigger.atTick}`);
+  for (const { id, atTick } of scenarioInterventions(scenario)) {
+    console.log(`  Intervention: ${id} at tick ${atTick}`);
   }
   const interaction = options.interaction ?? scenario.interaction;
   if (interaction) {
@@ -190,7 +184,7 @@ async function runScenario(
   const memoryStore = new InMemoryMemoryStore();
   const graphStore = new InMemoryGraphStore();
 
-  const llmConfig = resolveLlmEnv();
+  const llmConfig = options.engine?.llm ?? resolveLlmEnv();
   if (!llmConfig) {
     throw new Error("LLM API key is required (OPENAI_API_KEY or OPENROUTER_API_KEY)");
   }
@@ -204,6 +198,7 @@ async function runScenario(
     memoryStore,
     graphStore,
     ...(interaction ? { interaction } : {}),
+    ...options.engine,
   };
   const engine = new WorldEngine(engineConfig);
 
@@ -227,26 +222,9 @@ async function runScenario(
 
   engine.ensureNeedsSatisfier();
 
-  // Set up trigger if defined
-  if (scenario.trigger) {
-    const triggerTick = scenario.trigger.atTick;
-    const announcement = scenario.trigger.announcement;
-    const triggerRulePaths = resolveTriggerRulePaths(scenarioName, scenario.trigger);
-
-    engine.on("tick", (tick: number) => {
-      if (tick === triggerTick) {
-        if (announcement) {
-          console.log(
-            `\n  [Trigger] Tick ${tick}: ${announcement.slice(0, 100)}...`,
-          );
-        }
-        if (triggerRulePaths) {
-          console.log(
-            `  [Trigger] Loading rules: ${triggerRulePaths.map((p) => p.split("/").pop()).join(", ")}`,
-          );
-        }
-      }
-    });
+  const inScenario = (path: string): string => resolve(SCENARIOS_DIR, scenarioName, path);
+  for (const intervention of scenarioInterventions(scenario, inScenario)) {
+    engine.intervene(intervention);
   }
 
   // Run simulation
@@ -262,10 +240,11 @@ async function runScenario(
 
   if (reportData) {
     // Ensure results directory exists
-    mkdirSync(RESULTS_DIR, { recursive: true });
+    const resultsDir = options.resultsDir ?? RESULTS_DIR;
+    mkdirSync(resultsDir, { recursive: true });
 
     const outputName = options.outputName ?? scenarioName;
-    const outputPath = join(RESULTS_DIR, `${outputName}.json`);
+    const outputPath = join(resultsDir, `${outputName}.json`);
     writeFileSync(outputPath, JSON.stringify(reportData, null, 2), "utf-8");
 
     console.log(`\n  ${"—".repeat(50)}`);

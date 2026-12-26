@@ -1,6 +1,7 @@
 import type { AgentAction } from "../../types/AgentTypes.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import { ControlEventApplier } from "./ControlEventApplier.js";
+import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { TimelineMetadata } from "../../types/TimelineTypes.js";
 import { createStimulusId } from "../../perception/StimulusBus.js";
 import type { Stimulus } from "../../types/StimulusTypes.js";
@@ -13,6 +14,7 @@ export class TickOrchestrator {
   constructor(
     private runtime: WorldEngineRuntime,
     private controlEventApplier: ControlEventApplier,
+    private interventions: InterventionScheduler,
     private logEvent: (type: string, agentId: string, payload: unknown, metadata?: TimelineMetadata) => void,
   ) {}
 
@@ -73,6 +75,9 @@ export class TickOrchestrator {
         // ignore tick handler errors
       }
     }
+
+    // After the hooks, so that they can still declare one for this tick.
+    await this.interventions.applyDue(tick);
 
     // Reset per-tick token counters
     this.runtime.tokenBudgetTracker.resetAllTicks(tick);

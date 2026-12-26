@@ -6,6 +6,7 @@ import type {
   AgentControlEvent,
 } from "./AgentTypes.js";
 import type { RulesContext } from "./RulesTypes.js";
+import type { InterventionRecord } from "./InterventionTypes.js";
 import type { CrossWorldEnvelope } from "../federation/types.js";
 import type { Stimulus } from "./StimulusTypes.js";
 import type { Percept } from "./PerceptionTypes.js";
@@ -34,7 +35,13 @@ export interface WorldSimPlugin {
     actions: AgentAction[],
     ctx: WorldContext,
   ) => Promise<void>) | undefined;
+  /** Runs after the rules are loaded, and again when an intervention changes them. */
   onRulesLoaded?: ((rules: RulesContext) => Promise<void>) | undefined;
+  /** Runs after an intervention has taken effect, before the agents of that tick. */
+  onInterventionApplied?: ((
+    record: InterventionRecord,
+    ctx: WorldContext,
+  ) => Promise<void>) | undefined;
   onWorldStop?: ((ctx: WorldContext, events: WorldEvent[]) => Promise<void>) | undefined;
   onAgentStatusChange?: ((
     event: AgentControlEvent,

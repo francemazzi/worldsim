@@ -14,7 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - `WorldConfig.responseRepairAttempts`: ask the model again when its response is
   not a valid action. Default 0
   ([#12](https://github.com/francemazzi/worldsim/issues/12)).
-
+- `engine.intervene()` and `interventions[]` in scenarios: a private message, a public
+  event or a change of rules, applied once before the agents of its tick decide and
+  logged as `intervention:applied`. Plugins can use `onInterventionApplied`. Wrong
+  recipients, ticks and rule files make the start fail
+  ([#19](https://github.com/francemazzi/worldsim/issues/19),
+  [ADR 008](./docs/adr/008-world-interventions.md)).
+- `engine.beforeStart()`: work that must finish before tick 1.
 - `messageRouting.privateMessageTtlTicks` and `MessageBus.markRead()`: how long a
   private message waits, and how a custom reader confirms it. Messages published
   with `metadata.channel: "direct"` are private too
@@ -36,13 +42,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   unknown `actionType`, `speak` without text) no longer becomes speech. The agent
   does nothing in that turn and the event log gets an `action:invalid` entry with
   the reason ([#12](https://github.com/francemazzi/worldsim/issues/12)).
-
 - `getInternalState()` and `buildChatContext()` return a copy of the agent state.
   Code that changed the returned object must call `updateInternalState()` instead
   ([#11](https://github.com/francemazzi/worldsim/issues/11)).
 
 ### Fixed
 
+- The `trigger` of a scenario is applied. The scenario loader, the evaluation runner
+  and the emergence harness only logged it: no agent read the announcement and the
+  rules never changed. Initial relationships are in place before tick 1. In
+  `rumor-spread` the rumour now reaches only the bartender, as its text says
+  ([#19](https://github.com/francemazzi/worldsim/issues/19)).
 - In perception mode who receives a stimulus is decided once, when it is emitted. It
   was recomputed with the current positions, so an agent that walked away lost what it
   had heard and one that arrived later heard it

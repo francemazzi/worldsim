@@ -67,6 +67,10 @@ export class ChatPlugin implements WorldSimPlugin {
     this.rulesContext = rules;
   }
 
+  async onRulesLoaded(rules: RulesContext): Promise<void> {
+    this.rulesContext = rules;
+  }
+
   // ─── Public API (called by WorldSimServer) ─────────────────────────
 
   /**

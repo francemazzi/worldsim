@@ -452,6 +452,14 @@ export class PersonAgent extends BaseAgent {
       });
     }
 
+    if (buckets.announcement.length > 0) {
+      const lines = buckets.announcement.map((m) => `[${m.from}]: ${m.content}`).join("\n");
+      messages.push({
+        role: "user",
+        content: `Annuncio per tutti:\n${lines}`,
+      });
+    }
+
     // In perception mode the PERCEZIONI section already lists what was heard:
     // the router mirrors each speech stimulus into a message, which is left out here.
     const voice = perceptionActive
@@ -824,6 +832,7 @@ interface MessageBuckets {
   sms: Message[];
   call: Message[];
   direct: Message[];
+  announcement: Message[];
   voice: Message[];
 }
 
@@ -837,11 +846,12 @@ interface MessageBuckets {
  * - `voice`: everything else (speak/observe/warn/system)
  */
 function splitMessagesByChannel(messages: Message[]): MessageBuckets {
-  const buckets: MessageBuckets = { sms: [], call: [], direct: [], voice: [] };
+  const buckets: MessageBuckets = { sms: [], call: [], direct: [], announcement: [], voice: [] };
   for (const msg of messages) {
     if (msg.type === "call_transcript") buckets.call.push(msg);
     else if (msg.type === "sms") buckets.sms.push(msg);
     else if (isPrivateMessage(msg)) buckets.direct.push(msg);
+    else if (msg.type === "system") buckets.announcement.push(msg);
     else buckets.voice.push(msg);
   }
   return buckets;

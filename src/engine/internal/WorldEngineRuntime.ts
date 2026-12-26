@@ -52,6 +52,8 @@ export interface WorldEngineRuntime {
   eventLog: CircularBuffer<WorldEvent>;
   pendingAgentConfigs: AgentConfig[];
   tickHandlers: TickHandler[];
+  /** Work that must finish before the first tick. */
+  startTasks: (() => Promise<void>)[];
   brainMemory?: BrainMemory | undefined;
   batchExecutor: BatchExecutor;
   activityScheduler: ActivityScheduler;

@@ -274,6 +274,15 @@ describe("Scenarios sent to Studio", () => {
     expect(reply.body).toContain("rules");
   });
 
+  it.each([
+    ["a trigger", { trigger: { atTick: 1, addRules: ["/etc/hosts.json"] } }],
+    ["an intervention", { interventions: [{ id: "i", atTick: 1, rulesPatch: { json: ["../../outside.json"] } }] }],
+  ])("cannot read rule files through %s", async (_name, extra) => {
+    const reply = await send({ scenario: { ...scenario, ...extra } });
+    expect(reply.status).toBe(400);
+    expect(reply.body).toContain("rules");
+  });
+
   it("can read rule files inside the working folder", async () => {
     const reply = await send({
       scenario: { ...scenario, rules: { json: ["tests/rules/fixtures/valid-rules.json"] } },

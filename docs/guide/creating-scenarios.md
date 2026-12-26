@@ -4,26 +4,24 @@ A WorldSim scenario is just a folder with four ingredients. The simplest way to 
 
 ```
 my-scenario/
-├── scenario.json          # agents + trigger + timing
+├── scenario.json          # agents + interventions + timing
 ├── rules/
 │   ├── base-rules.json    # rules active from tick 1
-│   └── trigger-rules.json # rules loaded when the shock fires
+│   └── trigger-rules.json # rules an intervention adds
 ├── expected.md            # (optional) qualitative rubric for evaluation
 └── index.ts               # runner that wires engine + plugins
 ```
 
 ## 1. `scenario.json` — the "script"
 
-A declarative file with timing, the policy trigger, and the cast:
+A declarative file with timing, the interventions, and the cast:
 
 | Field | Purpose |
 | --- | --- |
 | `name`, `description` | Human-readable identity of the run |
 | `maxTicks` | How long the simulation runs (e.g. `30`) |
 | `tickIntervalMs` | Wall-clock pause between ticks (`2000` for live demo, `0` for tests) |
-| `trigger.atTick` | When the disruptive event fires |
-| `trigger.addRules` | Relative paths of rule files to load at the trigger |
-| `trigger.announcement` | Broadcast text delivered to every agent |
+| `interventions[]` | What happens to the world during the run: news, private tips, new rules ([below](#interventions-what-happens-to-the-world)) |
 | `agents[]` | The list of actors |
 
 Each agent declares its identity and — crucially — its personality:
@@ -73,7 +71,36 @@ Rules are interpreted by the `RuleEngine` and enforced by the governance `Contro
 - `priority` — lower number = evaluated first.
 - `instruction` — free text passed to the ControlAgent as judgement context.
 
-The convention across the existing scenarios is two files: a **base** rulebook loaded from tick 1 (e.g. `community-rules.json`) and a **trigger** rulebook loaded at `trigger.atTick` via `trigger.addRules` (e.g. `water-rationing.json`).
+The convention across the existing scenarios is two files: a **base** rulebook loaded from tick 1 (e.g. `community-rules.json`) and one that an intervention adds during the run (e.g. `water-rationing.json`).
+
+## Interventions — what happens to the world
+
+An intervention is applied once, before the agents of its tick decide:
+
+```json
+"interventions": [
+  {
+    "id": "rationing",
+    "atTick": 10,
+    "cause": "mayor",
+    "publicEvent": { "text": "From today every household may use 50 litres of water a day." },
+    "rulesPatch": { "json": ["./rules/water-rationing.json"] }
+  },
+  {
+    "id": "tip",
+    "atTick": 12,
+    "privateMessage": { "to": ["maria"], "text": "The mayor's garden is still being watered." }
+  }
+]
+```
+
+- `publicEvent` reaches every person agent. With a `channel` (and a `position` for sound, sight, smell and touch) it becomes a stimulus in perception mode, and only agents who can perceive it notice it.
+- `privateMessage` reaches the listed agents only.
+- `rulesPatch` adds rules (`add`, or `json` files) and removes them by ID (`remove`). The `scope` of a rule decides who gets it.
+
+An unknown recipient, a tick after `maxTicks` or a rule file that cannot be loaded makes `start()` fail before the first tick. The event log gets `intervention:applied` with the recipients once the effects have taken place; the text of a private message is not logged. Resources, prices and adding or removing agents are not supported yet.
+
+`trigger: { atTick, announcement, addRules }` is the older form: a public event and new rules at one tick. In code, call `world.intervene({ ... })`, before or during the run.
 
 ## 3. `expected.md` — the qualitative rubric (optional)
 
@@ -81,7 +108,7 @@ Not required to run the simulation, but essential when you want to *judge* its o
 
 ## 4. `index.ts` — the runner
 
-The runner wires the scenario into a `WorldEngine`, registers plugins and fires the trigger. A minimal template:
+The runner wires the scenario into a `WorldEngine`, registers plugins and declares the interventions. A minimal template:
 
 ```typescript
 import {
@@ -92,6 +119,7 @@ import {
   studioPlugin,
   reportGeneratorPlugin,
   resolveLlmEnv,
+  scenarioInterventions,
 } from "worldsim";
 import { readFileSync } from "node:fs";
 
@@ -117,16 +145,12 @@ world.use(studioPlugin({ engine: world, port: 4400, open: true }));
 
 for (const agent of scenario.agents) world.addAgent(agent);
 
-world.on("tick", (tick) => {
-  if (tick === scenario.trigger.atTick) {
-    report.recordPolicyTrigger(tick, scenario.trigger.announcement);
-  }
-});
+for (const intervention of scenarioInterventions(scenario)) world.intervene(intervention);
 
 await world.start();
 ```
 
-Calling `report.recordPolicyTrigger(tick, announcement)` at the trigger tick is what lets the report build the `shock` section (pre/post stats, deltas, `recoveryTicks`).
+The report builds its `shock` section (pre/post stats, deltas, `recoveryTicks`) around the last intervention that was applied. `scenarioInterventions` also converts a `trigger`, and takes a function that resolves the paths of rule files.
 
 ## Optional building blocks
 
@@ -142,7 +166,7 @@ Add these only when the scenario needs them:
 | Real-world tools (weather, environment) | `RealWorldToolsPlugin({ dataSources })` |
 | Live dashboard in the browser | `studioPlugin({ engine, port: 4400 })` |
 | Final report + sociological analysis | `reportGeneratorPlugin({ engine })` |
-| Shock analysis in the report | `report.recordPolicyTrigger(tick, msg)` |
+| Shock analysis in the report | An intervention, or `report.recordPolicyTrigger(tick, msg)` for a change you make yourself |
 | Reproducible evaluation | Drop the scenario under `evaluation/scenarios/<name>/` and run `run-evaluation.ts` |
 
 ## What you get at the end
@@ -154,7 +178,7 @@ Add these only when the scenario needs them:
 - `metrics` (speaks, observations, tool calls, tokens, cost).
 - `network` — degree / betweenness / eigenvector centrality, density over time, communities, reciprocity, homophily.
 - `dialogue` — who-talks-to-whom matrix, voice Gini, response rate, message-length stats.
-- `shock` (when `recordPolicyTrigger` is called) — pre/post windows, deltas, `recoveryTicks`.
+- `shock` (when an intervention was applied or `recordPolicyTrigger` was called) — pre/post windows, deltas, `recoveryTicks`.
 - `archetypes` — each agent classified as `compliant | skeptic | resistant | apathetic` with rationale, plus emotional contagion and mood variance per tick.
 - `narrative` (opt-in, LLM cost) — global story arc, per-agent arcs, emblematic quotes. Triggered via `POST /api/reports/:runId/narrative`.
 

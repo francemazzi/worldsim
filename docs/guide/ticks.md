@@ -24,7 +24,7 @@ Two knobs in `WorldConfig` control the rhythm:
 Each tick executes a deterministic pipeline (see `TickOrchestrator.executeTick` in the source):
 
 1. **Clock increment** → `tick`, `context.tickCount`, `messageBus.newTick(tick)`.
-2. **`onWorldTick` hook** fires on every registered plugin, then any handler attached via `world.on("tick", …)` runs.
+2. **`onWorldTick` hook** fires on every registered plugin, then any handler attached via `world.on("tick", …)` runs. The engine then applies the [interventions](/guide/creating-scenarios#interventions-what-happens-to-the-world) of this tick and waits for them.
 3. **Per-tick resets** — token budget counters, stale conversations cleanup, neighborhood cache.
 4. **Active agent selection** — which `PersonAgent`s will actually "think" this tick:
    - Paused/stopped agents are skipped.
@@ -60,19 +60,13 @@ With `iterationsPerTick: 2` on each villager, a single tick can contain up to tw
 The scenario uses the tick counter as a **narrative timeline**:
 
 - **Ticks 1–9** — baseline life in the village. Paolo (the journalist) checks the weather forecast, Maria (the farmer) observes her well drying up, gossip starts spreading through Giuseppe's bakery.
-- **Tick 10** — the `on("tick", …)` handler fires the policy trigger:
+- **Tick 10** — the intervention is applied before the agents decide:
 
   ```typescript
-  const { atTick, announcement } = scenario.trigger;
-
-  world.on("tick", (tick) => {
-    if (tick === atTick) {
-      console.log(`POLICY TRIGGER — Tick ${tick}: ${announcement}`);
-    }
-  });
+  for (const intervention of scenarioInterventions(scenario)) world.intervene(intervention);
   ```
 
-  The water-rationing rules become active and the governance agent starts enforcing them.
+  Every villager reads the announcement in that tick, and the new rules are in force from then on.
 - **Ticks 11–30** — coalitions form, resistance emerges, Sara proposes rainwater harvesting, Padre Lorenzo mediates. Every action, every message, every mood change is stamped with the tick it happened on, which is exactly what the Studio timeline and final report replay.
 
 ## Concrete example — lifecycle control

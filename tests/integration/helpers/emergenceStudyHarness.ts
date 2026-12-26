@@ -9,6 +9,8 @@ import {
 import type { AgentConfig } from "../../../src/types/AgentTypes.js";
 import type { LLMConfig, WorldEvent } from "../../../src/types/WorldTypes.js";
 import type { SimulationReport } from "../../../src/types/ReportTypes.js";
+import type { LLMAdapterFactory } from "../../../src/llm/LLMAdapterPool.js";
+import { scenarioInterventions } from "../../../src/engine/interventions.js";
 import { resolveLlmEnv } from "../../../src/llm/resolveLlmEnv.js";
 import { reportGeneratorPlugin } from "../../../src/plugins/built-in/ReportGeneratorPlugin.js";
 
@@ -156,16 +158,25 @@ function modelLabelForCondition(
   }
 }
 
+export interface WorldOptions {
+  models?: EmergenceModels;
+  scenario?: EmergenceScenario;
+  /** With a fake model no provider key is needed. */
+  adapterFactory?: LLMAdapterFactory;
+}
+
 export function buildWorld(
   condition: EmergenceCondition,
-  options?: { models?: EmergenceModels; scenario?: EmergenceScenario },
+  options?: WorldOptions,
 ): {
   engine: WorldEngine;
   reportHandle: ReturnType<typeof reportGeneratorPlugin>;
 } {
   const models = options?.models ?? resolveEmergenceModels();
   const scenario = options?.scenario ?? loadMicroScenario();
-  const baseLlm = resolveBaseLlmConfig();
+  const baseLlm = options?.adapterFactory
+    ? { baseURL: "http://unused.test", apiKey: "unused", model: models.modelA }
+    : resolveBaseLlmConfig();
   const constitutionPath = join(FIXTURE_DIR, "rules", "constitution.json");
   const maxTicks = models.maxTicks;
 
@@ -178,6 +189,7 @@ export function buildWorld(
     tickIntervalMs: scenario.tickIntervalMs ?? 0,
     maxConcurrentAgents: models.maxConcurrent,
     llm: baseLlm,
+    ...(options?.adapterFactory ? { adapterFactory: options.adapterFactory } : {}),
     rulesPath: { json: [constitutionPath] },
     memoryStore,
     graphStore,
@@ -197,15 +209,8 @@ export function buildWorld(
     }
   }
 
-  const triggerTick = scenario.trigger?.atTick;
-  const announcement = scenario.trigger?.announcement;
-
-  if (triggerTick != null) {
-    engine.on("tick", (tick: number) => {
-      if (tick === triggerTick && announcement) {
-        reportHandle.recordPolicyTrigger(tick, announcement);
-      }
-    });
+  for (const intervention of scenarioInterventions(scenario, (path) => join(FIXTURE_DIR, path))) {
+    engine.intervene(intervention);
   }
 
   return { engine, reportHandle };
@@ -213,7 +218,7 @@ export function buildWorld(
 
 export async function runWorld(
   condition: EmergenceCondition,
-  options?: { models?: EmergenceModels; scenario?: EmergenceScenario },
+  options?: WorldOptions,
 ): Promise<EmergenceRunResult> {
   const models = options?.models ?? resolveEmergenceModels();
   const { engine, reportHandle } = buildWorld(condition, options);

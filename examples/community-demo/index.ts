@@ -16,6 +16,7 @@ import {
   LifeSkillsPlugin,
   InMemoryMemoryStore,
   InMemoryGraphStore,
+  scenarioInterventions,
   studioPlugin,
 } from "worldsim";
 import { reportGeneratorPlugin } from "../../src/plugins/built-in/ReportGeneratorPlugin.js";
@@ -99,23 +100,13 @@ world.addAgent({
     e ripetute. Dopo il tick 10, monitora anche il rispetto del razionamento idrico.`,
 });
 
-// ── Policy trigger ─────────────────────────────────────────────────
-const triggerTick = scenario.trigger?.atTick ?? 10;
-const announcement = scenario.trigger?.announcement ?? "";
-
-world.on("tick", (tick: number) => {
-  if (tick === triggerTick && announcement) {
-    console.log(`\n${"=".repeat(60)}`);
-    console.log(`  POLICY TRIGGER — Tick ${tick}`);
-    console.log(`  ${announcement.slice(0, 100)}...`);
-    console.log(`${"=".repeat(60)}\n`);
-    report.recordPolicyTrigger(tick, announcement);
-  }
-});
+// ── What happens to the village during the run ──────────────────────
+const interventions = scenarioInterventions(scenario, (path) => join(__dirname, path));
+for (const intervention of interventions) world.intervene(intervention);
 
 // ── Start simulation ───────────────────────────────────────────────
 console.log(`\n  Villaggio del Sole — Community Policy Simulation`);
-console.log(`  ${scenario.agents.length} agents | ${scenario.maxTicks} ticks | Policy trigger at tick ${triggerTick}`);
+console.log(`  ${scenario.agents.length} agents | ${scenario.maxTicks} ticks | ${interventions.length} interventions`);
 console.log(`  Studio dashboard: http://localhost:4400\n`);
 
 await world.start();

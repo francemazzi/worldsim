@@ -6,6 +6,7 @@ import { BrainMemory } from "../../memory/BrainMemory.js";
 import { TrackingLLMAdapter } from "../../llm/TrackingLLMAdapter.js";
 import { RulesLoader, buildRulesContext } from "../../rules/RulesLoader.js";
 import { isConfigurablePlugin } from "../../plugins/capabilities/ConfigurablePlugin.js";
+import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import type { AgentConfig } from "../../types/AgentTypes.js";
 import type { SenseConfig } from "../../types/PerceptionTypes.js";
@@ -19,6 +20,7 @@ export class WorldBootstrapper {
   constructor(
     private runtime: WorldEngineRuntime,
     private logEvent: (type: string, agentId: string, payload: unknown) => void,
+    private interventions: InterventionScheduler,
   ) {}
 
   async bootstrap(): Promise<void> {
@@ -38,6 +40,8 @@ export class WorldBootstrapper {
     this.runtime.rulesContext = this.runtime.config.rulesPath
       ? await rulesLoader.load(this.runtime.config.rulesPath)
       : buildRulesContext([]);
+    await this.interventions.validate(this.runtime.rulesContext);
+    for (const task of this.runtime.startTasks) await task();
 
     await this.configurePlugins();
     this.validatePerceptionRequirements();

@@ -244,7 +244,7 @@ The engine maintains a circular buffer event log (default 10,000 entries, config
 const events = engine.getEventLog();
 ```
 
-Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:executed`, `action:invalid` (the model response was not a valid action, with the reason) `action:repaired` (valid after asking again, see `responseRepairAttempts`) and `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`).
+Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:executed`, `intervention:applied`, `intervention:failed`, `action:invalid` (the model response was not a valid action, with the reason), `action:repaired` (valid after asking again, see `responseRepairAttempts`) and `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`).
 
 ### Plugin hooks for metrics
 

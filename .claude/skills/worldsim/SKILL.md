@@ -219,10 +219,10 @@ A scenario is a folder:
 
 ```
 my-scenario/
-├── scenario.json          # name, maxTicks, tickIntervalMs, trigger, agents[]
+├── scenario.json          # name, maxTicks, tickIntervalMs, interventions[], agents[]
 ├── rules/
 │   ├── base-rules.json    # active from tick 1
-│   └── trigger-rules.json # added at trigger.atTick
+│   └── trigger-rules.json # added by an intervention
 ├── expected.md            # qualitative rubric (optional)
 └── index.ts               # runner: WorldEngine + plugins + addAgent loop
 ```
@@ -259,9 +259,9 @@ When `WorldConfig.federation` is set, the engine joins a federation through a tr
 
 ## Reports
 
-`reportGeneratorPlugin` produces a JSON `SimulationReport` with `summary`, `timeline`, per-agent trajectories, `relationships`, `metrics`, `network` (centrality, density, communities, homophily), `dialogue`, `shock` (when `recordPolicyTrigger` is called), `archetypes` (compliant / skeptic / resistant / apathetic), and an opt-in `narrative` via `POST /api/reports/:runId/narrative`.
+`reportGeneratorPlugin` produces a JSON `SimulationReport` with `summary`, `timeline`, per-agent trajectories, `relationships`, `metrics`, `network` (centrality, density, communities, homophily), `dialogue`, `shock` (when an intervention was applied), `archetypes` (compliant / skeptic / resistant / apathetic), and an opt-in `narrative` via `POST /api/reports/:runId/narrative`.
 
-Always call `report.recordPolicyTrigger(tick, announcement)` inside `world.on("tick", ...)` at the trigger tick if you want pre/post shock analysis.
+Change the world during a run with `world.intervene({ id, atTick, publicEvent, privateMessage, rulesPatch })`, or `interventions[]` in the scenario. The report records it for the pre/post shock analysis.
 
 ## Common pitfalls
 
