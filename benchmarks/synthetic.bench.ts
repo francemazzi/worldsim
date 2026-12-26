@@ -1,5 +1,5 @@
 import { bench, describe } from "vitest";
-import { createBenchEngine, formatMs, formatMB } from "./helpers.js";
+import { avg, createBenchEngine, formatMs, formatMB, measureOfflineRun } from "./helpers.js";
 import { LocationIndex } from "../src/location/LocationIndex.js";
 import { PerceptionEngine } from "../src/perception/PerceptionEngine.js";
 import { StimulusBus } from "../src/perception/StimulusBus.js";
@@ -14,7 +14,7 @@ describe("WorldSim Synthetic Benchmark", () => {
         ticks: 3,
         maxConcurrent: undefined,
       });
-      await engine.start();
+      await measureOfflineRun(engine);
     },
     { iterations: 3, warmupIterations: 1 },
   );
@@ -27,7 +27,7 @@ describe("WorldSim Synthetic Benchmark", () => {
         ticks: 3,
         maxConcurrent: 20,
       });
-      await engine.start();
+      await measureOfflineRun(engine);
     },
     { iterations: 3, warmupIterations: 1 },
   );
@@ -41,7 +41,7 @@ describe("WorldSim Synthetic Benchmark", () => {
         maxConcurrent: 20,
         neighborhood: true,
       });
-      await engine.start();
+      await measureOfflineRun(engine);
     },
     { iterations: 3, warmupIterations: 1 },
   );
@@ -56,7 +56,7 @@ describe("WorldSim Synthetic Benchmark", () => {
         neighborhood: true,
         schedule: true,
       });
-      await engine.start();
+      await measureOfflineRun(engine);
     },
     { iterations: 2, warmupIterations: 1 },
   );
@@ -71,7 +71,7 @@ describe("WorldSim Synthetic Benchmark", () => {
         neighborhood: true,
         schedule: true,
       });
-      await engine.start();
+      await measureOfflineRun(engine);
     },
     { iterations: 2, warmupIterations: 1 },
   );
@@ -166,15 +166,7 @@ describe("Detailed Stats", () => {
         schedule: true,
       });
 
-      const tickTimes: number[] = [];
-      let tickStart = 0;
-      engine.on("tick", () => {
-        const now = performance.now();
-        if (tickStart > 0) tickTimes.push(now - tickStart);
-        tickStart = now;
-      });
-
-      await engine.start();
+      const { tickTimesMs } = await measureOfflineRun(engine);
 
       const rssAfter = process.memoryUsage().rss;
       const events = engine.getEventLog();
@@ -184,7 +176,7 @@ describe("Detailed Stats", () => {
       console.log(`│ LLM calls:      ${llm.callCount}`);
       console.log(`│ Max concurrent:  ${llm.maxConcurrent}`);
       console.log(`│ Actions/tick:    ${Math.round(actions.length / 3)}`);
-      console.log(`│ Tick avg:        ${formatMs(tickTimes.length > 0 ? tickTimes.reduce((a, b) => a + b, 0) / tickTimes.length : 0)}`);
+      console.log(`│ Tick avg:        ${formatMs(avg(tickTimesMs))}`);
       console.log(`│ RSS delta:       +${formatMB(rssAfter - rssBefore)}`);
       console.log("└──────────────────────────────────┘\n");
     },

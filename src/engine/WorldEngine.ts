@@ -92,6 +92,7 @@ export class WorldEngine {
         config.lightLlm,
         config.enableResponseCache ?? false,
         config.responseCacheTtl ?? 5,
+        config.adapterFactory,
       ),
       clock: new WorldClock(),
       controlAgents: [],

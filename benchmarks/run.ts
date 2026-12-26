@@ -10,6 +10,8 @@
 import {
   createBenchEngine,
   InstrumentedLLMAdapter,
+  measureOfflineRun,
+  measureRun,
   formatMs,
   formatTokens,
   formatCost,
@@ -36,17 +38,7 @@ async function runSyntheticScenario(
   const rssBefore = process.memoryUsage().rss;
   const { engine, llm } = createBenchEngine(opts);
 
-  const tickTimes: number[] = [];
-  let tickStart = 0;
-  engine.on("tick", () => {
-    const now = performance.now();
-    if (tickStart > 0) tickTimes.push(now - tickStart);
-    tickStart = now;
-  });
-
-  const start = performance.now();
-  await engine.start();
-  const totalMs = performance.now() - start;
+  const { tickTimesMs } = await measureOfflineRun(engine);
 
   const rssAfter = process.memoryUsage().rss;
   const events = engine.getEventLog();
@@ -56,9 +48,7 @@ async function runSyntheticScenario(
     scenario,
     agents: opts.agents,
     ticks: opts.ticks,
-    tickAvgMs: tickTimes.length > 0
-      ? tickTimes.reduce((a, b) => a + b, 0) / tickTimes.length
-      : totalMs / opts.ticks,
+    tickAvgMs: avg(tickTimesMs),
     actionsPerTick: Math.round(actions.length / opts.ticks),
     llmCalls: llm.callCount,
     maxConcurrent: llm.maxConcurrent,
@@ -145,16 +135,10 @@ async function runE2E(): Promise<void> {
       tickIntervalMs: 0,
       maxConcurrentAgents: 5,
       llm: { baseURL, apiKey, model },
+      adapterFactory: () => instrumented,
       memoryStore: new InMemoryMemoryStore(),
       graphStore: new InMemoryGraphStore(),
     });
-
-    // @ts-expect-error Accessing private for benchmark
-    engine.llmPool = {
-      getAdapter: () => instrumented,
-      getWorldAdapter: () => instrumented,
-      clear: () => {},
-    };
 
     for (let i = 0; i < s.agents; i++) {
       engine.addAgent({
@@ -171,7 +155,7 @@ async function runE2E(): Promise<void> {
     }
 
     console.log(`  Running ${s.name} (${s.agents} agents, ${s.ticks} ticks)...`);
-    await engine.start();
+    await measureRun(engine);
 
     const st = instrumented.stats;
     const totalTokens = st.totalInputTokens + st.totalOutputTokens;
@@ -208,4 +192,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch(console.error);
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

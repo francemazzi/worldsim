@@ -45,7 +45,7 @@ npx worldsim studio
 | **Realistic perception** | Opt-in stimulus/perception/attention/topic/needs stack for physics-aware agent interactions |
 | **Social dynamics** | Relationship tracking with strength decay, neighborhoods |
 | **Rule enforcement** | Hard/soft rules, governance agent with autonomous control |
-| **Scalability** | 1000+ agents via concurrency caps, activity scheduling, token budgets |
+| **Scalability** | 1000 agents on a mock model ([measurements](https://francemazzi.github.io/worldsim/scaling)), with concurrency caps, activity scheduling, token budgets |
 | **Zero-config persistence** | In-memory by default; plug in Redis, Neo4j, PostgreSQL for production |
 | **Real-time streaming** | Socket.IO events for live dashboards |
 | **Simulation reports** | Auto-generated analysis with mood heatmaps and action metrics |

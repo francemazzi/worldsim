@@ -231,6 +231,7 @@ export type {
   ToolCall,
 } from "./llm/LLMAdapter.js";
 export { LLMAdapterPool } from "./llm/LLMAdapterPool.js";
+export type { LLMAdapterFactory } from "./llm/LLMAdapterPool.js";
 export { ResponseCache } from "./llm/ResponseCache.js";
 
 // ─── Advanced: Memory & Consolidation ───────────────────────────────

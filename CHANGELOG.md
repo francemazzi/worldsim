@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `WorldConfig.adapterFactory`: a supported way to inject a model adapter, used by
+  persons, control agents and world-level calls
+  ([#20](https://github.com/francemazzi/worldsim/issues/20)).
+
+### Fixed
+
+- Benchmarks measure the instrumented model again. They replaced a property the
+  engine no longer reads, so their results before this version are not valid. A run
+  in which an agent fails is now an error, the last tick is measured, and the
+  synthetic profile blocks the network
+  ([#20](https://github.com/francemazzi/worldsim/issues/20)).
+
 ## [1.6.0] - 2026-12-25
 
 **Security release: please update.** It changes some defaults. Check the list

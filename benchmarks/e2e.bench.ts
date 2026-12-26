@@ -3,6 +3,7 @@ import { WorldEngine } from "../src/engine/WorldEngine.js";
 import { OpenAICompatAdapter } from "../src/llm/OpenAICompatAdapter.js";
 import {
   InstrumentedLLMAdapter,
+  measureRun,
   formatMs,
   formatTokens,
   formatCost,
@@ -28,17 +29,10 @@ function createE2EEngine(
     tickIntervalMs: 0,
     maxConcurrentAgents: 5,
     llm: { baseURL, apiKey: apiKey!, model },
+    adapterFactory: () => instrumented,
     memoryStore: new InMemoryMemoryStore(),
     graphStore: new InMemoryGraphStore(),
   });
-
-  // Replace LLM pool with instrumented adapter
-  // @ts-expect-error Accessing private field for benchmark
-  engine.llmPool = {
-    getAdapter: () => instrumented,
-    getWorldAdapter: () => instrumented,
-    clear: () => {},
-  };
 
   for (let i = 0; i < agents; i++) {
     engine.addAgent({
@@ -83,7 +77,7 @@ describe.skipIf(!apiKey)("WorldSim E2E Benchmark", () => {
       const realLLM = new OpenAICompatAdapter({ baseURL, apiKey: apiKey!, model });
       const instrumented = new InstrumentedLLMAdapter(realLLM);
       const engine = createE2EEngine(5, 3, instrumented);
-      await engine.start();
+      await measureRun(engine);
       printReport("5 agents, 3 ticks", 5, 3, instrumented);
     },
     { iterations: 1, warmupIterations: 0 },
@@ -95,7 +89,7 @@ describe.skipIf(!apiKey)("WorldSim E2E Benchmark", () => {
       const realLLM = new OpenAICompatAdapter({ baseURL, apiKey: apiKey!, model });
       const instrumented = new InstrumentedLLMAdapter(realLLM);
       const engine = createE2EEngine(10, 3, instrumented);
-      await engine.start();
+      await measureRun(engine);
       printReport("10 agents, 3 ticks", 10, 3, instrumented);
     },
     { iterations: 1, warmupIterations: 0 },
@@ -107,7 +101,7 @@ describe.skipIf(!apiKey)("WorldSim E2E Benchmark", () => {
       const realLLM = new OpenAICompatAdapter({ baseURL, apiKey: apiKey!, model });
       const instrumented = new InstrumentedLLMAdapter(realLLM);
       const engine = createE2EEngine(20, 3, instrumented, { neighborhood: true });
-      await engine.start();
+      await measureRun(engine);
       printReport("20 agents, neighborhood, 3 ticks", 20, 3, instrumented);
     },
     { iterations: 1, warmupIterations: 0 },

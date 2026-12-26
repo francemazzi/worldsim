@@ -4,6 +4,11 @@ import type { LLMAdapter } from "./LLMAdapter.js";
 import { OpenAICompatAdapter } from "./OpenAICompatAdapter.js";
 import { ResponseCache } from "./ResponseCache.js";
 
+/** Builds the adapter for one resolved LLM configuration. */
+export type LLMAdapterFactory = (config: LLMConfig) => LLMAdapter;
+
+const createOpenAICompatAdapter: LLMAdapterFactory = (config) => new OpenAICompatAdapter(config);
+
 /**
  * Manages a pool of LLM adapters, caching by config fingerprint.
  * Agents sharing the same LLM config share a single adapter instance.
@@ -16,7 +21,13 @@ export class LLMAdapterPool {
   private cacheTtl: number;
   private caches: ResponseCache[] = [];
 
-  constructor(worldConfig: LLMConfig, lightConfig?: LLMConfig, cacheEnabled = false, cacheTtl = 5) {
+  constructor(
+    worldConfig: LLMConfig,
+    lightConfig?: LLMConfig,
+    cacheEnabled = false,
+    cacheTtl = 5,
+    private readonly createAdapter: LLMAdapterFactory = createOpenAICompatAdapter,
+  ) {
     this.worldConfig = worldConfig;
     this.lightConfig = lightConfig;
     this.cacheEnabled = cacheEnabled;
@@ -47,7 +58,7 @@ export class LLMAdapterPool {
     const existing = this.pool.get(cacheKey);
     if (existing) return existing;
 
-    const rawAdapter = new OpenAICompatAdapter(resolved);
+    const rawAdapter = this.createAdapter(resolved);
 
     if (this.cacheEnabled) {
       const cached = new ResponseCache(rawAdapter, 500, this.cacheTtl);
@@ -68,7 +79,7 @@ export class LLMAdapterPool {
     const existing = this.pool.get(key);
     if (existing) return existing;
 
-    const adapter = new OpenAICompatAdapter(this.worldConfig);
+    const adapter = this.createAdapter(this.worldConfig);
     this.pool.set(key, adapter);
     return adapter;
   }

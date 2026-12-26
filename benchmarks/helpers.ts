@@ -3,6 +3,7 @@ import type { AgentTool } from "../src/types/PluginTypes.js";
 import type { LLMAdapter, LLMResponse, ChatOptions } from "../src/llm/LLMAdapter.js";
 import { WorldEngine } from "../src/engine/WorldEngine.js";
 import type { WorldConfig } from "../src/types/WorldTypes.js";
+import { blockOutboundNetwork } from "../scripts/lib/networkGuard.mjs";
 import { InMemoryGraphStore } from "../tests/helpers/InMemoryGraphStore.js";
 import { InMemoryMemoryStore } from "../tests/helpers/InMemoryMemoryStore.js";
 
@@ -184,18 +185,12 @@ export function createBenchEngine(opts: BenchEngineOptions): BenchEngineResult {
       apiKey: "mock-key",
       model: "mock-model",
     },
+    adapterFactory: () => llm,
     memoryStore: new InMemoryMemoryStore(),
     graphStore: new InMemoryGraphStore(),
   };
 
-  // Monkey-patch the engine to use our mock LLM
   const engine = new WorldEngine(config);
-  // @ts-expect-error Accessing private field for benchmark
-  engine.llmPool = {
-    getAdapter: () => llm,
-    getWorldAdapter: () => llm,
-    clear: () => {},
-  };
 
   // Create groups for neighborhood
   const groupCount = Math.max(1, Math.floor(opts.agents / 20));
@@ -246,6 +241,52 @@ export function createBenchEngine(opts: BenchEngineOptions): BenchEngineResult {
   }
 
   return { engine, llm };
+}
+
+// ─── Measured run ───
+
+export interface MeasuredRun {
+  /** One duration per tick, the last one included. */
+  tickTimesMs: number[];
+  totalMs: number;
+}
+
+/**
+ * Runs the engine and times every tick. Fails when an agent failed: a run in
+ * which the model is never answered would otherwise look like a fast one.
+ */
+export async function measureRun(engine: WorldEngine): Promise<MeasuredRun> {
+  const startedAt: number[] = [];
+  engine.on("tick", () => startedAt.push(performance.now()));
+
+  const start = performance.now();
+  await engine.start();
+  const end = performance.now();
+
+  const failure = engine.getEventLog().find((event) => event.type === "agent:error");
+  if (failure) {
+    const { error } = failure.payload as { error: string };
+    throw new Error(`Benchmark run is not valid: agent "${failure.agentId}" failed: ${error}`);
+  }
+
+  return {
+    tickTimesMs: startedAt.map((time, i) => (startedAt[i + 1] ?? end) - time),
+    totalMs: end - start,
+  };
+}
+
+/** Like {@link measureRun}, with the network blocked: a synthetic run must not need it. */
+export async function measureOfflineRun(engine: WorldEngine): Promise<MeasuredRun> {
+  const guard = blockOutboundNetwork();
+  try {
+    const run = await measureRun(engine);
+    if (guard.blocked.length > 0) {
+      throw new Error(`Synthetic benchmark tried to reach ${guard.blocked.join(", ")}`);
+    }
+    return run;
+  } finally {
+    guard.restore();
+  }
 }
 
 // ─── Report Utilities ───

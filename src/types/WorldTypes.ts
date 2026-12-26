@@ -11,6 +11,7 @@ import type { FederationConfig } from "../federation/types.js";
 import type { TimelineMetadata } from "./TimelineTypes.js";
 import type { SenseConfig } from "./PerceptionTypes.js";
 import type { NeedsTemplate } from "./NeedsTypes.js";
+import type { LLMAdapterFactory } from "../llm/LLMAdapterPool.js";
 
 export interface WorldContext {
   worldId: string;
@@ -39,10 +40,17 @@ export interface WorldConfig {
    * Default fraction of ticks where agents without a schedule are active (0.0-1.0).
    * Applied as a world-level gate in the TickOrchestrator.
    * Agents with pending messages bypass this gate.
-   * Default: 1.0 (all agents active every tick — set to 0.1 for 10k+ agents).
+   * Default: 1.0 (all agents active every tick).
    */
   defaultActiveTickRatio?: number | undefined;
   llm: LLMConfig;
+  /**
+   * Builds the adapter for each distinct LLM configuration, for persons,
+   * control agents and world-level calls alike. Use it to plug in another
+   * provider, or an instrumented or fake model. Agents that share a
+   * configuration share the adapter. Default: `OpenAICompatAdapter`.
+   */
+  adapterFactory?: LLMAdapterFactory | undefined;
   rulesPath?: {
     json?: string[] | undefined;
     pdf?: string[] | undefined;
