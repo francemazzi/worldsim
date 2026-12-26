@@ -1,3 +1,4 @@
+import { GovernanceGate } from "./GovernanceGate.js";
 import { ControlAgent } from "../../agents/ControlAgent.js";
 import { PersonAgent } from "../../agents/PersonAgent.js";
 import type { AgentStoreOptions } from "../../agents/BaseAgent.js";
@@ -72,6 +73,14 @@ export class WorldBootstrapper {
       });
     }
 
+    const actionGate = this.runtime.config.governance?.mode === "enforce"
+      ? new GovernanceGate(
+          this.runtime,
+          this.runtime.pendingAgentConfigs.some((agent) => agent.role === "control"),
+          this.logEvent,
+        )
+      : undefined;
+
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
       const rawLlm = this.runtime.llmPool.getAdapter(agentConfig);
       const agentLlm = new TrackingLLMAdapter(
@@ -102,6 +111,7 @@ export class WorldBootstrapper {
         getWorldContext: () => this.runtime.context,
         timeline: this.runtime.timeline,
         controlChannel: this.runtime.controlChannel,
+        actionGate,
         logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
         responseRepairAttempts: this.runtime.config.responseRepairAttempts,
         ...(perceptionEnabled

@@ -81,6 +81,13 @@ export class WorldEngine {
         "WorldConfig.interaction.requirePerception is true but interaction.mode is not 'perception'.",
       );
     }
+    const { mode, checks } = config.governance ?? {};
+    if (mode !== undefined && mode !== "observe" && mode !== "enforce") {
+      throw new Error(`WorldConfig.governance.mode is "${String(mode)}": use "observe" or "enforce".`);
+    }
+    if (checks?.length && mode !== "enforce") {
+      throw new Error('WorldConfig.governance.checks need governance.mode "enforce".');
+    }
     this.runtime = {
       status: "idle",
       config,

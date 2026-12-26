@@ -168,6 +168,15 @@ describe("PhonePlugin", () => {
       expect(res.errore).toMatch(/occupato|impegnata/i);
     });
 
+    it("send_sms and start_call can tell who is unreachable without doing anything", async () => {
+      for (const name of ["send_sms", "start_call"]) {
+        const tool = findTool(tools, name);
+        expect(await tool.validate!({ toPhoneNumber: "+39 999", body: "x" }, makeCtx("alice", 1))).toMatch(/raggiungibile/);
+        expect(await tool.validate!({ toPhoneNumber: "+39 222", body: "x" }, makeCtx("alice", 1))).toBeUndefined();
+      }
+      expect(cm.getConversationForAgent("alice")).toBeUndefined();
+    });
+
     it("speak_in_call respects turn-taking", async () => {
       const start = findTool(tools, "start_call");
       const speak = findTool(tools, "speak_in_call");

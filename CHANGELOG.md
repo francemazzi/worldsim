@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `governance.mode: "enforce"`: actions are judged before they take effect. A blocked
+  action leaves no message, stimulus, memory, relationship or state change, a blocked
+  tool call never runs, and the agent reads why in its next turn. A missing or
+  malformed verdict is a rejection. `governance.checks` adds rules written in code,
+  tools can declare `readOnly` and `validate`, and plugins can change a proposal with
+  `onActionProposed`, which `privacyCompliancePlugin` uses to redact it first. The
+  default stays `observe`, which only records verdicts, until 2.0
+  ([#18](https://github.com/francemazzi/worldsim/issues/18),
+  [ADR 007](./docs/adr/007-governance-before-commit.md)).
 - `WorldConfig.adapterFactory`: a supported way to inject a model adapter, used by
   persons, control agents and world-level calls
   ([#20](https://github.com/francemazzi/worldsim/issues/20)).

@@ -57,7 +57,7 @@ function redactPayload(payload: unknown, level: "none" | "partial" | "strict"): 
   const clone = { ...(payload as Record<string, unknown>) };
   const keys = Object.keys(clone);
   for (const key of keys) {
-    const sensitive = /content|summary|details|toolResults|text|message/i.test(key);
+    const sensitive = /content|summary|details|toolResults|text|message|^body$|^line$/i.test(key);
     if (sensitive) {
       clone[key] = "[REDACTED]";
     } else if (level === "strict") {
@@ -84,58 +84,70 @@ async function resolveConsentStatus(
   return "accepted";
 }
 
+function worldIdOf(state: AgentState): string {
+  return typeof state.ephemeralMemory.worldId === "string" ? state.ephemeralMemory.worldId : "unknown";
+}
+
 export function privacyCompliancePlugin(options: PrivacyCompliancePluginOptions): WorldSimPlugin {
   const config = options.privacyConfig;
+  const redact = async (action: AgentAction, state: AgentState): Promise<AgentAction> => {
+    const worldId = worldIdOf(state);
+    const category = categoryForAction(action);
+    const rule = ruleForCategory(config, worldId, category);
+    const consent = await resolveConsentStatus(options, worldId, action.agentId, category);
+    const required = rule.required ?? false;
+    const redactionLevel = rule.redactionLevel ?? "partial";
+
+    // soft_gate: keep base chat alive, reduce advanced capabilities when consent is missing.
+    if (config.consentMode === "soft_gate" && required && consent !== "accepted") {
+      if (action.actionType === "tool_call" || rule.allowToolUse === false) {
+        return {
+          ...action,
+          actionType: "observe",
+          payload: {
+            compliance: {
+              decision: "reduce",
+              reasonCode: "consent_missing",
+              category,
+            },
+            content: "Tool usage is disabled until consent is granted for this data category.",
+          },
+        };
+      }
+      return {
+        ...action,
+        payload: {
+          compliance: {
+            decision: "reduce",
+            reasonCode: "redacted",
+            category,
+          },
+          originalType: action.actionType,
+          content: redactPayload(action.payload, redactionLevel),
+        },
+      };
+    }
+    if (redactionLevel !== "none") {
+      return {
+        ...action,
+        payload: redactPayload(action.payload, redactionLevel),
+      };
+    }
+    return action;
+  };
   return {
     name: "privacy-compliance",
     version: "1.0.0",
     parallel: false,
-    async onAgentAction(action: AgentAction, state: AgentState): Promise<AgentAction> {
-      const worldId = typeof state.ephemeralMemory.worldId === "string"
-        ? state.ephemeralMemory.worldId
-        : "unknown";
-      const category = categoryForAction(action);
-      const rule = ruleForCategory(config, worldId, category);
-      const consent = await resolveConsentStatus(options, worldId, action.agentId, category);
-      const required = rule.required ?? false;
-      const redactionLevel = rule.redactionLevel ?? "partial";
-
-      // soft_gate: keep base chat alive, reduce advanced capabilities when consent is missing.
-      if (config.consentMode === "soft_gate" && required && consent !== "accepted") {
-        if (action.actionType === "tool_call" || rule.allowToolUse === false) {
-          return {
-            ...action,
-            actionType: "observe",
-            payload: {
-              compliance: {
-                decision: "reduce",
-                reasonCode: "consent_missing",
-                category,
-              },
-              content: "Tool usage is disabled until consent is granted for this data category.",
-            },
-          };
-        }
-        return {
-          ...action,
-          payload: {
-            compliance: {
-              decision: "reduce",
-              reasonCode: "redacted",
-              category,
-            },
-            originalType: action.actionType,
-            content: redactPayload(action.payload, redactionLevel),
-          },
-        };
-      }
-      if (redactionLevel !== "none") {
-        return {
-          ...action,
-          payload: redactPayload(action.payload, redactionLevel),
-        };
-      }
-      return action;
+    onAgentAction: redact,
+    // In enforce mode the redaction comes first: the control agents, the recipients and the memory
+    // only get its result, and a tool runs with it.
+    async onActionProposed(action, state) {
+      const redacted = await redact(action, state);
+      if (redacted.actionType !== "tool_call") return redacted;
+      const { toolName, input } = action.payload as { toolName: string; input: unknown };
+      const level = ruleForCategory(config, worldIdOf(state), "tool_inputs").redactionLevel ?? "partial";
+      return { ...action, payload: { toolName, input: redactPayload(input, level) } };
     },
     async onAgentActionsBatch(actions: AgentAction[], ctx: WorldContext): Promise<void> {
       if (!options.persistenceStore?.savePolicyAudit) return;

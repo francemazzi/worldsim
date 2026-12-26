@@ -27,6 +27,16 @@ export interface WorldSimPlugin {
     state: AgentState,
   ) => Promise<AgentAction>) | undefined;
   /**
+   * Only in `enforce` mode, and in place of `onAgentAction` for this plugin: changes a proposed
+   * action before it is judged. Nothing has happened yet, so it must have no effects of its own. A
+   * tool call has the payload `{ toolName, input }`; changing its type stops the tool. If the hook
+   * throws, the action is rejected.
+   */
+  onActionProposed?: ((
+    action: AgentAction,
+    state: AgentState,
+  ) => Promise<AgentAction>) | undefined;
+  /**
    * Batch hook: called once with all actions from the tick.
    * If implemented, `onAgentAction` is NOT called for this plugin.
    * More efficient for plugins that process multiple actions (logging, analytics).
@@ -107,5 +117,15 @@ export interface AgentTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /**
+   * The tool only reads: it changes nothing in the world or outside it. In `enforce` mode it runs
+   * without asking a control agent. Leave it out when in doubt. MCP tools never have it.
+   */
+  readOnly?: boolean | undefined;
+  /**
+   * Why this call cannot work, for instance an unknown recipient or a missing resource. Called in
+   * `enforce` mode before a control agent is asked. It must not change anything.
+   */
+  validate?(input: unknown, ctx: WorldContext): Promise<string | undefined>;
   execute(input: unknown, ctx: WorldContext): Promise<unknown>;
 }

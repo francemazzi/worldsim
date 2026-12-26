@@ -48,7 +48,7 @@ The `systemPrompt` is where simulation quality lives: the more specific it is ab
 
 ## 2. `rules/*.json` — the normative fabric
 
-Rules are interpreted by the `RuleEngine` and enforced by the governance `ControlAgent`:
+Rules are part of every agent's prompt. A governance agent (`role: "control"`) judges actions by the `hard` ones:
 
 ```json
 {
@@ -67,11 +67,54 @@ Rules are interpreted by the `RuleEngine` and enforced by the governance `Contro
 ```
 
 - `scope` — `"all"` (everyone), `"person"` (only human agents), `"control"` (only governance agents).
-- `enforcement` — `"hard"` blocks the action, `"soft"` only warns.
+- `enforcement` — `"hard"` rules are the ones a governance agent judges actions by. What its verdict does depends on the [governance mode](#governance-watch-or-decide). `"soft"` rules are guidance.
 - `priority` — lower number = evaluated first.
 - `instruction` — free text passed to the ControlAgent as judgement context.
 
 The convention across the existing scenarios is two files: a **base** rulebook loaded from tick 1 (e.g. `community-rules.json`) and one that an intervention adds during the run (e.g. `water-rationing.json`).
+
+### Governance: watch or decide
+
+`governance.mode` says what a verdict does. It is a field of the scenario and of `WorldConfig`.
+
+| | `observe` (default in 1.x) | `enforce` |
+|---|---|---|
+| When an action is judged | After it has taken effect | Before |
+| `blocked` | Logged as `action:blocked`. The others have already heard it | No message, stimulus, memory, relationship or state change, and a tool does not run. Logged once as `action:blocked` |
+| `warned` | Logged as `action:warned` | Takes effect, logged as `action:warned`, and the action carries the warning in `governance` |
+| No usable verdict | Logged as `action:undecided` | Rejected: `action:blocked` with the verdict `undecided` |
+| The agent | Is not told | Reads the reason in its next turn |
+| `controlSamplingRate` | Evaluates a part of the actions | Ignored |
+
+```json
+"governance": { "mode": "enforce" }
+```
+
+`observe` is monitoring: it shows how often agents break the rules, and stops nothing. In `enforce` mode:
+
+- `observe` and `finish` affect nobody else and are allowed without asking. So is everything in a world without `hard` rules.
+- Each tool call is judged before it runs, except tools declared [`readOnly`](/plugins#agenttool-interface). MCP tools always count as writes.
+- If every governance agent is paused or stopped, the actions they would have judged are rejected.
+- Agents take longer per tick, because each turn waits for its verdict, and the governance agent makes more model calls: one per turn that needs a verdict instead of one per tick.
+- A verdict comes from a model and can be wrong. Write what must always hold as a check in code.
+
+Checks run first, need no model and also work without a governance agent:
+
+```ts
+import { WorldEngine, type GovernanceCheck } from "worldsim";
+
+const spendingLimit: GovernanceCheck = ({ intent }) => {
+  const { toolName, input } = intent.payload as { toolName?: string; input?: { amount?: number } };
+  if (toolName === "transfer" && (input?.amount ?? 0) > 100) {
+    return { verdict: "blocked", reason: "Transfers are limited to 100" };
+  }
+};
+
+const world = new WorldEngine({
+  llm: { baseURL: "http://localhost:11434/v1", apiKey: "ollama", model: "llama3.1:8b" },
+  governance: { mode: "enforce", checks: [spendingLimit] },
+});
+```
 
 ## Interventions — what happens to the world
 
@@ -195,7 +238,7 @@ Add these only when the scenario needs them:
 ## Common pitfalls to avoid
 
 - **Homogeneous cast** → vary age, profession, personality, goals. The `network.homophily` score in the report will flag this.
-- **Ignored trigger** → the announcement must be explicit and at least one rule needs `enforcement: "hard"` with a governance agent (`role: "control"`) to enforce it.
+- **Ignored trigger** → the announcement must be explicit and at least one rule needs `enforcement: "hard"` with a governance agent (`role: "control"`), in `enforce` mode if it must stop what breaks the rule.
 - **Monologues** → give agents backstories that *connect* them, and prompt them to address others by name.
 - **Language drift** → if the scenario uses a specific language, insist in the prompt: "always respond in the scenario language".
 - **No narrative arc** → 30 ticks with a mid-run trigger is the minimum to get pre/reaction/coalition/resolution; below 15 ticks everything collapses.

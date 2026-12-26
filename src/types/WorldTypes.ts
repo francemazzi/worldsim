@@ -1,3 +1,4 @@
+import type { GovernanceConfig } from "./GovernanceTypes.js";
 import type { MemoryStore } from "./MemoryTypes.js";
 import type { GraphStore } from "./GraphTypes.js";
 import type { VectorStore, EmbeddingAdapter } from "./VectorTypes.js";
@@ -98,8 +99,11 @@ export interface WorldConfig {
    * Fraction of non-safe actions evaluated by ControlAgent per tick (0.0-1.0).
    * The others are logged with the verdict `not_evaluated`. Default: 1.0 (evaluate all).
    * Set to 0.1-0.3 at scale to reduce ControlAgent LLM calls by 70-90%.
+   * Ignored in `enforce` mode, where every action needs a verdict.
    */
   controlSamplingRate?: number | undefined;
+  /** Whether verdicts are only recorded (`observe`, the default) or decide what happens (`enforce`). */
+  governance?: GovernanceConfig | undefined;
   /**
    * Enables LLM response caching for chat calls (not tool calls).
    * Responses are cached by message content hash and expire after `responseCacheTtl` ticks.

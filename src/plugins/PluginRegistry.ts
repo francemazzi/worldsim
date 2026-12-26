@@ -113,6 +113,29 @@ export class PluginRegistry {
     return result;
   }
 
+  /** `enforce` mode, before an action is judged. An error is thrown on: the action must not pass. */
+  async runProposalHooks(action: AgentAction, state: AgentState): Promise<AgentAction> {
+    let current = action;
+    for (const plugin of this.plugins) {
+      if (plugin.onActionProposed) current = await plugin.onActionProposed(current, state);
+    }
+    return current;
+  }
+
+  /** `enforce` mode, for an allowed action: the plugins that did not see the proposal. */
+  async runApprovedActionHooks(action: AgentAction, state: AgentState): Promise<AgentAction> {
+    let current = action;
+    for (const plugin of this.plugins) {
+      if (plugin.onActionProposed || !plugin.onAgentAction) continue;
+      try {
+        current = await plugin.onAgentAction(current, state);
+      } catch (err) {
+        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onAgentAction:`, err);
+      }
+    }
+    return current;
+  }
+
   /**
    * Runs stimulus transform hooks in registration order. These hooks are
    * intentionally sequential because each plugin receives the previous

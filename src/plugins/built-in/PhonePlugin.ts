@@ -49,6 +49,20 @@ interface PhoneToolOptions {
 function buildTools(options: PhoneToolOptions): AgentTool[] {
   const { assetStore, messageBus, conversationManager, directory, maxSmsLength, maxCallLineLength } = options;
 
+  /** Who an SMS or a call would reach, or why it cannot. */
+  async function findRecipient(toPhoneNumber: unknown, ctx: WorldContext, own: { none: string; same: string }) {
+    const sender = await getAgentPhoneSnapshot(assetStore, (ctx.metadata?.currentAgentId as string) ?? "");
+    if (!sender) return { errore: own.none };
+    const targetNumber = String(toPhoneNumber ?? "").trim();
+    if (targetNumber === sender.phoneNumber) return { errore: own.same };
+    const recipientId = await directory.resolve(targetNumber);
+    if (!recipientId) return { errore: `Numero ${targetNumber} non raggiungibile.` };
+    if (!(await directory.isReachable(recipientId))) {
+      return { errore: `${targetNumber} non è raggiungibile al momento.` };
+    }
+    return { recipientId };
+  }
+
   return [
     {
       name: "send_sms",
@@ -67,6 +81,13 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
           },
         },
         required: ["toPhoneNumber", "body"],
+      },
+      async validate(input: unknown, ctx: WorldContext) {
+        const found = await findRecipient((input as { toPhoneNumber: unknown }).toPhoneNumber, ctx, {
+          none: "Non hai un telefono: non puoi inviare SMS.",
+          same: "Non puoi inviare un SMS a te stesso.",
+        });
+        return found.errore;
       },
       async execute(input: unknown, ctx: WorldContext) {
         const { toPhoneNumber, body } = input as { toPhoneNumber: string; body: string };
@@ -133,6 +154,13 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
           },
         },
         required: ["toPhoneNumber"],
+      },
+      async validate(input: unknown, ctx: WorldContext) {
+        const found = await findRecipient((input as { toPhoneNumber: unknown }).toPhoneNumber, ctx, {
+          none: "Non hai un telefono: non puoi chiamare.",
+          same: "Non puoi chiamare te stesso.",
+        });
+        return found.errore;
       },
       async execute(input: unknown, ctx: WorldContext) {
         const { toPhoneNumber } = input as { toPhoneNumber: string };

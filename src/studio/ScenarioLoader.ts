@@ -8,6 +8,7 @@ import { RelationshipPlugin } from "../plugins/built-in/RelationshipPlugin.js";
 import { MovementPlugin } from "../plugins/built-in/MovementPlugin.js";
 import type { RelationshipTypeDefinition } from "../types/GraphTypes.js";
 import type { LocationConfig } from "../types/LocationTypes.js";
+import type { GovernanceConfig } from "../types/GovernanceTypes.js";
 import type { LLMConfig, InteractionConfig } from "../types/WorldTypes.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
 import type { SenseConfig, AttentionConfig } from "../types/PerceptionTypes.js";
@@ -39,6 +40,8 @@ export interface ScenarioConfig {
   }>;
   /** Realistic-Simulation primitives toggle (Phase 1+). */
   interaction?: InteractionConfig;
+  /** Whether a control agent only records its verdicts (`observe`, the default) or decides (`enforce`). */
+  governance?: Pick<GovernanceConfig, "mode">;
   /** Non-agent entities (objects, animals, signals) seeded at bootstrap. */
   entities?: Entity[];
 }
@@ -102,6 +105,7 @@ export function loadScenario(
     memoryStore,
     graphStore,
     ...(scenario.interaction ? { interaction: scenario.interaction } : {}),
+    ...(scenario.governance ? { governance: scenario.governance } : {}),
   });
 
   if (scenario.entities && scenario.entities.length > 0) {

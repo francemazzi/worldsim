@@ -44,7 +44,7 @@ npx worldsim studio
 | **Personality system** | Mood, energy, goals, beliefs, knowledge per agent |
 | **Realistic perception** | Opt-in stimulus/perception/attention/topic/needs stack for physics-aware agent interactions |
 | **Social dynamics** | Relationship tracking with strength decay, neighborhoods |
-| **Rule enforcement** | Hard/soft rules, governance agent with autonomous control |
+| **Rule enforcement** | Hard/soft rules and a governance agent that records violations, or blocks them with `governance.mode: "enforce"` |
 | **Scalability** | 1000 agents on a mock model ([measurements](https://francemazzi.github.io/worldsim/scaling)), with concurrency caps, activity scheduling, token budgets |
 | **Zero-config persistence** | In-memory by default; plug in Redis, Neo4j, PostgreSQL for production |
 | **Real-time streaming** | Socket.IO events for live dashboards |

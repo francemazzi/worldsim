@@ -23,7 +23,7 @@ features:
   - title: Social dynamics
     details: Relationship tracking with strength decay and neighborhoods.
   - title: Rule enforcement
-    details: Hard/soft rules with a governance agent for autonomous control.
+    details: Hard/soft rules with a governance agent that records violations or, in enforce mode, blocks them.
   - title: Scalability
     details: 1000 agents on a mock model, with concurrency caps, activity scheduling, and token budgets.
 ---
@@ -48,7 +48,7 @@ At runtime WorldSim is a loop around five ideas:
 | **World** | The container for time, agents, rules, plugins, stores and reports. |
 | **Ticks** | Discrete simulation steps. A tick can represent a minute, an hour, a day or any turn in your scenario. |
 | **Agents** | LLM-driven actors with personality, mood, energy, memory, goals and optional tools. |
-| **Rules** | JSON/PDF instructions evaluated by governance agents to warn, block or allow actions. |
+| **Rules** | JSON/PDF instructions evaluated by governance agents to warn about, allow or (in `enforce` mode) block actions. |
 | **Plugins** | Extension points for logging, reports, Studio, phones, movement, perception, custom tools and domain logic. |
 
 The default interaction model is simple and backward-compatible: agent speech is routed through conversations, neighborhoods, proximity and finally broadcast. For more realistic worlds you can opt into the [perception layer](/perception), where speech and entity events become stimuli that agents must physically perceive before they can react.
@@ -76,7 +76,7 @@ The default interaction model is simple and backward-compatible: agent speech is
 | **Personality system** | Mood, energy, goals, beliefs, knowledge per agent |
 | **Realistic perception** | Opt-in stimulus/perception/attention/topic/needs stack for physics-aware agent interactions |
 | **Social dynamics** | Relationship tracking with strength decay, neighborhoods |
-| **Rule enforcement** | Hard/soft rules, governance agent with autonomous control |
+| **Rule enforcement** | Hard/soft rules and a governance agent that records violations, or blocks them with `governance.mode: "enforce"` |
 | **Scalability** | 1000 agents on a mock model ([measurements](./scaling.md)), with concurrency caps, activity scheduling, token budgets |
 | **Zero-config persistence** | In-memory by default; plug in Redis, Neo4j, PostgreSQL for production |
 | **Real-time streaming** | Socket.IO events for live dashboards |

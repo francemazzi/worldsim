@@ -11,6 +11,11 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Scenario triggers take effect.** `trigger.announcement` and `trigger.addRules` were only logged. Now every person agent reads the announcement at `atTick` and the rules are in force from that tick, so results of scenarios with a trigger will differ. A trigger after `maxTicks`, a missing rule file or a rule ID already in force makes `start()` fail. The report records the trigger by itself: remove calls to `recordPolicyTrigger()` made for it.
 - **Only an explicit verdict approves.** Control agents answer with one verdict per `actionId`. A missing, repeated or malformed verdict is logged as `action:undecided` instead of counting as approval, and actions nobody evaluated (sampling, no hard rules, `observe` and `finish`) carry the verdict `not_evaluated`. Mock control agents must return `[{"actionId": "…", "verdict": "approved"}]`. `evaluateActions()` returns one entry per action with its `actionId`.
 - **Control requests work.** A `control_agent` request made at tick N is in force from tick N+1, so agents that a control agent asked to stop will now stop. For `pauseAgent()`, `resumeAgent()` and `stopAgent()` the log has one event (`agent:paused`, `agent:resumed`, `agent:stopped`) and the hook runs once; before, a second `agent:pause` could follow.
+- **Blocking is available, not automatic.** With `governance: { mode: "enforce" }` a blocked action has no effect. Without it nothing changes: verdicts are recorded after the action, as before. See [the two modes](/guide/creating-scenarios#governance-watch-or-decide).
+
+## Planned for 2.0
+
+- **`enforce` becomes the default in worlds with a control agent.** Blocked actions, and actions without a usable verdict, stop taking effect. To prepare, run with `mode: "enforce"` now and look at the `action:blocked` events: many with the verdict `undecided` mean that the governance model does not answer in the required format. To keep the current behaviour, set `mode: "observe"`.
 
 ## Supported public imports
 

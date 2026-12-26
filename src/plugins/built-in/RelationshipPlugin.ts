@@ -365,6 +365,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
     // ── Tool: check_relationship_status ──────────────────────────
     const checkRelationshipStatus: AgentTool = {
       name: "check_relationship_status",
+      readOnly: true,
       description:
         "Verifica lo stato di una relazione tra te e un altro agente, o tra due agenti qualsiasi. Mostra se la relazione è proposta, reciproca, validata o interrotta.",
       inputSchema: {

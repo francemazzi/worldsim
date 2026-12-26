@@ -2,11 +2,10 @@ import type { AgentAction } from "../../types/AgentTypes.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import {
   evaluationOf,
-  strictest,
   withActionIds,
-  type EvaluationResult,
   type IdentifiedAction,
 } from "../../agents/internal/verdicts.js";
+import { askControlAgents } from "./askControlAgents.js";
 import { ControlEventApplier } from "./ControlEventApplier.js";
 import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { TimelineMetadata } from "../../types/TimelineTypes.js";
@@ -163,8 +162,10 @@ export class TickOrchestrator {
       }
     }
 
-    const transformedActions: IdentifiedAction[] = [];
-    for (const action of withActionIds(allActions)) {
+    // In enforce mode the gate has already transformed, judged and logged every action.
+    const enforced = this.runtime.config.governance?.mode === "enforce";
+    const transformedActions: IdentifiedAction[] = enforced ? withActionIds(allActions) : [];
+    for (const action of enforced ? [] : withActionIds(allActions)) {
       const transformed = await this.runtime.pluginRegistry.runHookWithTransform(
         "onAgentAction",
         action,
@@ -213,7 +214,9 @@ export class TickOrchestrator {
       );
     }
 
-    if (this.runtime.controlAgents.length > 0 && transformedActions.length > 0) {
+    if (enforced) {
+      // Nothing left to judge.
+    } else if (this.runtime.controlAgents.length > 0 && transformedActions.length > 0) {
       await this.evaluate(transformedActions);
     } else {
       for (const action of transformedActions) {
@@ -252,21 +255,12 @@ export class TickOrchestrator {
     await Promise.all(this.runtime.statusHooks.splice(0));
   }
 
-  /** Asks every control agent, and logs one outcome per action: the strictest. */
+  /** `observe` mode: logs one outcome per action. The actions have already taken effect. */
   private async evaluate(actions: IdentifiedAction[]): Promise<void> {
-    const evaluations: EvaluationResult[] = [];
-    for (const controlAgent of this.runtime.controlAgents) {
-      if (!controlAgent.isActive) continue;
-      evaluations.push(...await controlAgent.evaluateActions(
-        actions,
-        this.runtime.context,
-        this.runtime.rulesContext!,
-        this.runtime.config.controlSamplingRate,
-      ));
-    }
+    const answers = await askControlAgents(this.runtime, actions, this.runtime.config.controlSamplingRate);
     for (const action of actions) {
       const { verdict, reason, suggestion } =
-        strictest(evaluations.filter((evaluation) => evaluation.actionId === action.actionId))
+        answers.get(action.actionId)
         ?? evaluationOf(action, "not_evaluated", { reason: "no control agent was at work" });
       const outcome = verdict === "approved" || verdict === "not_evaluated" ? "executed" : verdict;
       this.logEvent(`action:${outcome}`, action.agentId, {

@@ -209,7 +209,7 @@ await persistenceStore.upsertConsent?.({
 
 ## Rules and ControlAgent
 
-Rules live in JSON or PDF, loaded via `WorldConfig.rulesPath`. Each rule has `id`, `priority`, `scope` (`all | person | control`), `enforcement` (`hard | soft`) and free-form `instruction`. A `role: "control"` agent reads rules and judges actions as `allowed | warned | blocked`.
+Rules live in JSON or PDF, loaded via `WorldConfig.rulesPath`. Each rule has `id`, `priority`, `scope` (`all | person | control`), `enforcement` (`hard | soft`) and free-form `instruction`. A `role: "control"` agent reads rules and judges actions as `approved | warned | blocked` (or `undecided` without a usable answer). By default verdicts are only recorded; set `governance: { mode: "enforce" }` to stop blocked actions before they take effect.
 
 Use `controlSamplingRate < 1` at scale to avoid evaluating every action.
 

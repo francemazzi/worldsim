@@ -111,6 +111,13 @@ export type {
   InterventionRecord,
 } from "./types/InterventionTypes.js";
 export type { WorldSimPlugin, AgentTool } from "./types/PluginTypes.js";
+export type {
+  ActionProposal,
+  CheckObjection,
+  GovernanceCheck,
+  GovernanceConfig,
+  GovernanceMode,
+} from "./types/GovernanceTypes.js";
 export type { PositionProvider } from "./plugins/capabilities/PositionProvider.js";
 export { isPositionProvider } from "./plugins/capabilities/PositionProvider.js";
 export type {

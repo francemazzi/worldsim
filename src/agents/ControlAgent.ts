@@ -10,7 +10,7 @@ import type {
   AgentControlEvent,
 } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
-import type { RulesContext } from "../types/RulesTypes.js";
+import type { Rule, RulesContext } from "../types/RulesTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import {
   evaluationOf,
@@ -27,6 +27,16 @@ const controlRequestSchema = z.object({
   action: z.enum(["pause", "resume", "stop"]),
   reason: z.string(),
 });
+
+/** Actions that affect nobody else. Control agents are not asked about them. */
+export const SAFE_ACTION_TYPES: ReadonlySet<string> = new Set(["observe", "finish"]);
+
+/** The rules control agents judge the actions of persons by. */
+export function hardRulesFor(rules: RulesContext): Rule[] {
+  return [...rules.getRulesForScope("all"), ...rules.getRulesForScope("person")]
+    .filter((rule, i, all) =>
+      rule.enforcement === "hard" && all.findIndex((other) => other.id === rule.id) === i);
+}
 
 export class ControlAgent extends BaseAgent {
   private watchPatterns: string[] = [];
@@ -118,7 +128,6 @@ export class ControlAgent extends BaseAgent {
   }
 
   private static readonly EVAL_CHUNK_SIZE = 20;
-  private static readonly SAFE_ACTION_TYPES: Set<string> = new Set(["observe", "finish"]);
 
   /**
    * Evaluates actions against hard rules. The result has one entry per action,
@@ -134,10 +143,7 @@ export class ControlAgent extends BaseAgent {
   ): Promise<EvaluationResult[]> {
     if (this.shouldSkipTick() || actions.length === 0) return [];
 
-    const hardRules = [...rules.getRulesForScope("all"), ...rules.getRulesForScope("person")]
-      .filter((rule, i, all) =>
-        rule.enforcement === "hard" && all.findIndex((other) => other.id === rule.id) === i);
-
+    const hardRules = hardRulesFor(rules);
     const identified = withActionIds(actions);
     const results = new Map<string, EvaluationResult>();
     const skip = (action: IdentifiedAction, reason: string): void => {
@@ -148,7 +154,7 @@ export class ControlAgent extends BaseAgent {
     const nothingToCheck = hardRules.length === 0 && this.watchPatterns.length === 0;
     for (const action of identified) {
       if (nothingToCheck) skip(action, "no hard rules");
-      else if (ControlAgent.SAFE_ACTION_TYPES.has(action.actionType)) skip(action, "affects nobody else");
+      else if (SAFE_ACTION_TYPES.has(action.actionType)) skip(action, "affects nobody else");
       else toEvaluate.push(action);
     }
 

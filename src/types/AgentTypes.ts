@@ -162,4 +162,6 @@ export interface AgentAction {
    * observers unchanged.
    */
   metadata?: TimelineMetadata | undefined;
+  /** Set when the action was allowed with a warning, in `enforce` mode. Recipients do not see it. */
+  governance?: { verdict: "warned"; reason?: string; suggestion?: string } | undefined;
 }
