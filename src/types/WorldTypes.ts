@@ -96,7 +96,7 @@ export interface WorldConfig {
   messageRouting?: MessageRoutingConfig | undefined;
   /**
    * Fraction of non-safe actions evaluated by ControlAgent per tick (0.0-1.0).
-   * Actions not sampled are auto-approved. Default: 1.0 (evaluate all).
+   * The others are logged with the verdict `not_evaluated`. Default: 1.0 (evaluate all).
    * Set to 0.1-0.3 at scale to reduce ControlAgent LLM calls by 70-90%.
    */
   controlSamplingRate?: number | undefined;

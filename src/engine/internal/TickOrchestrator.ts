@@ -1,5 +1,12 @@
 import type { AgentAction } from "../../types/AgentTypes.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
+import {
+  evaluationOf,
+  strictest,
+  withActionIds,
+  type EvaluationResult,
+  type IdentifiedAction,
+} from "../../agents/internal/verdicts.js";
 import { ControlEventApplier } from "./ControlEventApplier.js";
 import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { TimelineMetadata } from "../../types/TimelineTypes.js";
@@ -157,8 +164,8 @@ export class TickOrchestrator {
       }
     }
 
-    const transformedActions: AgentAction[] = [];
-    for (const action of allActions) {
+    const transformedActions: IdentifiedAction[] = [];
+    for (const action of withActionIds(allActions)) {
       const transformed = await this.runtime.pluginRegistry.runHookWithTransform(
         "onAgentAction",
         action,
@@ -170,7 +177,8 @@ export class TickOrchestrator {
           ephemeralMemory: { worldId: this.runtime.context.worldId },
         },
       ) as AgentAction;
-      transformedActions.push(transformed);
+      // A plugin may return a new object, but it is still the same action.
+      transformedActions.push({ ...transformed, actionId: action.actionId });
     }
 
     // Realistic Simulation: feed every speech stimulus from this tick into
@@ -209,32 +217,11 @@ export class TickOrchestrator {
     this.controlEventApplier.apply(tick);
 
     if (this.runtime.controlAgents.length > 0 && transformedActions.length > 0) {
-      for (const ca of this.runtime.controlAgents) {
-        if (!ca.isActive) continue;
-        const evaluations = await ca.evaluateActions(
-          transformedActions,
-          this.runtime.context,
-          this.runtime.rulesContext!,
-          this.runtime.config.controlSamplingRate,
-        );
-
-        for (const evaluation of evaluations) {
-          if (evaluation.verdict === "blocked") {
-            this.logEvent("action:blocked", evaluation.agentId, {
-              reason: evaluation.reason,
-            });
-          } else if (evaluation.verdict === "warned") {
-            this.logEvent("action:warned", evaluation.agentId, {
-              suggestion: evaluation.suggestion,
-            });
-          } else {
-            this.logEvent("action:executed", evaluation.agentId, {});
-          }
-        }
-      }
+      await this.evaluate(transformedActions);
     } else {
       for (const action of transformedActions) {
         this.logEvent("action:executed", action.agentId, {
+          actionId: action.actionId,
           actionType: action.actionType,
           payload: action.payload,
         }, action.metadata);
@@ -258,6 +245,32 @@ export class TickOrchestrator {
       if (ca.isActive) {
         await ca.tick(this.runtime.context, this.runtime.rulesContext!);
       }
+    }
+  }
+
+  /** Asks every control agent, and logs one outcome per action: the strictest. */
+  private async evaluate(actions: IdentifiedAction[]): Promise<void> {
+    const evaluations: EvaluationResult[] = [];
+    for (const controlAgent of this.runtime.controlAgents) {
+      if (!controlAgent.isActive) continue;
+      evaluations.push(...await controlAgent.evaluateActions(
+        actions,
+        this.runtime.context,
+        this.runtime.rulesContext!,
+        this.runtime.config.controlSamplingRate,
+      ));
+    }
+    for (const action of actions) {
+      const { verdict, reason, suggestion } =
+        strictest(evaluations.filter((evaluation) => evaluation.actionId === action.actionId))
+        ?? evaluationOf(action, "not_evaluated", { reason: "no control agent was at work" });
+      const outcome = verdict === "approved" || verdict === "not_evaluated" ? "executed" : verdict;
+      this.logEvent(`action:${outcome}`, action.agentId, {
+        actionId: action.actionId,
+        verdict,
+        ...(reason ? { reason } : {}),
+        ...(suggestion ? { suggestion } : {}),
+      });
     }
   }
 

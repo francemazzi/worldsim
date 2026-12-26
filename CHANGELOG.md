@@ -28,6 +28,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Every action has an `actionId`, and a control agent's verdict counts only if it
+  names it. A missing, repeated or malformed verdict, or a failed evaluation, is
+  logged as `action:undecided`; it used to approve the action. Actions nobody
+  evaluated have the verdict `not_evaluated`. With several control agents one
+  outcome per action is logged, the strictest
+  ([#17](https://github.com/francemazzi/worldsim/issues/17)).
 - SMS, call lines, messages from other worlds and direct messages are delivered on the
   next tick and wait until the recipient has read them, instead of ending with the
   tick. Speech is delivered as before

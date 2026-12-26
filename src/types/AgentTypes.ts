@@ -139,6 +139,8 @@ export interface AgentMessage {
 }
 
 export interface AgentAction {
+  /** Unique within the run. The engine sets it, and control agents refer to it. */
+  actionId?: string | undefined;
   agentId: string;
   actionType:
     | "speak"

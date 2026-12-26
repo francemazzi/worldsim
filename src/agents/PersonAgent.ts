@@ -44,6 +44,7 @@ export class PersonAgent extends BaseAgent {
   private contextLoader: TickContextLoader;
   private stimulusBus?: StimulusBus | undefined;
   private perceptionEngine?: PerceptionEngine | undefined;
+  private lastAction = { tick: 0, count: 0 };
   private topicTracker?: TopicTracker | undefined;
   private needsTracker?: NeedsTracker | undefined;
   private affordanceResolver?: AffordanceResolver | undefined;
@@ -218,11 +219,18 @@ export class PersonAgent extends BaseAgent {
     );
   }
 
+  private nextActionId(tick: number): string {
+    if (tick !== this.lastAction.tick) this.lastAction = { tick, count: 0 };
+    this.lastAction.count++;
+    return `${this.id}:${tick}:${this.lastAction.count}`;
+  }
+
   private stampActionTiming(
     action: AgentAction,
     observedMessages: Message[],
     iterationIndex: number,
   ): void {
+    action.actionId ??= this.nextActionId(action.tick);
     const observedMessageIds = observedMessages.map((m) => m.id);
     const causalMetadata = observedMessageIds.length > 0 ? { observedMessageIds } : {};
 
