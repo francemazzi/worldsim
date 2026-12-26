@@ -14,7 +14,8 @@ export type MessageType =
  * Any other key is preserved but ignored by the engine.
  */
 export interface PhoneMessageMetadata {
-  channel?: "sms" | "call";
+  /** `"direct"` marks a private message that is neither an SMS nor a call. */
+  channel?: "sms" | "call" | "direct";
   callId?: string;
   fromNumber?: string;
   toNumber?: string;
@@ -82,4 +83,17 @@ export interface MessageDeliveryReceipt {
   tick: number;
   metadata?: MessageMetadata | undefined;
   reason?: string | undefined;
+}
+
+/**
+ * SMS, call lines, messages from other worlds and messages with
+ * `metadata.channel: "direct"`, when they are addressed to one agent. They wait
+ * for the recipient instead of ending with the tick, and nobody else gets them.
+ */
+export function isPrivateMessage(message: Message): boolean {
+  if (message.to === "*") return false;
+  return message.type === "sms"
+    || message.type === "call_transcript"
+    || message.metadata?.channel === "direct"
+    || message.metadata?.federationChannel != null;
 }

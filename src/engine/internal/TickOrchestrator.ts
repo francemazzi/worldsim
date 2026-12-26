@@ -127,6 +127,8 @@ export class TickOrchestrator {
 
     const allActions: AgentAction[] = [];
 
+    this.runtime.messageBus.startAgentPhase();
+
     // Execute agents through batch executor with concurrency limit
     const tasks = activePersonAgents.map((agent) => {
       return async () => {

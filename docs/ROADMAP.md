@@ -27,7 +27,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-001 | Import works after a plain install | AUD-004, [issue 46](https://github.com/francemazzi/worldsim/issues/46) | — | S | done | An empty project installs the package and imports it without optional drivers |
 | RM-002 | CI on pull requests, working lint | AUD-040, AUD-041, [issue 44](https://github.com/francemazzi/worldsim/issues/44) | ADR 015 | S | done | Typecheck, lint, tests, build and the install check run on every pull request |
 | RM-003 | Secure defaults for Studio, streaming, federation and control events | AUD-030, AUD-031, AUD-032 | ADR 016 | M | done | Unauthenticated, foreign and forged requests are refused in tests, and `SECURITY.md` exists |
-| RM-004 | Agents reliably hear each other | AUD-001, AUD-023 | ADR 006 (ships in 2.0) | M | todo | Each message is delivered exactly once at any concurrency or latency |
+| RM-004 | Agents reliably hear each other | AUD-001, AUD-023 | ADR 006 (ships in 2.0; private messages in 1.7) | M | doing | Each message is delivered exactly once at any concurrency or latency |
 | RM-005 | Interventions reach agents, in every runner | AUD-002, AUD-008 | ADR 008 | M | todo | The announcement and rule appear in the prompts of the right agents, at the right tick; the demo shows it |
 | RM-006 | Governance that enforces | AUD-003 | ADR 007 (ships in 2.0), RM-004 | L | todo | A blocked action is absent from prompts, memory and state; a stop request works |
 | RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014 | ADR 011 | S | doing | One test per action type and one for `senses: []` |

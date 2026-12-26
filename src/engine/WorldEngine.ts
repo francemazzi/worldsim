@@ -82,7 +82,12 @@ export class WorldEngine {
       config,
       context: createWorldContext(config.worldId ?? randomUUID()),
       agentRegistry: new AgentRegistry(),
-      messageBus: new MessageBus(timeline),
+      messageBus: new MessageBus(timeline, {
+        privateMessageTtlTicks: config.messageRouting?.privateMessageTtlTicks,
+        // No content: the log is wider than the audience of a private message.
+        onPrivateMessageExpired: ({ id, from, to, type }) =>
+          this.logEvent("message:expired", to, { messageId: id, from, type }),
+      }),
       controlChannel: new ControlChannel(timeline),
       timeline,
       rulesContext: null,

@@ -107,6 +107,7 @@ describe("PersonAgent prompt — perception mode", () => {
         type: "speak",
         content: JSON.stringify({ text: "che bella giornata" }),
         tick,
+        metadata: { stimulusId: stim.id },
       },
       ["alice"],
     );

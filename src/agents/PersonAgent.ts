@@ -28,7 +28,7 @@ import type { NeedsTracker } from "../needs/NeedsTracker.js";
 import type { AffordanceResolver } from "../entities/AffordanceResolver.js";
 import type { PluginRegistry } from "../plugins/PluginRegistry.js";
 import type { MessageBus } from "../messaging/MessageBus.js";
-import type { Message } from "../messaging/Message.js";
+import { isPrivateMessage, type Message } from "../messaging/Message.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
 import type { AgentConfig, AgentAction, AgentMessage, AgentInternalState } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
@@ -176,6 +176,7 @@ export class PersonAgent extends BaseAgent {
         i,
         tickContext,
       );
+      this.bus.markRead(this.id, incomingMessages);
       for (const action of iterationActions) {
         this.stampActionTiming(action, incomingMessages, i);
         actions.push(action);
@@ -238,7 +239,8 @@ export class PersonAgent extends BaseAgent {
       ...this.timeline.reserveAction({
         agentId: this.id,
         actionType: action.actionType,
-        observedMessages,
+        // Offsets restart every tick: an older message does not delay this action.
+        observedMessages: observedMessages.filter((m) => m.tick === action.tick),
         iterationIndex,
         thinkingDelayMs: this.config.thinkingDelayMs,
       }),
@@ -442,14 +444,21 @@ export class PersonAgent extends BaseAgent {
       });
     }
 
-    if (perceptionActive) {
-      // In perception mode the PERCEZIONI section in the system prompt
-      // already lists the salient stimuli. We ignore the legacy `voice`
-      // bucket on purpose (the MessageRouter mirrored each stimulus into
-      // a directed message, but the LLM should reason from percepts, not
-      // from raw messages).
-    } else if (buckets.voice.length > 0) {
-      const observedContent = buckets.voice
+    if (buckets.direct.length > 0) {
+      const lines = buckets.direct.map((m) => `[${m.from}]: ${m.content}`).join("\n");
+      messages.push({
+        role: "user",
+        content: `Messaggi privati per te (gli altri non li vedono):\n${lines}`,
+      });
+    }
+
+    // In perception mode the PERCEZIONI section already lists what was heard:
+    // the router mirrors each speech stimulus into a message, which is left out here.
+    const voice = perceptionActive
+      ? buckets.voice.filter((m) => m.metadata?.stimulusId == null)
+      : buckets.voice;
+    if (voice.length > 0) {
+      const observedContent = voice
         .map((m) => `[${m.from}]: ${m.content}`)
         .join("\n");
       messages.push({
@@ -814,22 +823,25 @@ function excerpt(text: string): string {
 interface MessageBuckets {
   sms: Message[];
   call: Message[];
+  direct: Message[];
   voice: Message[];
 }
 
 /**
- * Splits a list of incoming messages into three buckets so the prompt can
+ * Splits a list of incoming messages into buckets so the prompt can
  * present each channel separately.
  *
  * - `call`: messages from the current phone call (type === "call_transcript")
  * - `sms`: text messages (type === "sms")
+ * - `direct`: other private messages
  * - `voice`: everything else (speak/observe/warn/system)
  */
 function splitMessagesByChannel(messages: Message[]): MessageBuckets {
-  const buckets: MessageBuckets = { sms: [], call: [], voice: [] };
+  const buckets: MessageBuckets = { sms: [], call: [], direct: [], voice: [] };
   for (const msg of messages) {
     if (msg.type === "call_transcript") buckets.call.push(msg);
     else if (msg.type === "sms") buckets.sms.push(msg);
+    else if (isPrivateMessage(msg)) buckets.direct.push(msg);
     else buckets.voice.push(msg);
   }
   return buckets;

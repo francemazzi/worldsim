@@ -1,5 +1,5 @@
 import mitt, { type Emitter } from "mitt";
-import type { Message } from "./Message.js";
+import { isPrivateMessage, type Message } from "./Message.js";
 import {
   isExternal,
   stripLocalPrefix,
@@ -21,6 +21,18 @@ export function createMessageId(): string {
   return `msg-${Date.now()}-${messageIdCounter}`;
 }
 
+interface PendingMessage {
+  message: Message;
+  /** First tick in which the recipient can read it. */
+  visibleFrom: number;
+}
+
+export interface MessageBusOptions {
+  /** Ticks a private message waits to be read after it becomes visible. Default: no limit. */
+  privateMessageTtlTicks?: number | undefined;
+  onPrivateMessageExpired?: ((message: Message) => void) | undefined;
+}
+
 export type ExternalRouter = (message: Message) => void | Promise<void>;
 
 export class MessageBus {
@@ -28,12 +40,18 @@ export class MessageBus {
   private tickMessages: Map<number, Message[]> = new Map();
   private recipientIndex: Map<number, Map<string, Message[]>> = new Map();
   private broadcastMessages: Map<number, Message[]> = new Map();
+  /** Private messages not read yet, by recipient. They outlive the tick. */
+  private pendingPrivate: Map<string, PendingMessage[]> = new Map();
+  private agentsRunning = false;
   private _currentTick = 0;
   private externalRouter:
     | { localWorldId: string; handler: ExternalRouter }
     | undefined;
 
-  constructor(private readonly timeline: IntraTickTimeline = new IntraTickTimeline()) {}
+  constructor(
+    private readonly timeline: IntraTickTimeline = new IntraTickTimeline(),
+    private readonly options: MessageBusOptions = {},
+  ) {}
 
   /**
    * Wires the bus to a federation transport. When a published message has a
@@ -68,6 +86,16 @@ export class MessageBus {
     this.tickMessages.set(tick, []);
     this.recipientIndex.set(tick, new Map());
     this.broadcastMessages.set(tick, []);
+    this.agentsRunning = false;
+    this.expirePrivate(tick);
+  }
+
+  /**
+   * From here to the next tick, private messages are delivered on the next tick:
+   * what an agent reads must not depend on who ran first.
+   */
+  startAgentPhase(): void {
+    this.agentsRunning = true;
   }
 
   publish(message: Message): void {
@@ -113,6 +141,13 @@ export class MessageBus {
       } else {
         this.broadcastMessages.set(this._currentTick, [message]);
       }
+    } else if (isPrivateMessage(message)) {
+      const pending = this.pendingPrivate.get(message.to) ?? [];
+      pending.push({
+        message,
+        visibleFrom: this.agentsRunning ? this._currentTick + 1 : this._currentTick,
+      });
+      this.pendingPrivate.set(message.to, pending);
     } else {
       const tickIdx = this.recipientIndex.get(this._currentTick);
       if (tickIdx) {
@@ -142,11 +177,14 @@ export class MessageBus {
   }
 
   /**
-   * Returns messages for a specific agent on a given tick.
-   * O(1) lookup via recipient index + broadcast merge.
+   * Returns messages for a specific agent on a given tick, with the private
+   * ones it has not read yet. Call {@link markRead} once the agent has seen them.
    */
   getMessages(agentId: string, tick: number): Message[] {
-    const directed = this.recipientIndex.get(tick)?.get(agentId) ?? [];
+    const directed = [
+      ...(this.recipientIndex.get(tick)?.get(agentId) ?? []),
+      ...this.readablePrivate(agentId, tick),
+    ];
     const broadcasts = this.broadcastMessages.get(tick) ?? [];
     if (directed.length === 0) return sortMessagesByTimeline(broadcasts);
     if (broadcasts.length === 0) return sortMessagesByTimeline(directed);
@@ -155,12 +193,24 @@ export class MessageBus {
 
   /**
    * Returns message count for a specific agent on a given tick.
-   * O(1) without materializing arrays.
    */
   getMessageCount(agentId: string, tick: number): number {
     const directedCount = this.recipientIndex.get(tick)?.get(agentId)?.length ?? 0;
     const broadcastCount = this.broadcastMessages.get(tick)?.length ?? 0;
-    return directedCount + broadcastCount;
+    return directedCount + broadcastCount + this.readablePrivate(agentId, tick).length;
+  }
+
+  /** Private messages are delivered once: the ones in the list will not be returned again. */
+  markRead(agentId: string, messages: readonly Message[]): void {
+    const pending = this.pendingPrivate.get(agentId);
+    if (!pending) return;
+    const read = new Set(messages.map((message) => message.id));
+    this.setPending(agentId, pending.filter(({ message }) => !read.has(message.id)));
+  }
+
+  /** Discards the private messages waiting for an agent. */
+  dropPending(agentId: string): void {
+    this.pendingPrivate.delete(agentId);
   }
 
   broadcast(message: Omit<Message, "to">): void {
@@ -185,8 +235,33 @@ export class MessageBus {
     this.tickMessages.clear();
     this.recipientIndex.clear();
     this.broadcastMessages.clear();
+    this.pendingPrivate.clear();
+    this.agentsRunning = false;
     this._currentTick = 0;
     this.emitter.all.clear();
+  }
+
+  private readablePrivate(agentId: string, tick: number): Message[] {
+    return (this.pendingPrivate.get(agentId) ?? [])
+      .filter(({ visibleFrom }) => visibleFrom <= tick)
+      .map(({ message }) => message);
+  }
+
+  private expirePrivate(tick: number): void {
+    const ttl = this.options.privateMessageTtlTicks;
+    if (ttl == null) return;
+    for (const [agentId, pending] of this.pendingPrivate) {
+      const kept = pending.filter(({ visibleFrom }) => tick < visibleFrom + ttl);
+      for (const entry of pending) {
+        if (!kept.includes(entry)) this.options.onPrivateMessageExpired?.(entry.message);
+      }
+      this.setPending(agentId, kept);
+    }
+  }
+
+  private setPending(agentId: string, pending: PendingMessage[]): void {
+    if (pending.length > 0) this.pendingPrivate.set(agentId, pending);
+    else this.pendingPrivate.delete(agentId);
   }
 
   private ensureTimelineMetadata(message: Message): Message {
@@ -209,6 +284,8 @@ export class MessageBus {
 
 export function sortMessagesByTimeline(messages: Message[]): Message[] {
   return [...messages].sort((a, b) => {
+    // Intra-tick offsets restart every tick, and private messages may be older.
+    if (a.tick !== b.tick) return a.tick - b.tick;
     const temporal = compareTimelineMetadata(a.metadata, b.metadata);
     if (temporal !== 0) return temporal;
     return a.id.localeCompare(b.id);

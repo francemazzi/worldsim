@@ -114,6 +114,7 @@ describe("PhonePlugin", () => {
       expect(incoming[0]?.type).toBe("call_transcript");
       expect(incoming[0]?.metadata?.callId).toBe(startRes.callId);
       expect(incoming[0]?.metadata?.system).toBe(true);
+      bus.markRead("bob", incoming);
 
       // Alice speaks first (she is the initiator)
       bus.newTick(2);
@@ -128,6 +129,7 @@ describe("PhonePlugin", () => {
       expect(bobTick2).toHaveLength(1);
       expect(bobTick2[0]?.content).toBe("pronto?");
       expect(bobTick2[0]?.metadata?.callId).toBe(startRes.callId);
+      bus.markRead("bob", bobTick2);
 
       // Bob cannot speak out of turn — wait, advance made it his turn.
       const bobSpeakRes = (await speak.execute(

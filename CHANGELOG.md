@@ -15,8 +15,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   not a valid action. Default 0
   ([#12](https://github.com/francemazzi/worldsim/issues/12)).
 
+- `messageRouting.privateMessageTtlTicks` and `MessageBus.markRead()`: how long a
+  private message waits, and how a custom reader confirms it. Messages published
+  with `metadata.channel: "direct"` are private too
+  ([#14](https://github.com/francemazzi/worldsim/issues/14)).
+
 ### Changed
 
+- SMS, call lines, messages from other worlds and direct messages are delivered on the
+  next tick and wait until the recipient has read them, instead of ending with the
+  tick. Speech is delivered as before
+  ([#14](https://github.com/francemazzi/worldsim/issues/14)).
 - Only `speak` is heard. `observe`, `perceive`, `finish` and `tool_call` no longer
   reach other agents, and `interact` becomes something to see: a stimulus of the new
   kind `action` on the `sight` channel in perception mode, nothing in legacy mode.
@@ -34,6 +43,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Private messages reach the recipient once. With the default concurrency they were
+  usually lost, because the bus was cleared before the recipient's next turn. In
+  perception mode direct messages were left out of the prompt
+  ([#14](https://github.com/francemazzi/worldsim/issues/14)).
 - Tool results, among them the text and number of an SMS, are no longer published to
   other agents ([#13](https://github.com/francemazzi/worldsim/issues/13)).
 - Tool arguments that are not valid JSON no longer end the agent's turn: the tool is

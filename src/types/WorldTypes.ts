@@ -29,6 +29,12 @@ export interface MessageRoutingConfig {
    * backward compatibility.
    */
   unroutablePolicy?: UnroutableMessagePolicy | undefined;
+  /**
+   * How many ticks an SMS, a call line or a direct message waits for its
+   * recipient. After that it is dropped and logged as `message:expired`.
+   * Default: it waits until it is read.
+   */
+  privateMessageTtlTicks?: number | undefined;
 }
 
 export interface WorldConfig {
