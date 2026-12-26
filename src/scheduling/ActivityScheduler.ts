@@ -4,6 +4,11 @@ interface AgentScheduleState {
   lastActiveTick: number;
   actionCountThisHour: number;
   hourStartTick: number;
+  hourPeriod: number;
+}
+
+function inSameHour(state: AgentScheduleState, tick: number, period = state.hourPeriod): boolean {
+  return tick - state.hourStartTick < period;
 }
 
 export class ActivityScheduler {
@@ -54,11 +59,12 @@ export class ActivityScheduler {
       }
     }
 
-    // Actions per hour check
-    if (schedule.actionsPerHour != null && agentState) {
-      if (agentState.actionCountThisHour >= schedule.actionsPerHour) {
-        return false;
-      }
+    // Checking an expired window must not start the next one before an action.
+    if (schedule.actionsPerHour != null) {
+      const count = agentState && inSameHour(agentState, currentTick)
+        ? agentState.actionCountThisHour
+        : 0;
+      if (count >= schedule.actionsPerHour) return false;
     }
 
     return true;
@@ -70,21 +76,17 @@ export class ActivityScheduler {
   recordAction(agentId: string, currentTick: number, hourPeriod: number = 60): void {
     const existing = this.state.get(agentId);
 
-    if (!existing) {
+    if (!existing || !inSameHour(existing, currentTick, hourPeriod)) {
       this.state.set(agentId, {
         lastActiveTick: currentTick,
         actionCountThisHour: 1,
         hourStartTick: currentTick,
+        hourPeriod,
       });
       return;
     }
 
-    // Reset hour counter if enough ticks have passed
-    if (currentTick - existing.hourStartTick >= hourPeriod) {
-      existing.hourStartTick = currentTick;
-      existing.actionCountThisHour = 0;
-    }
-
+    existing.hourPeriod = hourPeriod;
     existing.lastActiveTick = currentTick;
     existing.actionCountThisHour += 1;
   }
