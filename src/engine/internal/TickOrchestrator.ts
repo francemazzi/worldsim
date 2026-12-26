@@ -48,10 +48,9 @@ export class TickOrchestrator {
   }
 
   async executeTick(): Promise<void> {
+    await this.settleStatusHooks();
     const tick = this.runtime.clock.increment();
     this.runtime.messageBus.newTick(tick);
-    // Requests that arrived too late for the previous tick are dropped, as before (RM-006).
-    this.runtime.controlChannel.clear();
     this.runtime.stimulusBus.newTick(tick);
     this.runtime.context.tickCount = tick;
     this.runtime.llmPool.setTick(tick);
@@ -214,8 +213,6 @@ export class TickOrchestrator {
       );
     }
 
-    this.controlEventApplier.apply(tick);
-
     if (this.runtime.controlAgents.length > 0 && transformedActions.length > 0) {
       await this.evaluate(transformedActions);
     } else {
@@ -246,6 +243,13 @@ export class TickOrchestrator {
         await ca.tick(this.runtime.context, this.runtime.rulesContext!);
       }
     }
+
+    await this.controlEventApplier.apply(tick);
+    await this.settleStatusHooks();
+  }
+
+  private async settleStatusHooks(): Promise<void> {
+    await Promise.all(this.runtime.statusHooks.splice(0));
   }
 
   /** Asks every control agent, and logs one outcome per action: the strictest. */

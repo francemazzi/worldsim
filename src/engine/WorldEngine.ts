@@ -8,6 +8,7 @@ import { ControlChannel } from "./ControlChannel.js";
 import { WorldBootstrapper } from "./internal/WorldBootstrapper.js";
 import { autoRegisterNeedsSatisfierIfNeeded } from "./internal/needsLoop.js";
 import { ControlEventApplier } from "./internal/ControlEventApplier.js";
+import { retireAgent } from "./internal/retireAgent.js";
 import { InterventionScheduler } from "./internal/InterventionScheduler.js";
 import { TickOrchestrator } from "./internal/TickOrchestrator.js";
 import { WorldLifecycle } from "./internal/WorldLifecycle.js";
@@ -109,6 +110,7 @@ export class WorldEngine {
       pendingAgentConfigs: [],
       tickHandlers: [],
       startTasks: [],
+      statusHooks: [],
       brainMemory: undefined,
       batchExecutor: new BatchExecutor(config.maxConcurrentAgents),
       activityScheduler: new ActivityScheduler(),
@@ -249,11 +251,11 @@ export class WorldEngine {
   pauseAgent(id: string, reason?: string): this {
     const a = this.agent(id);
     const oldStatus = a.status;
-    a.pause(this.runtime.clock.current(), "host");
+    this.runtime.controlChannel.withoutQueue(() => a.pause(this.runtime.clock.current(), "host"));
 
     const metadata = this.runtime.timeline.nextEvent();
     this.logEvent("agent:paused", id, { reason }, metadata);
-    this.runtime.pluginRegistry.runHook(
+    this.runtime.statusHooks.push(this.runtime.pluginRegistry.runHook(
       "onAgentStatusChange",
       {
         type: "agent:pause",
@@ -265,7 +267,7 @@ export class WorldEngine {
       },
       oldStatus,
       a.status,
-    );
+    ));
 
     return this;
   }
@@ -273,11 +275,11 @@ export class WorldEngine {
   resumeAgent(id: string): this {
     const a = this.agent(id);
     const oldStatus = a.status;
-    a.resume(this.runtime.clock.current(), "host");
+    this.runtime.controlChannel.withoutQueue(() => a.resume(this.runtime.clock.current(), "host"));
 
     const metadata = this.runtime.timeline.nextEvent();
     this.logEvent("agent:resumed", id, {}, metadata);
-    this.runtime.pluginRegistry.runHook(
+    this.runtime.statusHooks.push(this.runtime.pluginRegistry.runHook(
       "onAgentStatusChange",
       {
         type: "agent:resume",
@@ -288,7 +290,7 @@ export class WorldEngine {
       },
       oldStatus,
       a.status,
-    );
+    ));
 
     return this;
   }
@@ -296,15 +298,13 @@ export class WorldEngine {
   stopAgent(id: string, reason?: string): this {
     const a = this.agent(id);
     const oldStatus = a.status;
-    a.stop(this.runtime.clock.current(), "host");
+    this.runtime.controlChannel.withoutQueue(() => a.stop(this.runtime.clock.current(), "host"));
 
-    this.runtime.agentRegistry.remove(id);
-    this.runtime.personAgents = this.runtime.personAgents.filter((p) => p.id !== id);
-    this.runtime.controlAgents = this.runtime.controlAgents.filter((c) => c.id !== id);
+    retireAgent(this.runtime, id);
 
     const metadata = this.runtime.timeline.nextEvent();
     this.logEvent("agent:stopped", id, { reason }, metadata);
-    this.runtime.pluginRegistry.runHook(
+    this.runtime.statusHooks.push(this.runtime.pluginRegistry.runHook(
       "onAgentStatusChange",
       {
         type: "agent:stop",
@@ -316,7 +316,7 @@ export class WorldEngine {
       },
       oldStatus,
       "stopped",
-    );
+    ));
 
     return this;
   }

@@ -52,6 +52,8 @@ export interface WorldEngineRuntime {
   eventLog: CircularBuffer<WorldEvent>;
   pendingAgentConfigs: AgentConfig[];
   tickHandlers: TickHandler[];
+  /** Status hooks started by host commands, which are synchronous. A tick waits for them. */
+  statusHooks: Promise<void>[];
   /** Work that must finish before the first tick. */
   startTasks: (() => Promise<void>)[];
   brainMemory?: BrainMemory | undefined;

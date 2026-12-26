@@ -202,6 +202,8 @@ export class WorldBootstrapper {
     for (const pa of this.runtime.personAgents) {
       pa.start(0);
     }
+    // Starting is not a change to report.
+    this.runtime.controlChannel.clear();
 
     // Federation: register the world node and subscribe to inbound envelopes
     // *after* agents are instantiated so the inbound handler can resolve

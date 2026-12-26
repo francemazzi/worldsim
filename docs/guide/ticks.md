@@ -34,9 +34,9 @@ Each tick executes a deterministic pipeline (see `TickOrchestrator.executeTick` 
 5. **Parallel agent reasoning** — selected agents run their `tick()` through `BatchExecutor`, which enforces `maxConcurrentAgents`. Each agent can internally loop up to `iterationsPerTick` times (recall memory → build context → call LLM → execute tools → emit messages/actions).
 6. **Plugin action transforms** — collected `AgentAction`s flow through `onAgentAction` hooks, which can rewrite or annotate them.
 7. **Relationship decay** is batched across all active agents.
-8. **Control events applied** — pending lifecycle commands (`pause`, `resume`, `stop`) emitted during the tick take effect.
-9. **ControlAgent evaluation** — governance agents rule each action as `allowed`, `warned`, or `blocked`.
-10. **Action batch hooks + ControlAgent tick** — plugins see the final batch, governance agents run their own reasoning.
+8. **ControlAgent evaluation** — governance agents rule each action as `approved`, `warned` or `blocked`. Without a usable answer it is `undecided`; if nobody was asked it is `not_evaluated`.
+9. **Action batch hooks + ControlAgent tick** — plugins see the final batch, governance agents run their own reasoning.
+10. **Control events applied** — the `pause`, `resume` and `stop` requests of control agents and token budgets take effect, and the engine waits for the `onAgentStatusChange` hooks. **A request made at tick N is in force from tick N+1.** `world.pauseAgent()`, `resumeAgent()` and `stopAgent()` act immediately.
 
 Everything temporal in the world is expressed in ticks: memory consolidation windows, relationship strength decay, conversation idle timeout, per-tick token budgets, scheduled control events, and so on.
 

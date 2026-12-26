@@ -42,6 +42,7 @@ export class MessageBus {
   private broadcastMessages: Map<number, Message[]> = new Map();
   /** Private messages not read yet, by recipient. They outlive the tick. */
   private pendingPrivate: Map<string, PendingMessage[]> = new Map();
+  private readonly removedRecipients: Set<string> = new Set();
   private agentsRunning = false;
   private _currentTick = 0;
   private externalRouter:
@@ -141,6 +142,8 @@ export class MessageBus {
       } else {
         this.broadcastMessages.set(this._currentTick, [message]);
       }
+    } else if (!this.canReceive(message.to)) {
+      // Observers still see it, but nobody will ever read it.
     } else if (isPrivateMessage(message)) {
       const pending = this.pendingPrivate.get(message.to) ?? [];
       pending.push({
@@ -208,9 +211,14 @@ export class MessageBus {
     this.setPending(agentId, pending.filter(({ message }) => !read.has(message.id)));
   }
 
-  /** Discards the private messages waiting for an agent. */
-  dropPending(agentId: string): void {
+  /** The agent is gone: its private messages are discarded, now and later. */
+  removeRecipient(agentId: string): void {
+    this.removedRecipients.add(agentId);
     this.pendingPrivate.delete(agentId);
+  }
+
+  canReceive(agentId: string): boolean {
+    return !this.removedRecipients.has(agentId);
   }
 
   broadcast(message: Omit<Message, "to">): void {
@@ -236,6 +244,7 @@ export class MessageBus {
     this.recipientIndex.clear();
     this.broadcastMessages.clear();
     this.pendingPrivate.clear();
+    this.removedRecipients.clear();
     this.agentsRunning = false;
     this._currentTick = 0;
     this.emitter.all.clear();

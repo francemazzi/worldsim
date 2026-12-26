@@ -54,6 +54,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- A pause, resume or stop asked for by a control agent takes effect from the next
+  tick. Requests made while it evaluated the actions, which is when it makes them,
+  were lost. `onAgentStatusChange` hooks finish before the next tick, and each change
+  is logged once. A stopped agent leaves the perception engine, the location index,
+  its conversation and the message queues
+  ([#16](https://github.com/francemazzi/worldsim/issues/16)).
 - The `trigger` of a scenario is applied. The scenario loader, the evaluation runner
   and the emergence harness only logged it: no agent read the announcement and the
   rules never changed. Initial relationships are in place before tick 1. In

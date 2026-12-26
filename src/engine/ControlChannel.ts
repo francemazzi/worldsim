@@ -21,6 +21,7 @@ export interface ControlSignal {
  */
 export class ControlChannel {
   private signals: ControlSignal[] = [];
+  private muted = false;
 
   constructor(private readonly timeline: IntraTickTimeline) {}
 
@@ -28,8 +29,18 @@ export class ControlChannel {
   send(origin: ControlSignalOrigin, event: AgentControlEvent): AgentControlEvent {
     const stamp = this.timeline.nextEvent();
     const stamped = { ...event, metadata: { ...stamp, actionAtOffsetMs: stamp.simulatedAtOffsetMs } };
-    this.signals.push({ origin, event: stamped });
+    if (!this.muted) this.signals.push({ origin, event: stamped });
     return stamped;
+  }
+
+  /** For the engine's own changes: it already knows about them, so nothing is queued. */
+  withoutQueue(change: () => void): void {
+    this.muted = true;
+    try {
+      change();
+    } finally {
+      this.muted = false;
+    }
   }
 
   drain(): ControlSignal[] {

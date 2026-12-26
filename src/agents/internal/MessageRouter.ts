@@ -157,10 +157,10 @@ export class MessageRouter {
       && this.deps.graphStore
       && hasNeighborhoodConfig
     ) {
-      const neighbors = await this.deps.neighborhoodManager.getActiveNeighbors(
+      const neighbors = (await this.deps.neighborhoodManager.getActiveNeighbors(
         agentId,
         this.deps.graphStore,
-      );
+      )).filter((id) => this.bus.canReceive(id));
       if (neighbors.length > 0) {
         return this.deliverToGroup(msg, neighbors, "neighborhood", {
           threadId: `neighborhood:${audienceKey([agentId, ...neighbors])}`,
