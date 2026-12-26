@@ -5,6 +5,7 @@ import {
   parseAgentAction,
   applyEnergyDecay,
 } from "./internal/ActionParser.js";
+import { cloneValue } from "./internal/cloneState.js";
 import { MessageRouter } from "./internal/MessageRouter.js";
 import { TickContextLoader } from "./internal/TickContextLoader.js";
 import { buildPersonGraph } from "../graph/PersonGraph.js";
@@ -113,7 +114,7 @@ export class PersonAgent extends BaseAgent {
   ): Promise<{ systemPrompt: string; state: AgentInternalState }> {
     const tickContext = await this.gatherTickContext();
     const systemPrompt = this.buildSystemPrompt(rules, tickContext);
-    return { systemPrompt, state: { ...this.internalState } };
+    return { systemPrompt, state: cloneValue(this.internalState) };
   }
 
   async tick(ctx: WorldContext, rules: RulesContext): Promise<AgentAction[]> {

@@ -31,6 +31,11 @@ export interface AgentProfile {
   location?: LocationConfig | undefined;
 }
 
+/**
+ * Private state of one agent. The engine copies it on the way in and on the
+ * way out: arrays, plain objects, `Date`, `Map` and `Set` are copied at any
+ * depth, class instances and functions stay shared.
+ */
 export interface AgentInternalState {
   mood: string;
   energy: number;

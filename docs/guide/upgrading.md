@@ -2,6 +2,10 @@
 
 Legacy simulations remain the default: omitting `interaction` or setting `interaction.mode: "legacy"` keeps the original message routing behavior. The perception layer is opt-in with `interaction.mode: "perception"`.
 
+## From 1.6 to 1.7
+
+- **Agent state is copied.** `getInternalState()` and `buildChatContext()` return snapshots, and `initialState` is copied when the agent is created. To change the state call `updateInternalState()`. Arrays, plain objects, `Date`, `Map` and `Set` are copied at any depth; class instances and functions stay shared.
+
 ## Supported public imports
 
 ```typescript

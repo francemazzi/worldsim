@@ -12,8 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   persons, control agents and world-level calls
   ([#20](https://github.com/francemazzi/worldsim/issues/20)).
 
+### Changed
+
+- `getInternalState()` and `buildChatContext()` return a copy of the agent state.
+  Code that changed the returned object must call `updateInternalState()` instead
+  ([#11](https://github.com/francemazzi/worldsim/issues/11)).
+
 ### Fixed
 
+- Agents no longer share knowledge, beliefs, goals and custom data. Agents created
+  without those fields in `initialState` wrote to the same objects, so what one
+  learned appeared in the prompts of the others, also across worlds in the same
+  process ([#11](https://github.com/francemazzi/worldsim/issues/11)).
 - Benchmarks measure the instrumented model again. They replaced a property the
   engine no longer reads, so their results before this version are not valid. A run
   in which an agent fails is now an error, the last tick is measured, and the
