@@ -40,10 +40,10 @@ Each tick in [`TickOrchestrator.executeTick()`](../src/engine/internal/TickOrche
 4. **Filter active person agents** — skips non-running agents, always includes agents with pending messages, applies `defaultActiveTickRatio` via `ActivityScheduler` for agents without their own schedule. Sorts by pending message count (more messages = higher priority).
 5. **Execute person agents** — wraps each agent's `tick()` call in a task and passes all tasks to `BatchExecutor.executeSettled()` for concurrency-limited parallel execution. Failed agents are logged, not fatal.
 6. **Batch decay/prune relationships** via `NeighborhoodManager` for all active agents.
-7. **Apply control events** — `ControlEventApplier` processes any pending agent lifecycle commands (pause, resume, stop) emitted during the tick.
-8. **ControlAgent evaluation** — if control agents exist and there were actions, each active `ControlAgent` evaluates the collected actions (subject to `controlSamplingRate`). Verdicts are `"blocked"`, `"warned"`, or `"allowed"`.
-9. **Run action plugin hooks** — calls `onAgentActionsBatch` for batch plugins, `onAgentAction` for per-action plugins.
-10. **Tick control agents** — each active `ControlAgent` runs its own `tick()` for autonomous governance actions.
+7. **ControlAgent evaluation** — if control agents exist and there were actions, each active `ControlAgent` evaluates the collected actions (subject to `controlSamplingRate`). Each action has an `actionId`, and one outcome is logged for it: `action:executed` (verdict `approved`, or `not_evaluated` when nobody was asked), `action:warned`, `action:blocked` or `action:undecided` (asked, without a usable answer). With several control agents the strictest verdict is logged. In [`enforce` mode](./guide/creating-scenarios.md#governance-watch-or-decide) this step is empty: `GovernanceGate` judges each action inside step 5, before it takes effect.
+8. **Run action plugin hooks** — calls `onAgentActionsBatch` for batch plugins, `onAgentAction` for per-action plugins.
+9. **Tick control agents** — each active `ControlAgent` runs its own `tick()` for autonomous governance actions.
+10. **Apply control events** — `ControlEventApplier` applies the lifecycle requests (pause, resume, stop) made during the tick, once each, and waits for the `onAgentStatusChange` hooks. A request made at tick N, also during the evaluation, is in force from tick N+1.
 
 ---
 
@@ -72,7 +72,7 @@ Each tick in [`TickOrchestrator.executeTick()`](../src/engine/internal/TickOrche
 `ControlAgent` (in [`../src/agents/ControlAgent.ts`](../src/agents/ControlAgent.ts)) extends `BaseAgent` with governance responsibilities:
 
 - At bootstrap, it ingests all loaded rules into its cognitive context.
-- `evaluateActions()` reviews `AgentAction[]` against the rules, producing verdicts (`allowed`, `warned`, `blocked`).
+- `evaluateActions()` reviews `AgentAction[]` against the rules, producing one verdict per action (`approved`, `warned`, `blocked`, `undecided`, `not_evaluated`).
 - Has a built-in `control_agent` tool that can pause/resume/stop other agents autonomously.
 - Supports `controlSamplingRate` to evaluate only a fraction of actions at scale.
 

@@ -65,6 +65,11 @@ export type PerceptionDropReason =
 export class PerceptionEngine {
   private readonly perceivers: Map<string, RegisteredPerceiver> = new Map();
   private readonly filters: PerceptionFilter[] = [];
+  /**
+   * Who received each stimulus, decided when it was emitted. Entries go away
+   * with the stimulus, when the bus evicts it.
+   */
+  private readonly receipts: WeakMap<Stimulus, Map<string, Percept>> = new WeakMap();
 
   constructor(private readonly deps: PerceptionEngineDeps = {}) {}
 
@@ -107,11 +112,30 @@ export class PerceptionEngine {
     };
   }
 
+  // ── Reception ────────────────────────────────────────────────────
+
+  /**
+   * Fixes who receives the stimulus, with the positions, senses and filters of
+   * this moment. Later queries return this result, so an agent that walks away
+   * keeps what it heard and one that arrives later does not hear it.
+   * Has no effect on a stimulus already recorded.
+   */
+  recordReception(stim: Stimulus): void {
+    if (this.receipts.has(stim)) return;
+    const received = new Map<string, Percept>();
+    for (const perceiver of this.perceivers.values()) {
+      const percept = this.computePercept(perceiver, stim);
+      if (percept) received.set(perceiver.id, percept);
+    }
+    this.receipts.set(stim, received);
+  }
+
   // ── Querying ─────────────────────────────────────────────────────
 
   /**
-   * Computes the percepts a single agent receives for a given tick from the
-   * supplied stimulus bus. Self-emitted stimuli are filtered out.
+   * Returns the percepts of a single agent for a given tick: the recorded ones
+   * or, for a stimulus without a record, those computed with current positions.
+   * Self-emitted stimuli are filtered out.
    */
   perceiveFor(agentId: string, bus: StimulusBus, tick: number): Percept[] {
     const perceiver = this.perceivers.get(agentId);
@@ -121,8 +145,7 @@ export class PerceptionEngine {
   }
 
   /**
-   * Bulk variant: percepts for every registered perceiver. Faster than
-   * calling `perceiveFor` in a loop because stimulus iteration happens once.
+   * Bulk variant: percepts for every registered perceiver.
    */
   perceiveAll(bus: StimulusBus, tick: number): Map<string, Percept[]> {
     const result = new Map<string, Percept[]>();
@@ -198,61 +221,48 @@ export class PerceptionEngine {
   // ── Internals ────────────────────────────────────────────────────
 
   private computePercepts(perceiver: RegisteredPerceiver, stimuli: Stimulus[]): Percept[] {
-    if (stimuli.length === 0 || perceiver.senses.length === 0) return [];
+    const out: Percept[] = [];
+    for (const stim of stimuli) {
+      const receipts = this.receipts.get(stim);
+      const percept = receipts
+        ? receipts.get(perceiver.id)
+        : this.computePercept(perceiver, stim);
+      if (percept) out.push({ ...percept });
+    }
+    return out;
+  }
+
+  private computePercept(perceiver: RegisteredPerceiver, stim: Stimulus): Percept | undefined {
+    if (stim.source.id === perceiver.id) return undefined;
 
     const senseByChannel = indexSensesByChannel(perceiver.senses);
-    const languageSense = senseByChannel.get("language");
-    const out: Percept[] = [];
+    const sense = senseByChannel.get(stim.channel);
+    if (!sense) return undefined;
 
-    for (const stim of stimuli) {
-      if (stim.source.id === perceiver.id) continue;
+    const distance = this.computeDistance(stim, perceiver.id);
+    if (distance === null) return undefined;
 
-      const sense = senseByChannel.get(stim.channel);
-      if (!sense) continue;
+    const range = effectiveRange(stim, sense);
+    const physicsBypass = isPhysicsBypassChannel(stim.channel);
+    if (!physicsBypass && distance > range) return undefined;
 
-      const distance = this.computeDistance(stim, perceiver.id);
-      if (distance === null) continue;
+    const sensitivity = sense.sensitivity ?? 1;
+    const attenuation = physicsBypass
+      ? 1
+      : Math.max(0, 1 - distance / Math.max(range, Number.EPSILON));
+    const perceivedIntensity = clamp01(stim.intensity * sensitivity * attenuation);
+    if (perceivedIntensity < (sense.perceptionFloor ?? 0)) return undefined;
 
-      const range = effectiveRange(stim, sense);
-      const physicsBypass = isPhysicsBypassChannel(stim.channel);
-
-      if (!physicsBypass && distance > range) continue;
-
-      const sensitivity = sense.sensitivity ?? 1;
-      const attenuation = physicsBypass
-        ? 1
-        : Math.max(0, 1 - distance / Math.max(range, Number.EPSILON));
-      const perceivedIntensity = clamp01(stim.intensity * sensitivity * attenuation);
-
-      const floor = sense.perceptionFloor ?? 0;
-      if (perceivedIntensity < floor) continue;
-
-      const intelligibility = computeIntelligibility(stim, languageSense);
-
-      const percept: Percept = {
-        stimulus: stim,
-        via: stim.channel,
-        distanceKm: physicsBypass ? 0 : distance,
-        perceivedIntensity,
-        ...(intelligibility != null ? { intelligibility } : {}),
-        tick: stim.tick,
-      };
-
-      if (this.filters.length > 0) {
-        let keep = true;
-        for (const filter of this.filters) {
-          if (!filter(percept, perceiver.id)) {
-            keep = false;
-            break;
-          }
-        }
-        if (!keep) continue;
-      }
-
-      out.push(percept);
-    }
-
-    return out;
+    const intelligibility = computeIntelligibility(stim, senseByChannel.get("language"));
+    const percept: Percept = {
+      stimulus: stim,
+      via: stim.channel,
+      distanceKm: physicsBypass ? 0 : distance,
+      perceivedIntensity,
+      ...(intelligibility != null ? { intelligibility } : {}),
+      tick: stim.tick,
+    };
+    return this.filters.every((filter) => filter(percept, perceiver.id)) ? percept : undefined;
   }
 
   private computeDistance(stim: Stimulus, perceiverId: string): number | null {

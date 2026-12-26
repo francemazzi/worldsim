@@ -6,6 +6,8 @@ import type { TimelineMetadata } from "./TimelineTypes.js";
  *
  * - `speech`     — articulate language uttered by an agent. Travels on the
  *                  `sound` channel but carries linguistic content.
+ * - `action`     — a physical act of an agent (cooking, handing something over).
+ *                  Travels on the `sight` channel.
  * - `sound`      — non-linguistic noise (a bark, a crash, a song).
  * - `sight`      — anything visible (an entity in the field of view, a flash).
  * - `smell`      — odors. Decay tipically slower than sound but is
@@ -19,6 +21,7 @@ import type { TimelineMetadata } from "./TimelineTypes.js";
  */
 export type StimulusKind =
   | "speech"
+  | "action"
   | "sound"
   | "sight"
   | "smell"
@@ -31,7 +34,7 @@ export type StimulusKind =
  *
  * The mapping `kind → channel` is many-to-many on purpose:
  *   `speech` and `sound` both travel on `sound`,
- *   `sight` travels on `sight`,
+ *   `sight` and `action` travel on `sight`,
  *   `smell` on `smell`,
  *   `touch` on `touch`,
  *   `signal` on `signal`,

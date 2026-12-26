@@ -18,7 +18,6 @@ import {
 } from "worldsim";
 import { reportGeneratorPlugin } from "../../src/plugins/built-in/ReportGeneratorPlugin.js";
 import { resolveLlmEnv } from "../../src/llm/resolveLlmEnv.js";
-import { createMessageId } from "../../src/messaging/MessageBus.js";
 import type { ReactionArchetype, SimulationReport } from "../../src/types/ReportTypes.js";
 import { generateAgents, type MetaAdsScenarioConfig } from "./generate-agents.js";
 
@@ -108,22 +107,11 @@ for (const agent of agents) {
 const triggerTick = scenario.trigger.atTick;
 const adCopy = scenario.trigger.announcement;
 
-world.on("tick", (tick: number) => {
-  if (tick === triggerTick) {
-    console.log(`\n${"=".repeat(60)}`);
-    console.log(`  META AD TRIGGER — Tick ${tick}`);
-    console.log(`  ${adCopy.slice(0, 100)}...`);
-    console.log(`${"=".repeat(60)}\n`);
-
-    world.getMessageBus().broadcast({
-      id: createMessageId(),
-      from: "meta-feed",
-      type: "speak",
-      content: adCopy,
-      tick,
-    });
-    report.recordPolicyTrigger(tick, adCopy);
-  }
+world.intervene({
+  id: "ad",
+  atTick: triggerTick,
+  cause: "ad campaign",
+  publicEvent: { from: "meta-feed", text: adCopy },
 });
 
 console.log(`\n  Meta Ads Demo — FitPulse Pro`);

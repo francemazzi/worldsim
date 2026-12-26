@@ -1,3 +1,4 @@
+import { GovernanceGate } from "./GovernanceGate.js";
 import { ControlAgent } from "../../agents/ControlAgent.js";
 import { PersonAgent } from "../../agents/PersonAgent.js";
 import type { AgentStoreOptions } from "../../agents/BaseAgent.js";
@@ -6,6 +7,7 @@ import { BrainMemory } from "../../memory/BrainMemory.js";
 import { TrackingLLMAdapter } from "../../llm/TrackingLLMAdapter.js";
 import { RulesLoader, buildRulesContext } from "../../rules/RulesLoader.js";
 import { isConfigurablePlugin } from "../../plugins/capabilities/ConfigurablePlugin.js";
+import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import type { AgentConfig } from "../../types/AgentTypes.js";
 import type { SenseConfig } from "../../types/PerceptionTypes.js";
@@ -16,7 +18,11 @@ import {
 import { createVenueLineOfSightFilter } from "../../perception/VenueLineOfSightProvider.js";
 
 export class WorldBootstrapper {
-  constructor(private runtime: WorldEngineRuntime) {}
+  constructor(
+    private runtime: WorldEngineRuntime,
+    private logEvent: (type: string, agentId: string, payload: unknown) => void,
+    private interventions: InterventionScheduler,
+  ) {}
 
   async bootstrap(): Promise<void> {
     autoRegisterNeedsSatisfierIfNeeded(
@@ -35,6 +41,8 @@ export class WorldBootstrapper {
     this.runtime.rulesContext = this.runtime.config.rulesPath
       ? await rulesLoader.load(this.runtime.config.rulesPath)
       : buildRulesContext([]);
+    await this.interventions.validate(this.runtime.rulesContext);
+    for (const task of this.runtime.startTasks) await task();
 
     await this.configurePlugins();
     this.validatePerceptionRequirements();
@@ -64,6 +72,14 @@ export class WorldBootstrapper {
         consolidation: this.runtime.config.consolidation,
       });
     }
+
+    const actionGate = this.runtime.config.governance?.mode === "enforce"
+      ? new GovernanceGate(
+          this.runtime,
+          this.runtime.pendingAgentConfigs.some((agent) => agent.role === "control"),
+          this.logEvent,
+        )
+      : undefined;
 
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
       const rawLlm = this.runtime.llmPool.getAdapter(agentConfig);
@@ -95,6 +111,9 @@ export class WorldBootstrapper {
         getWorldContext: () => this.runtime.context,
         timeline: this.runtime.timeline,
         controlChannel: this.runtime.controlChannel,
+        actionGate,
+        logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
+        responseRepairAttempts: this.runtime.config.responseRepairAttempts,
         ...(perceptionEnabled
           ? {
               stimulusBus: this.runtime.stimulusBus,
@@ -183,6 +202,8 @@ export class WorldBootstrapper {
       }
     }
 
+    this.recordReceptionOnPublish();
+
     for (const ca of this.runtime.controlAgents) {
       ca.start(0);
       await ca.bootstrap(this.runtime.rulesContext);
@@ -191,6 +212,8 @@ export class WorldBootstrapper {
     for (const pa of this.runtime.personAgents) {
       pa.start(0);
     }
+    // Starting is not a change to report.
+    this.runtime.controlChannel.clear();
 
     // Federation: register the world node and subscribe to inbound envelopes
     // *after* agents are instantiated so the inbound handler can resolve
@@ -223,6 +246,16 @@ export class WorldBootstrapper {
         activityScheduler: this.runtime.activityScheduler,
       });
     }
+  }
+
+  /** From here on every stimulus is received, or not, at the moment it is emitted. */
+  private recordReceptionOnPublish(): void {
+    if (!this.runtime.perceptionEnabled) return;
+    const { stimulusBus, perceptionEngine } = this.runtime;
+    for (const tick of stimulusBus.getRetainedTicks()) {
+      for (const stim of stimulusBus.getForTick(tick)) perceptionEngine.recordReception(stim);
+    }
+    stimulusBus.setPublishListener((stim) => perceptionEngine.recordReception(stim));
   }
 
   private wireVenueLineOfSight(): void {

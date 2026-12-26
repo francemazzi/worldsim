@@ -151,34 +151,39 @@ describe("requests from a control agent", () => {
       controlAgents: [agents.get("governor"), agents.get("auditor")],
       personAgents: [agents.get("alice")],
       pluginRegistry: { runHook: vi.fn() },
+      perceptionEngine: { unregister: vi.fn() },
+      locationIndex: { remove: vi.fn() },
+      needsTracker: { remove: vi.fn() },
+      messageBus: { removeRecipient: vi.fn() },
+      conversationManager: { getConversationForAgent: vi.fn() },
     } as unknown as WorldEngineRuntime;
     // AgentRegistry removes, Map deletes.
     Object.assign(agents, { remove: (id: string) => agents.delete(id) });
     const applier = new ControlEventApplier(runtime, vi.fn());
-    const request = (requestedBy: string, agentId: string) => {
+    const request = async (requestedBy: string, agentId: string) => {
       channel.send("governance", { type: "agent:stop", agentId, requestedBy, tick: 1 });
-      applier.apply(1);
+      await applier.apply(1);
     };
     return { agents, request };
   }
 
-  it("can stop a person", () => {
+  it("can stop a person", async () => {
     const { agents, request } = setup();
-    request("governor", "alice");
+    await request("governor", "alice");
     expect(agents.has("alice")).toBe(false);
   });
 
-  it("cannot stop a control agent, itself included", () => {
+  it("cannot stop a control agent, itself included", async () => {
     const { agents, request } = setup();
-    request("governor", "auditor");
-    request("governor", "governor");
+    await request("governor", "auditor");
+    await request("governor", "governor");
     expect([...agents.keys()]).toEqual(["alice", "governor", "auditor"]);
   });
 
-  it("are refused when the requester is not a control agent", () => {
+  it("are refused when the requester is not a control agent", async () => {
     const { agents, request } = setup();
-    request("alice", "alice");
-    request("nobody", "alice");
+    await request("alice", "alice");
+    await request("nobody", "alice");
     expect(agents.has("alice")).toBe(true);
   });
 });

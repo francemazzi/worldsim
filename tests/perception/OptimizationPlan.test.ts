@@ -68,10 +68,9 @@ describe("Perception optimization plan", () => {
       stateUpdate: { mood: "focused", energy: 80 },
     }));
 
-    expect(parsed.metadata).toEqual({
-      topicId: "topic-1",
-      inResponseTo: "stim-1",
-      intensity: 0.42,
+    expect(parsed).toMatchObject({
+      valid: true,
+      metadata: { topicId: "topic-1", inResponseTo: "stim-1", intensity: 0.42 },
     });
   });
 

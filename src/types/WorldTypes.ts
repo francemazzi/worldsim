@@ -1,3 +1,4 @@
+import type { GovernanceConfig } from "./GovernanceTypes.js";
 import type { MemoryStore } from "./MemoryTypes.js";
 import type { GraphStore } from "./GraphTypes.js";
 import type { VectorStore, EmbeddingAdapter } from "./VectorTypes.js";
@@ -11,6 +12,7 @@ import type { FederationConfig } from "../federation/types.js";
 import type { TimelineMetadata } from "./TimelineTypes.js";
 import type { SenseConfig } from "./PerceptionTypes.js";
 import type { NeedsTemplate } from "./NeedsTypes.js";
+import type { LLMAdapterFactory } from "../llm/LLMAdapterPool.js";
 
 export interface WorldContext {
   worldId: string;
@@ -28,6 +30,12 @@ export interface MessageRoutingConfig {
    * backward compatibility.
    */
   unroutablePolicy?: UnroutableMessagePolicy | undefined;
+  /**
+   * How many ticks an SMS, a call line or a direct message waits for its
+   * recipient. After that it is dropped and logged as `message:expired`.
+   * Default: it waits until it is read.
+   */
+  privateMessageTtlTicks?: number | undefined;
 }
 
 export interface WorldConfig {
@@ -39,10 +47,17 @@ export interface WorldConfig {
    * Default fraction of ticks where agents without a schedule are active (0.0-1.0).
    * Applied as a world-level gate in the TickOrchestrator.
    * Agents with pending messages bypass this gate.
-   * Default: 1.0 (all agents active every tick — set to 0.1 for 10k+ agents).
+   * Default: 1.0 (all agents active every tick).
    */
   defaultActiveTickRatio?: number | undefined;
   llm: LLMConfig;
+  /**
+   * Builds the adapter for each distinct LLM configuration, for persons,
+   * control agents and world-level calls alike. Use it to plug in another
+   * provider, or an instrumented or fake model. Agents that share a
+   * configuration share the adapter. Default: `OpenAICompatAdapter`.
+   */
+  adapterFactory?: LLMAdapterFactory | undefined;
   rulesPath?: {
     json?: string[] | undefined;
     pdf?: string[] | undefined;
@@ -82,10 +97,13 @@ export interface WorldConfig {
   messageRouting?: MessageRoutingConfig | undefined;
   /**
    * Fraction of non-safe actions evaluated by ControlAgent per tick (0.0-1.0).
-   * Actions not sampled are auto-approved. Default: 1.0 (evaluate all).
+   * The others are logged with the verdict `not_evaluated`. Default: 1.0 (evaluate all).
    * Set to 0.1-0.3 at scale to reduce ControlAgent LLM calls by 70-90%.
+   * Ignored in `enforce` mode, where every action needs a verdict.
    */
   controlSamplingRate?: number | undefined;
+  /** Whether verdicts are only recorded (`observe`, the default) or decide what happens (`enforce`). */
+  governance?: GovernanceConfig | undefined;
   /**
    * Enables LLM response caching for chat calls (not tool calls).
    * Responses are cached by message content hash and expire after `responseCacheTtl` ticks.
@@ -94,6 +112,13 @@ export interface WorldConfig {
   enableResponseCache?: boolean | undefined;
   /** TTL in ticks for cached LLM responses. Default: 5. */
   responseCacheTtl?: number | undefined;
+  /**
+   * How many times to ask the model again when its response is not a valid
+   * action. Every attempt is a model call. Default: 0. An invalid response is
+   * never shown to other agents: it is logged as `action:invalid`, or as
+   * `action:repaired` when a later attempt succeeds.
+   */
+  responseRepairAttempts?: number | undefined;
   /** Privacy/compliance controls (per-world, integrator-defined profile). */
   privacy?: WorldPrivacyConfig | undefined;
   /** Cost/latency observability configuration (pricing, alert thresholds). */

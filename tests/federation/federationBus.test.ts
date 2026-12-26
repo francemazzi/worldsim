@@ -298,7 +298,9 @@ describe("FederationBus inbound checks", () => {
     const deliver = async (tick: number) => {
       roma.bus.newTick(tick);
       await roma.fed.drainInbound(tick);
-      return roma.bus.getMessages("luca", tick).map((m) => m.content);
+      const messages = roma.bus.getMessages("luca", tick);
+      roma.bus.markRead("luca", messages);
+      return messages.map((m) => m.content);
     };
     return { ...roma, warn, deliver };
   }

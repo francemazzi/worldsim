@@ -72,6 +72,7 @@ function buildTools(
   return [
     {
       name: "get_my_location",
+      readOnly: true,
       description:
         "Controlla la tua posizione attuale (coordinate GPS e nome del luogo).",
       inputSchema: {
@@ -242,6 +243,7 @@ function buildTools(
 
     {
       name: "find_nearby_agents",
+      readOnly: true,
       description:
         "Trova gli agenti vicini a te entro un certo raggio (in km). Utile per sapere chi c'è nelle vicinanze.",
       inputSchema: {

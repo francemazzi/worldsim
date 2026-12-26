@@ -1,3 +1,4 @@
+import type { ActionGate } from "./ActionGate.js";
 import type { MemoryStore } from "../../types/MemoryTypes.js";
 import type { GraphStore } from "../../types/GraphTypes.js";
 import type { VectorStore, EmbeddingAdapter } from "../../types/VectorTypes.js";
@@ -99,4 +100,25 @@ export interface AgentTimelineDeps {
 /** Internal line to the engine. Never expose it to tools, plugins or peers. */
 export interface AgentControlDeps {
   controlChannel?: ControlChannel | undefined;
+}
+
+/** Present in `enforce` mode: the agent does nothing the gate has not allowed. */
+export interface AgentGovernanceDeps {
+  actionGate?: ActionGate | undefined;
+}
+
+/** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */
+export interface AgentDiagnosticsDeps {
+  logDiagnostic?: ((type: AgentDiagnosticType, payload: AgentDiagnostic) => void) | undefined;
+  /** How many times to ask the model again after an invalid response. Default 0. */
+  responseRepairAttempts?: number | undefined;
+}
+
+export type AgentDiagnosticType = "action:invalid" | "action:repaired";
+
+export interface AgentDiagnostic {
+  reason: string;
+  /** Start of the model's response, for debugging. */
+  response: string;
+  repairAttempts: number;
 }

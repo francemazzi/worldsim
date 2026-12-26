@@ -22,20 +22,13 @@ vi.mock("../../src/llm/OpenAICompatAdapter.js", () => {
     OpenAICompatAdapter: class {
       async chat() {
         return {
-          content: JSON.stringify([
-            {
-              actionType: "speak",
-              payload: { text: "ciao a tutti" },
-            },
-          ]),
+          content: JSON.stringify({ actionType: "speak", content: "ciao a tutti" }),
           usage: { inputTokens: 5, outputTokens: 5 },
         };
       }
       async chatWithTools() {
         return {
-          content: JSON.stringify([
-            { actionType: "speak", payload: { text: "ciao a tutti" } },
-          ]),
+          content: JSON.stringify({ actionType: "speak", content: "ciao a tutti" }),
           usage: { inputTokens: 5, outputTokens: 5 },
         };
       }

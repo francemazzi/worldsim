@@ -56,6 +56,8 @@ function createObservedRouter(
   };
 }
 
+const ACTION_TYPES = ["speak", "interact", "tool_call", "observe", "perceive", "finish"] as const;
+
 describe("MessageRouter delivery contract", () => {
   it("reports exact conversation recipients and preserves custom metadata", async () => {
     const bus = new MessageBus();
@@ -208,5 +210,19 @@ describe("MessageRouter delivery contract", () => {
       reason: "no_routing_audience",
     });
     expect(bus.getAllMessagesForTick(1)).toEqual([]);
+  });
+
+  it("publishes only speech: every other action type stays private", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const bus = new MessageBus();
+    bus.newTick(1);
+    const { router, receipts } = createObservedRouter(bus);
+
+    for (const actionType of ACTION_TYPES) {
+      await router.dispatch("alice", { ...speakAction(), actionType, payload: actionType }, 1, false);
+    }
+
+    expect(bus.getAllMessagesForTick(1).map((m) => [m.type, m.content])).toEqual([["speak", '"speak"']]);
+    expect(receipts).toHaveLength(1);
   });
 });

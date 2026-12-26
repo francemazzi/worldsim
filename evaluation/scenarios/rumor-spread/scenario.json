@@ -3,11 +3,19 @@
   "description": "Un villaggio italiano con quattro gruppi sociali distinti (piazza, bar, chiesa, scuola) dove una falsa voce viene introdotta al barista. La simulazione osserva come la voce si propaga attraverso le reti sociali, come viene distorta, chi la amplifica e chi la smentisce.",
   "maxTicks": 30,
   "tickIntervalMs": 2000,
-  "trigger": {
-    "atTick": 5,
-    "addRules": ["./rules/rumor-trigger.json"],
-    "announcement": "VOCE DI CORRIDOIO (solo per Massimo il barista): Un cliente misterioso appena arrivato ha sussurrato che il sindaco sta vendendo segretamente il terreno del parco comunale a una multinazionale per costruire un centro commerciale. Sembra che l'accordo sia già firmato. Il cliente ha detto di averlo sentito dal geometra del comune."
-  },
+  "interventions": [
+    {
+      "id": "rumor",
+      "atTick": 5,
+      "cause": "a customer at the bar",
+      "privateMessage": {
+        "to": ["massimo"],
+        "from": "cliente misterioso",
+        "text": "Il sindaco sta vendendo segretamente il terreno del parco comunale a una multinazionale per costruire un centro commerciale. Sembra che l'accordo sia già firmato. L'ho sentito dal geometra del comune."
+      },
+      "rulesPatch": { "json": ["./rules/rumor-trigger.json"] }
+    }
+  ],
   "agents": [
     {
       "id": "massimo",

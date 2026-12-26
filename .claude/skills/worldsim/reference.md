@@ -12,6 +12,7 @@ Quick reference for the most important types. Source of truth: `src/types/`.
 | `maxConcurrentAgents` | `number` | hard cap on parallel agent ticks |
 | `defaultActiveTickRatio` | `number` | 0–1, fraction of agents reasoning per tick |
 | `controlSamplingRate` | `number` | 0–1, fraction of actions evaluated by `ControlAgent` |
+| `governance` | `{ mode?, checks? }` | `"observe"` (default) records verdicts, `"enforce"` blocks before the effect; `checks` are rules in code |
 | `enableResponseCache` | `boolean` | cache identical chat completions |
 | `responseCacheTtl` | `number` | TTL in ticks |
 | `eventLogMaxSize` | `number` | circular buffer size |

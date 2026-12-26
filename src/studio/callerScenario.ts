@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative } from "node:path";
 import { resolveGlobs } from "../rules/RulesLoader.js";
+import type { WorldIntervention } from "../types/InterventionTypes.js";
 import type { ScenarioAgentConfig, ScenarioConfig } from "./ScenarioLoader.js";
 
 /** A scenario or model setting that a caller of the Studio API may not send. */
@@ -42,6 +43,24 @@ export async function checkCallerScenario(input: unknown): Promise<ScenarioConfi
     agents: input.agents as ScenarioAgentConfig[],
   };
   if (input.rules !== undefined) scenario.rules = await checkRuleFiles(input.rules);
+  // Interventions load rule files too.
+  if (scenario.trigger?.addRules !== undefined) {
+    const { json } = await checkRuleFiles({ json: scenario.trigger.addRules });
+    scenario.trigger = { ...scenario.trigger, addRules: json! };
+  }
+  if (input.interventions !== undefined) {
+    if (!Array.isArray(input.interventions)) {
+      throw new CallerScenarioError("interventions must be a list.");
+    }
+    scenario.interventions = await Promise.all(
+      (input.interventions as WorldIntervention[]).map(async (intervention) => {
+        const files = intervention?.rulesPatch?.json;
+        if (files === undefined) return intervention;
+        const { json } = await checkRuleFiles({ json: files });
+        return { ...intervention, rulesPatch: { ...intervention.rulesPatch, json } };
+      }),
+    );
+  }
   return scenario;
 }
 

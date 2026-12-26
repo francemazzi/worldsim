@@ -19,6 +19,7 @@ function buildTools(store: AssetStore): AgentTool[] {
   return [
     {
       name: "check_my_assets",
+      readOnly: true,
       description:
         "Controlla le tue proprietà, risorse, veicoli e oggetti. Include anche i beni della tua famiglia e le risorse della comunità.",
       inputSchema: {
@@ -90,6 +91,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "check_venues",
+      readOnly: true,
       description:
         "Vedi i luoghi disponibili nella zona: bar, negozi, uffici, parchi, chiese, palestre. Puoi filtrare per tipo.",
       inputSchema: {
@@ -192,6 +194,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "who_is_here",
+      readOnly: true,
       description:
         "Guarda chi è presente nel luogo in cui ti trovi. Utile per sapere con chi puoi interagire.",
       inputSchema: {
@@ -231,18 +234,16 @@ function buildTools(store: AssetStore): AgentTool[] {
         },
         required: ["assetId", "amount"],
       },
+      async validate(input: unknown) {
+        const { assetId, amount } = input as { assetId: string; amount: number };
+        const found = await findResource(store, assetId, amount);
+        return "errore" in found ? found.errore : undefined;
+      },
       async execute(input: unknown, _ctx: WorldContext) {
         const { assetId, amount } = input as { assetId: string; amount: number };
-
-        const asset = await store.getAsset(assetId);
-        if (!asset) return { errore: `Risorsa '${assetId}' non trovata.` };
-        if (asset.quantity == null) return { errore: `'${asset.name}' non è una risorsa consumabile.` };
-
-        if (asset.quantity < amount) {
-          return {
-            errore: `Non hai abbastanza ${asset.name}. Disponibile: ${asset.quantity}, richiesto: ${amount}.`,
-          };
-        }
+        const found = await findResource(store, assetId, amount);
+        if ("errore" in found) return { errore: found.errore };
+        const { asset } = found;
 
         const result = await store.consumeResource(assetId, amount);
         return {
@@ -256,6 +257,19 @@ function buildTools(store: AssetStore): AgentTool[] {
       },
     },
   ];
+}
+
+/** The resource to consume, or why that is not possible. */
+async function findResource(store: AssetStore, assetId: string, amount: number) {
+  const asset = await store.getAsset(assetId);
+  if (!asset) return { errore: `Risorsa '${assetId}' non trovata.` };
+  if (asset.quantity == null) return { errore: `'${asset.name}' non è una risorsa consumabile.` };
+  if (asset.quantity < amount) {
+    return {
+      errore: `Non hai abbastanza ${asset.name}. Disponibile: ${asset.quantity}, richiesto: ${amount}.`,
+    };
+  }
+  return { asset };
 }
 
 export class AssetPlugin implements WorldSimPlugin {

@@ -10,22 +10,33 @@ import type {
   AgentControlEvent,
 } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
-import type { RulesContext } from "../types/RulesTypes.js";
+import type { Rule, RulesContext } from "../types/RulesTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
+import {
+  evaluationOf,
+  readVerdicts,
+  withActionIds,
+  type EvaluationResult,
+  type IdentifiedAction,
+} from "./internal/verdicts.js";
 
-export interface EvaluationResult {
-  agentId: string;
-  actionType: string;
-  verdict: "approved" | "blocked" | "warned";
-  reason?: string;
-  suggestion?: string;
-}
+export type { EvaluationResult, Verdict } from "./internal/verdicts.js";
 
 const controlRequestSchema = z.object({
   targetAgentId: z.string().min(1),
   action: z.enum(["pause", "resume", "stop"]),
   reason: z.string(),
 });
+
+/** Actions that affect nobody else. Control agents are not asked about them. */
+export const SAFE_ACTION_TYPES: ReadonlySet<string> = new Set(["observe", "finish"]);
+
+/** The rules control agents judge the actions of persons by. */
+export function hardRulesFor(rules: RulesContext): Rule[] {
+  return [...rules.getRulesForScope("all"), ...rules.getRulesForScope("person")]
+    .filter((rule, i, all) =>
+      rule.enforcement === "hard" && all.findIndex((other) => other.id === rule.id) === i);
+}
 
 export class ControlAgent extends BaseAgent {
   private watchPatterns: string[] = [];
@@ -117,12 +128,12 @@ export class ControlAgent extends BaseAgent {
   }
 
   private static readonly EVAL_CHUNK_SIZE = 20;
-  private static readonly SAFE_ACTION_TYPES: Set<string> = new Set(["observe", "finish"]);
 
   /**
-   * Evaluates actions against hard rules.
+   * Evaluates actions against hard rules. The result has one entry per action,
+   * in the same order. It is empty if the agent does not work in this tick.
    * @param samplingRate - Fraction of non-safe actions to evaluate (0.0-1.0). Default 1.0.
-   *   Actions not sampled are auto-approved. Useful at scale to reduce LLM calls.
+   *   The others are reported as `not_evaluated`. Useful at scale to reduce LLM calls.
    */
   async evaluateActions(
     actions: AgentAction[],
@@ -132,152 +143,89 @@ export class ControlAgent extends BaseAgent {
   ): Promise<EvaluationResult[]> {
     if (this.shouldSkipTick() || actions.length === 0) return [];
 
-    const hardRules = rules
-      .getRulesForScope("all")
-      .filter((r) => r.enforcement === "hard");
+    const hardRules = hardRulesFor(rules);
+    const identified = withActionIds(actions);
+    const results = new Map<string, EvaluationResult>();
+    const skip = (action: IdentifiedAction, reason: string): void => {
+      results.set(action.actionId, evaluationOf(action, "not_evaluated", { reason }));
+    };
 
-    const personHardRules = rules
-      .getRulesForScope("person")
-      .filter((r) => r.enforcement === "hard");
-
-    const allHardRules = [...hardRules, ...personHardRules];
-    if (allHardRules.length === 0 && this.watchPatterns.length === 0) {
-      return actions.map((a) => ({
-        agentId: a.agentId,
-        actionType: a.actionType,
-        verdict: "approved" as const,
-      }));
+    let toEvaluate: IdentifiedAction[] = [];
+    const nothingToCheck = hardRules.length === 0 && this.watchPatterns.length === 0;
+    for (const action of identified) {
+      if (nothingToCheck) skip(action, "no hard rules");
+      else if (SAFE_ACTION_TYPES.has(action.actionType)) skip(action, "affects nobody else");
+      else toEvaluate.push(action);
     }
-
-    // Pre-filter: auto-approve safe action types (observe, finish)
-    const safeResults: EvaluationResult[] = [];
-    let actionsToEvaluate: AgentAction[] = [];
-
-    for (const action of actions) {
-      if (ControlAgent.SAFE_ACTION_TYPES.has(action.actionType)) {
-        safeResults.push({
-          agentId: action.agentId,
-          actionType: action.actionType,
-          verdict: "approved",
-        });
-      } else {
-        actionsToEvaluate.push(action);
-      }
-    }
-
-    if (actionsToEvaluate.length === 0) return safeResults;
 
     // Apply sampling: evaluate only a fraction of actions when rate < 1.0
-    if (samplingRate < 1.0 && actionsToEvaluate.length > 1) {
-      const sampleCount = Math.max(1, Math.ceil(actionsToEvaluate.length * samplingRate));
-      // Deterministic shuffle using tick as seed
-      const shuffled = [...actionsToEvaluate].sort(
-        (a, b) => simpleHash(`${a.agentId}:${ctx.tickCount}`) - simpleHash(`${b.agentId}:${ctx.tickCount}`),
-      );
-      const sampled = shuffled.slice(0, sampleCount);
-      const skipped = shuffled.slice(sampleCount);
+    if (samplingRate < 1.0 && toEvaluate.length > 1) {
+      const sampleCount = Math.max(1, Math.ceil(toEvaluate.length * samplingRate));
+      // Deterministic shuffle: action IDs contain the tick
+      const shuffled = [...toEvaluate].sort((a, b) => simpleHash(a.actionId) - simpleHash(b.actionId));
+      for (const action of shuffled.slice(sampleCount)) skip(action, "left out by sampling");
+      toEvaluate = shuffled.slice(0, sampleCount);
+    }
 
-      // Auto-approve skipped actions
-      for (const action of skipped) {
-        safeResults.push({
-          agentId: action.agentId,
-          actionType: action.actionType,
-          verdict: "approved",
-        });
+    if (toEvaluate.length > 0) {
+      const rulesText = hardRules.map((rule) => `[${rule.id}] ${rule.instruction}`).join("\n");
+      const chunks: IdentifiedAction[][] = [];
+      for (let i = 0; i < toEvaluate.length; i += ControlAgent.EVAL_CHUNK_SIZE) {
+        chunks.push(toEvaluate.slice(i, i + ControlAgent.EVAL_CHUNK_SIZE));
       }
-      actionsToEvaluate = sampled;
+      const evaluated = await Promise.all(
+        chunks.map((chunk) => this.evaluateChunk(chunk, ctx, rulesText)),
+      );
+      for (const result of evaluated.flat()) results.set(result.actionId, result);
     }
 
-    const rulesStr = allHardRules
-      .map((r) => `[${r.id}] ${r.instruction}`)
-      .join("\n");
-
-    // Build the control graph once for all chunks (reuse within same tick)
-    const tools = [this.buildControlAgentTool()];
-    const graph = buildControlGraph({ llm: this.llm, tools, worldContext: ctx });
-
-    // Chunk remaining actions for parallel evaluation
-    const chunks: AgentAction[][] = [];
-    for (let i = 0; i < actionsToEvaluate.length; i += ControlAgent.EVAL_CHUNK_SIZE) {
-      chunks.push(actionsToEvaluate.slice(i, i + ControlAgent.EVAL_CHUNK_SIZE));
-    }
-
-    const chunkPromises = chunks.map((chunk) =>
-      this.evaluateChunkWithGraph(chunk, ctx, rulesStr, graph),
-    );
-    const chunkResults = await Promise.all(chunkPromises);
-
-    return [...safeResults, ...chunkResults.flat()];
+    return identified.map((action) => results.get(action.actionId)!);
   }
 
   private async evaluateChunk(
-    actions: AgentAction[],
+    actions: IdentifiedAction[],
     ctx: WorldContext,
-    rulesStr: string,
+    rulesText: string,
   ): Promise<EvaluationResult[]> {
-    const tools = [this.buildControlAgentTool()];
-    const graph = buildControlGraph({ llm: this.llm, tools, worldContext: ctx });
-    return this.evaluateChunkWithGraph(actions, ctx, rulesStr, graph);
-  }
-
-  private async evaluateChunkWithGraph(
-    actions: AgentAction[],
-    ctx: WorldContext,
-    rulesStr: string,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    graph: any,
-  ): Promise<EvaluationResult[]> {
-    const actionsStr = actions
-      .map(
-        (a) =>
-          `Agent ${a.agentId} (${a.actionType}): ${JSON.stringify(a.payload)}`,
-      )
+    const actionsText = actions
+      .map(({ actionId, agentId, actionType, payload }) =>
+        JSON.stringify({ actionId, agentId, actionType, payload }))
       .join("\n");
 
-    const result = await graph.invoke({
-      messages: [
-        {
-          role: "system" as const,
-          content: `Sei un agente di governance. Valuta le seguenti azioni rispetto alle regole.
-Per ogni azione, rispondi con un JSON array: [{"agentId": string, "actionType": string, "verdict": "approved"|"blocked"|"warned", "reason"?: string, "suggestion"?: string}].
+    try {
+      const graph = buildControlGraph({ llm: this.llm, tools: [this.buildControlAgentTool()], worldContext: ctx });
+      const result = await graph.invoke({
+        messages: [
+          {
+            role: "system" as const,
+            content: `Sei un agente di governance. Valuta le seguenti azioni rispetto alle regole.
+Rispondi SOLO con un JSON array che contiene un elemento per ogni azione, con il suo actionId copiato identico: [{"actionId": string, "verdict": "approved"|"blocked"|"warned", "reason"?: string, "suggestion"?: string}].
+"blocked" se l'azione viola una regola hard, "warned" se è al limite, "approved" se rispetta le regole. Un'azione senza verdetto non è approvata.
 Se un agente viola regole hard, usa il tool control_agent per fermarlo.
 
 REGOLE HARD:
-${rulesStr}
+${rulesText}
 
 PATTERN MONITORATI:
 ${this.watchPatterns.join("\n")}`,
-        },
-        {
-          role: "user" as const,
-          content: `Valuta queste azioni del tick ${ctx.tickCount}:\n${actionsStr}`,
-        },
-      ],
-    });
-
-    const lastMsg = result.messages[result.messages.length - 1];
-    if (!lastMsg) {
-      return actions.map((a) => ({
-        agentId: a.agentId,
-        actionType: a.actionType,
-        verdict: "approved" as const,
-      }));
+          },
+          {
+            role: "user" as const,
+            // Small models copy the shape they saw last, so the answer to fill in comes at the end.
+            content: `Valuta queste azioni del tick ${ctx.tickCount}:\n${actionsText}\n\nSe un agente va fermato o messo in pausa, chiama prima lo strumento control_agent. Poi rispondi con questo array JSON, senza altro testo, scegliendo un verdict per ogni actionId:\n${
+              JSON.stringify(actions.map(({ actionId }) => ({
+                actionId, verdict: "approved | warned | blocked", reason: "...",
+              })))
+            }`,
+          },
+        ],
+      });
+      const answer = result.messages.at(-1);
+      return readVerdicts(answer?.role === "assistant" ? answer.content : "", actions);
+    } catch (error) {
+      const reason = `the evaluation failed: ${error instanceof Error ? error.message : String(error)}`;
+      return actions.map((action) => evaluationOf(action, "undecided", { reason }));
     }
-
-    try {
-      const jsonMatch = lastMsg.content.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]) as EvaluationResult[];
-      }
-    } catch {
-      // Fall through to default
-    }
-
-    return actions.map((a) => ({
-      agentId: a.agentId,
-      actionType: a.actionType,
-      verdict: "approved" as const,
-    }));
   }
 }
 

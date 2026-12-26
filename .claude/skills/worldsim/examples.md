@@ -342,10 +342,10 @@ const report = reportGeneratorPlugin({ engine: world });
 world.use(report.plugin);
 world.use(studioPlugin({ engine: world, port: 4400, open: true }));
 
-world.on("tick", (tick) => {
-  if (tick === 10) {
-    report.recordPolicyTrigger(tick, "Mayor announces water rationing.");
-  }
+world.intervene({
+  id: "rationing",
+  atTick: 10,
+  publicEvent: { text: "Mayor announces water rationing." },
 });
 
 await world.start();

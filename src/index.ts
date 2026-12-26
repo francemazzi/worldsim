@@ -103,7 +103,21 @@ export type {
   ThinkingDelayConfig,
 } from "./types/TimelineTypes.js";
 export type { RuleSet, Rule, RulesContext } from "./types/RulesTypes.js";
+export type {
+  WorldIntervention,
+  InterventionMessage,
+  InterventionEvent,
+  InterventionRulesPatch,
+  InterventionRecord,
+} from "./types/InterventionTypes.js";
 export type { WorldSimPlugin, AgentTool } from "./types/PluginTypes.js";
+export type {
+  ActionProposal,
+  CheckObjection,
+  GovernanceCheck,
+  GovernanceConfig,
+  GovernanceMode,
+} from "./types/GovernanceTypes.js";
 export type { PositionProvider } from "./plugins/capabilities/PositionProvider.js";
 export { isPositionProvider } from "./plugins/capabilities/PositionProvider.js";
 export type {
@@ -161,6 +175,8 @@ export type {
 
 // ─── Scenario Loader ────────────────────────────────────────────────
 export { loadScenario } from "./studio/ScenarioLoader.js";
+export { scenarioInterventions } from "./engine/interventions.js";
+export type { ScenarioTrigger } from "./engine/interventions.js";
 export type { ScenarioConfig, ScenarioAgentConfig, ScenarioResult } from "./studio/ScenarioLoader.js";
 
 // ─── Asset Types ────────────────────────────────────────────────────
@@ -231,6 +247,7 @@ export type {
   ToolCall,
 } from "./llm/LLMAdapter.js";
 export { LLMAdapterPool } from "./llm/LLMAdapterPool.js";
+export type { LLMAdapterFactory } from "./llm/LLMAdapterPool.js";
 export { ResponseCache } from "./llm/ResponseCache.js";
 
 // ─── Advanced: Memory & Consolidation ───────────────────────────────

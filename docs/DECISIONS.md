@@ -41,6 +41,8 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-008 | 2026-12-24 | Audits and competitor reviews are published on the docs site; security findings are described by class and impact only until they are fixed (was OQ-002) | Maintainer, with the [first audit](./audits/2026-12-audit.md) |
 | D-009 | 2026-12-24 | Checkpoints, replay, forks, branch comparison, branches in Studio and the irrigation demo ship in 2.0 | Issues [54](https://github.com/francemazzi/worldsim/issues/54), [55](https://github.com/francemazzi/worldsim/issues/55), [56](https://github.com/francemazzi/worldsim/issues/56), [57](https://github.com/francemazzi/worldsim/issues/57), [61](https://github.com/francemazzi/worldsim/issues/61), [63](https://github.com/francemazzi/worldsim/issues/63) |
 | D-010 | 2026-12-25 | Vulnerabilities are reported through GitHub private vulnerability reporting (was OQ-006) | [`SECURITY.md`](https://github.com/francemazzi/worldsim/blob/main/SECURITY.md), [ADR 016](./adr/016-trust-boundaries.md) |
+| D-011 | 2026-12-26 | Private messages (SMS, calls, messages from other worlds, direct messages) wait for their recipient from 1.7; speech delivery still changes in 2.0 | [ADR 006](./adr/006-two-phase-tick-delivery.md) |
+| D-012 | 2026-12-26 | 1.7 ships `enforce` as an option and keeps `observe` as the default. Verdicts stay `approved`, with `undecided` and `not_evaluated` added; the rename to `allowed` waits for 2.0 | [ADR 007](./adr/007-governance-before-commit.md), [issue 18](https://github.com/francemazzi/worldsim/issues/18) |
 
 ## Open questions
 

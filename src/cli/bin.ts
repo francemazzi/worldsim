@@ -4,6 +4,7 @@ import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { StudioServer } from "../studio/StudioServer.js";
 import { loadScenario } from "../studio/ScenarioLoader.js";
+import { scenarioInterventions } from "../engine/interventions.js";
 import { studioPlugin } from "../studio/StudioPlugin.js";
 import { LifeSkillsPlugin } from "../plugins/built-in/LifeSkillsPlugin.js";
 import { ServerAccessError } from "../security/ServerAccess.js";
@@ -129,11 +130,12 @@ async function runDemo(values: Record<string, unknown>): Promise<void> {
   const scenarioDir = dirname(scenarioPath);
 
   // Resolve rule paths relative to scenario directory (not cwd)
+  const inScenario = (path: string): string => resolve(scenarioDir, path);
   if (scenario.rules?.json) {
-    scenario.rules.json = scenario.rules.json.map((p: string) =>
-      p.startsWith("/") ? p : join(scenarioDir, p),
-    );
+    scenario.rules.json = scenario.rules.json.map(inScenario);
   }
+  scenario.interventions = scenarioInterventions(scenario, inScenario);
+  delete scenario.trigger;
 
   console.log(`\n  Villaggio del Sole — Community Policy Simulation`);
   console.log(`  ${scenario.agents.length} agents | ${scenario.maxTicks} ticks`);

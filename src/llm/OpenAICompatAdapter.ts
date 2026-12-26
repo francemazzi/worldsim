@@ -18,6 +18,20 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function parseToolArguments(raw: string): Pick<ToolCall, "arguments" | "argumentsError"> {
+  // Some providers send an empty string for a tool without parameters.
+  if (raw.trim() === "") return { arguments: {} };
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      return { arguments: value as Record<string, unknown> };
+    }
+    return { arguments: {}, argumentsError: "tool arguments are not a JSON object" };
+  } catch {
+    return { arguments: {}, argumentsError: "tool arguments are not valid JSON" };
+  }
+}
+
 export class OpenAICompatAdapter implements LLMAdapter {
   private client: OpenAI;
   private defaultModel: string;
@@ -94,7 +108,7 @@ export class OpenAICompatAdapter implements LLMAdapter {
         .map((tc) => ({
           id: tc.id,
           name: tc.function.name,
-          arguments: JSON.parse(tc.function.arguments) as Record<string, unknown>,
+          ...parseToolArguments(tc.function.arguments),
         }));
 
     return {

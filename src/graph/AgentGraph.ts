@@ -21,6 +21,11 @@ export const AgentStateAnnotation = Annotation.Root({
     reducer: (prev, next) => [...prev, ...next],
     default: () => [],
   }),
+  /** Tool calls that were not executed because their arguments were unusable. */
+  invalidToolCalls: Annotation<string[]>({
+    reducer: (prev, next) => [...prev, ...next],
+    default: () => [],
+  }),
   pendingToolCalls: Annotation<ToolCall[]>({
     reducer: (_prev, next) => next,
     default: () => [],
@@ -34,7 +39,14 @@ export interface AgentGraphConfig {
   tools: AgentTool[];
   maxIterations: number;
   worldContext: WorldContext;
+  /** Asked before the tool calls of a round run. One decision per call, in the same order. */
+  reviewToolCalls?: ((
+    calls: { tool: AgentTool; input: unknown }[],
+  ) => Promise<ToolCallDecision[]>) | undefined;
 }
+
+/** `input` is what the tool may run with. */
+export type ToolCallDecision = { allowed: true; input: unknown } | { allowed: false; reason: string };
 
 function shouldContinue(state: AgentGraphState): "execute_tool" | typeof END {
   if (state.shouldFinish || state.loopCount >= 10) return END;
@@ -82,13 +94,42 @@ export function buildAgentGraph(config: AgentGraphConfig) {
     };
   }
 
+  async function reviewCalls(calls: ToolCall[]): Promise<Map<ToolCall, ToolCallDecision>> {
+    if (!config.reviewToolCalls) return new Map();
+    const runnable = calls.flatMap((call) => {
+      const tool = toolMap.get(call.name);
+      return tool && !call.argumentsError ? [{ call, tool, input: call.arguments }] : [];
+    });
+    if (runnable.length === 0) return new Map();
+    const decisions = await config.reviewToolCalls(runnable);
+    return new Map(runnable.map(({ call }, i) => [
+      call,
+      decisions[i] ?? { allowed: false, reason: "no decision" },
+    ]));
+  }
+
   async function executeTool(
     state: AgentGraphState,
   ): Promise<Partial<AgentGraphState>> {
     const results: unknown[] = [];
     const newMessages: AgentMessage[] = [];
 
+    const invalidToolCalls: string[] = [];
+    const decisions = await reviewCalls(state.pendingToolCalls);
+
     for (const tc of state.pendingToolCalls) {
+      if (tc.argumentsError) {
+        const errMsg = `Tool "${tc.name}": ${tc.argumentsError}`;
+        invalidToolCalls.push(errMsg);
+        results.push({ error: errMsg });
+        newMessages.push({
+          role: "tool",
+          content: `Error: ${errMsg}`,
+          toolCallId: tc.id,
+          name: tc.name,
+        });
+        continue;
+      }
       const tool = toolMap.get(tc.name);
       if (!tool) {
         const errMsg = `Tool "${tc.name}" not found`;
@@ -102,8 +143,20 @@ export function buildAgentGraph(config: AgentGraphConfig) {
         continue;
       }
 
+      const decision = decisions.get(tc);
+      if (decision?.allowed === false) {
+        // Nothing happened, so there is no result: only the model is told.
+        newMessages.push({
+          role: "tool",
+          content: `Azione respinta, non ha avuto effetto: ${decision.reason}`,
+          toolCallId: tc.id,
+          name: tc.name,
+        });
+        continue;
+      }
+
       try {
-        const result = await tool.execute(tc.arguments, worldContext);
+        const result = await tool.execute(decision ? decision.input : tc.arguments, worldContext);
         results.push(result);
         newMessages.push({
           role: "tool",
@@ -126,6 +179,7 @@ export function buildAgentGraph(config: AgentGraphConfig) {
     return {
       messages: newMessages,
       toolResults: results,
+      invalidToolCalls,
       pendingToolCalls: [],
     };
   }

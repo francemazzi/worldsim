@@ -66,6 +66,7 @@ const movementTools: AgentTool[] = [
   },
   {
     name: "look_around",
+    readOnly: true,
     description:
       "Osserva l'ambiente circostante. Puoi specificare un focus per concentrarti su qualcosa di specifico.",
     inputSchema: {
@@ -574,6 +575,7 @@ const farmingTools: AgentTool[] = [
   },
   {
     name: "check_weather",
+    readOnly: true,
     description:
       "Controlla le condizioni meteo attuali. Utile per decidere quando seminare o raccogliere.",
     inputSchema: {

@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { BaseAgent } from "./BaseAgent.js";
 import type { AgentStoreOptions, TickContext } from "./BaseAgent.js";
+import type { AgentDiagnosticsDeps } from "./internal/AgentDeps.js";
 import {
   parseAgentAction,
   applyEnergyDecay,
 } from "./internal/ActionParser.js";
+import type { ParsedAction } from "./internal/ActionParser.js";
+import { cloneValue } from "./internal/cloneState.js";
+import type { ActionGate } from "./internal/ActionGate.js";
 import { MessageRouter } from "./internal/MessageRouter.js";
 import { TickContextLoader } from "./internal/TickContextLoader.js";
+import type { AgentGraphConfig } from "../graph/AgentGraph.js";
 import { buildPersonGraph } from "../graph/PersonGraph.js";
 import {
   buildPerceptsPrompt,
@@ -25,12 +30,13 @@ import type { NeedsTracker } from "../needs/NeedsTracker.js";
 import type { AffordanceResolver } from "../entities/AffordanceResolver.js";
 import type { PluginRegistry } from "../plugins/PluginRegistry.js";
 import type { MessageBus } from "../messaging/MessageBus.js";
-import type { Message } from "../messaging/Message.js";
+import { isPrivateMessage, type Message } from "../messaging/Message.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
 import type { AgentConfig, AgentAction, AgentMessage, AgentInternalState } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
+import type { ActionProposal } from "../types/GovernanceTypes.js";
 import type { RelationshipUpsert } from "../types/GraphTypes.js";
 import type { TimelineMetadata } from "../types/TimelineTypes.js";
 
@@ -41,13 +47,19 @@ export class PersonAgent extends BaseAgent {
   private contextLoader: TickContextLoader;
   private stimulusBus?: StimulusBus | undefined;
   private perceptionEngine?: PerceptionEngine | undefined;
+  private lastAction = { tick: 0, count: 0 };
   private topicTracker?: TopicTracker | undefined;
   private needsTracker?: NeedsTracker | undefined;
   private affordanceResolver?: AffordanceResolver | undefined;
   private attentionPolicy?: AttentionPolicy | undefined;
   private pluginRegistry?: Pick<PluginRegistry, "runPerceptDeliveredHooks"> | undefined;
   private getWorldContext?: (() => WorldContext) | undefined;
+  private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
+  private responseRepairAttempts: number;
   private recentPerceivedStimulusIds: string[] = [];
+  private actionGate?: ActionGate | undefined;
+  /** Rejected actions the agent has not been told about for a whole tick yet. */
+  private rejections: { tick: number; text: string }[] = [];
 
   constructor(
     config: AgentConfig,
@@ -80,6 +92,9 @@ export class PersonAgent extends BaseAgent {
     this.affordanceResolver = options?.affordanceResolver;
     this.pluginRegistry = options?.pluginRegistry;
     this.getWorldContext = options?.getWorldContext;
+    this.logDiagnostic = options?.logDiagnostic;
+    this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
+    this.actionGate = options?.actionGate;
 
     if (this.perceptionEngine && this.stimulusBus) {
       this.attentionPolicy = new AttentionPolicy();
@@ -113,7 +128,7 @@ export class PersonAgent extends BaseAgent {
   ): Promise<{ systemPrompt: string; state: AgentInternalState }> {
     const tickContext = await this.gatherTickContext();
     const systemPrompt = this.buildSystemPrompt(rules, tickContext);
-    return { systemPrompt, state: { ...this.internalState } };
+    return { systemPrompt, state: cloneValue(this.internalState) };
   }
 
   async tick(ctx: WorldContext, rules: RulesContext): Promise<AgentAction[]> {
@@ -121,18 +136,22 @@ export class PersonAgent extends BaseAgent {
 
     // Idle agent optimization: skip LLM call if no stimulus
     if (!this.config.alwaysThink && this.isIdle(ctx.tickCount)) {
-      this.updateInternalState({ energy: Math.min(100, this.internalState.energy + 5) });
       const restAction: AgentAction = {
         agentId: this.id,
         actionType: "observe",
         payload: { status: "resting" },
         tick: ctx.tickCount,
       };
-      this.stampActionTiming(restAction, [], 0);
+      const committed = await this.commit(
+        { actions: [restAction], stateDelta: { energy: Math.min(100, this.internalState.energy + 5) }, perceivedIds: [] },
+        [],
+        0,
+        ctx,
+      );
       if (this.activityScheduler) {
         this.activityScheduler.recordAction(this.id, ctx.tickCount);
       }
-      return [restAction];
+      return committed;
     }
 
     // Reset per-tick token counter
@@ -142,6 +161,7 @@ export class PersonAgent extends BaseAgent {
 
     const tickContext = await this.gatherTickContext();
     const actions: AgentAction[] = [];
+    let toldAboutRejections = false;
 
     for (let i = 0; i < this.iterationsPerTick; i++) {
       if (!this.isActive) break;
@@ -162,18 +182,16 @@ export class PersonAgent extends BaseAgent {
       }
 
       const incomingMessages = this.bus.getMessages(this.id, ctx.tickCount);
-      const action = await this.singleIteration(
+      const turn = await this.singleIteration(
         ctx,
         rules,
         incomingMessages,
         i,
         tickContext,
       );
-      this.stampActionTiming(action, incomingMessages, i);
-      actions.push(action);
-
-      // Publish to neighbors or broadcast
-      await this.publishAction(action, ctx);
+      toldAboutRejections = true;
+      this.bus.markRead(this.id, incomingMessages);
+      actions.push(...await this.commit(turn, incomingMessages, i, ctx));
 
       // Advance conversation turn if applicable
       if (this.conversationManager) {
@@ -182,6 +200,10 @@ export class PersonAgent extends BaseAgent {
           this.conversationManager.advanceTurn(conv.id, this.id, ctx.tickCount);
         }
       }
+    }
+
+    if (toldAboutRejections) {
+      this.rejections = this.rejections.filter((rejection) => rejection.tick === ctx.tickCount);
     }
 
     // Record action in activity scheduler
@@ -198,11 +220,94 @@ export class PersonAgent extends BaseAgent {
   }
 
   /**
-   * Publishes action to the most relevant audience via the MessageRouter
-   * (conversation → neighborhood → proximity → broadcast cascade).
+   * Makes a turn take effect: the state first, then who notices the actions. With a gate only what
+   * it allows takes effect. Returns the actions that did.
+   */
+  private async commit(
+    turn: Turn,
+    incomingMessages: Message[],
+    round: number,
+    ctx: WorldContext,
+  ): Promise<AgentAction[]> {
+    for (const action of turn.actions) this.stampActionTiming(action, incomingMessages, round);
+
+    if (!this.actionGate) {
+      if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
+      for (const action of turn.actions) await this.publishAction(action, ctx);
+      return turn.actions;
+    }
+
+    const committed: AgentAction[] = [];
+    // The tools were reviewed before they ran. What the agent says or does next is still a proposal.
+    const intended = turn.actions.find((action) => action.actionType !== "tool_call");
+    for (const action of turn.actions) {
+      if (action !== intended) committed.push(await this.actionGate.record(action));
+    }
+    if (!intended) {
+      if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
+      return committed;
+    }
+    const [decision] = await this.actionGate.review([{
+      proposal: {
+        ...this.proposalBase(ctx.tickCount, round, incomingMessages, turn.perceivedIds),
+        actionId: intended.actionId!,
+        intent: { actionType: intended.actionType, payload: intended.payload, metadata: intended.metadata },
+        stateDelta: turn.stateDelta,
+      },
+    }]);
+    if (!decision?.allowed) {
+      this.rememberRejection(ctx.tickCount, intended.actionType, intended.payload, decision?.reason);
+      return committed;
+    }
+    if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
+    await this.publishAction(decision.action, ctx);
+    return [...committed, decision.action];
+  }
+
+  private proposalBase(
+    tick: number,
+    round: number,
+    messages: Message[],
+    perceivedIds: string[],
+  ): Pick<ActionProposal, "actorId" | "tick" | "round" | "observedIds"> {
+    return { actorId: this.id, tick, round, observedIds: [...messages.map((m) => m.id), ...perceivedIds] };
+  }
+
+  private rememberRejection(tick: number, what: string, payload: unknown, reason = "nessuna decisione"): void {
+    this.rejections.push({ tick, text: `- ${what} ${excerpt(JSON.stringify(payload) ?? "")}. Motivo: ${reason}` });
+  }
+
+  /** Asks the gate about the tool calls of one round, before any of them runs. */
+  private reviewToolCalls(
+    gate: ActionGate,
+    base: Omit<ActionProposal, "actionId" | "intent">,
+    warnings: NonNullable<AgentAction["governance"]>[],
+  ): NonNullable<AgentGraphConfig["reviewToolCalls"]> {
+    return async (calls) => {
+      const decisions = await gate.review(calls.map(({ tool, input }) => ({
+        tool,
+        proposal: {
+          ...base,
+          actionId: this.nextActionId(base.tick),
+          intent: { actionType: "tool_call" as const, payload: { toolName: tool.name, input } },
+        },
+      })));
+      return decisions.map((decision, i) => {
+        if (!decision.allowed) {
+          this.rememberRejection(base.tick, calls[i]!.tool.name, calls[i]!.input, decision.reason);
+          return decision;
+        }
+        if (decision.action.governance) warnings.push(decision.action.governance);
+        return { allowed: true, input: (decision.action.payload as { input: unknown }).input };
+      });
+    };
+  }
+
+  /**
+   * Hands the action to the MessageRouter, which decides who notices it.
    */
   private async publishAction(action: AgentAction, ctx: WorldContext): Promise<void> {
-    await this.messageRouter.publish(
+    await this.messageRouter.dispatch(
       this.id,
       action,
       ctx.tickCount,
@@ -210,11 +315,18 @@ export class PersonAgent extends BaseAgent {
     );
   }
 
+  private nextActionId(tick: number): string {
+    if (tick !== this.lastAction.tick) this.lastAction = { tick, count: 0 };
+    this.lastAction.count++;
+    return `${this.id}:${tick}:${this.lastAction.count}`;
+  }
+
   private stampActionTiming(
     action: AgentAction,
     observedMessages: Message[],
     iterationIndex: number,
   ): void {
+    action.actionId ??= this.nextActionId(action.tick);
     const observedMessageIds = observedMessages.map((m) => m.id);
     const causalMetadata = observedMessageIds.length > 0 ? { observedMessageIds } : {};
 
@@ -231,7 +343,8 @@ export class PersonAgent extends BaseAgent {
       ...this.timeline.reserveAction({
         agentId: this.id,
         actionType: action.actionType,
-        observedMessages,
+        // Offsets restart every tick: an older message does not delay this action.
+        observedMessages: observedMessages.filter((m) => m.tick === action.tick),
         iterationIndex,
         thinkingDelayMs: this.config.thinkingDelayMs,
       }),
@@ -249,7 +362,7 @@ export class PersonAgent extends BaseAgent {
    * If idle, we skip the expensive LLM call and return a "rest" action.
    */
   private isIdle(tick: number): boolean {
-    return this.contextLoader.isIdle(tick, this.internalState);
+    return this.rejections.length === 0 && this.contextLoader.isIdle(tick, this.internalState);
   }
 
   private describeCurrentSituation(): string {
@@ -382,13 +495,17 @@ export class PersonAgent extends BaseAgent {
     }
   }
 
+  /**
+   * Asks the model for one turn. Returns no action when the response is not
+   * valid, and two when the agent used tools and then spoke or acted.
+   */
   private async singleIteration(
     ctx: WorldContext,
     rules: RulesContext,
     incomingMessages: Message[],
     iterationIndex: number,
     tickContext: TickContext,
-  ): Promise<AgentAction> {
+  ): Promise<Turn> {
     const perceptionActive =
       this.perceptionEngine != null
       && this.stimulusBus != null
@@ -431,19 +548,43 @@ export class PersonAgent extends BaseAgent {
       });
     }
 
-    if (perceptionActive) {
-      // In perception mode the PERCEZIONI section in the system prompt
-      // already lists the salient stimuli. We ignore the legacy `voice`
-      // bucket on purpose (the MessageRouter mirrored each stimulus into
-      // a directed message, but the LLM should reason from percepts, not
-      // from raw messages).
-    } else if (buckets.voice.length > 0) {
-      const observedContent = buckets.voice
+    if (buckets.direct.length > 0) {
+      const lines = buckets.direct.map((m) => `[${m.from}]: ${m.content}`).join("\n");
+      messages.push({
+        role: "user",
+        content: `Messaggi privati per te (gli altri non li vedono):\n${lines}`,
+      });
+    }
+
+    if (buckets.announcement.length > 0) {
+      const lines = buckets.announcement.map((m) => `[${m.from}]: ${m.content}`).join("\n");
+      messages.push({
+        role: "user",
+        content: `Annuncio per tutti:\n${lines}`,
+      });
+    }
+
+    // In perception mode the PERCEZIONI section already lists what was heard:
+    // the router mirrors each speech stimulus into a message, which is left out here.
+    const voice = perceptionActive
+      ? buckets.voice.filter((m) => m.metadata?.stimulusId == null)
+      : buckets.voice;
+    if (voice.length > 0) {
+      const observedContent = voice
         .map((m) => `[${m.from}]: ${m.content}`)
         .join("\n");
       messages.push({
         role: "user",
         content: `Le seguenti persone hanno parlato o agito nella tua zona:\n${observedContent}\n\nDevi reagire a questi messaggi. Puoi essere d'accordo, in disaccordo, ignorare chi non ti interessa, o rispondere come ritieni opportuno per il tuo personaggio.`,
+      });
+    }
+
+    if (this.rejections.length > 0) {
+      messages.push({
+        role: "user",
+        content: `Queste tue azioni sono state respinte e non hanno avuto effetto: nessuno le ha viste.\n${
+          this.rejections.map((rejection) => rejection.text).join("\n")
+        }\nTienine conto.`,
       });
     }
 
@@ -534,52 +675,98 @@ REGOLE DI RISPOSTA:
       metadata: { ...ctx.metadata, currentAgentId: this.id },
     };
 
+    const perceivedIds = rankedPercepts.map((r) => r.percept.stimulus.id);
+    const warnings: NonNullable<AgentAction["governance"]>[] = [];
     const graph = buildPersonGraph({
       llm: this.llm,
       tools: this.externalTools,
       maxIterations: 3,
       worldContext: agentCtx,
+      reviewToolCalls: this.actionGate && this.reviewToolCalls(
+        this.actionGate,
+        this.proposalBase(ctx.tickCount, iterationIndex, incomingMessages, perceivedIds),
+        warnings,
+      ),
     });
 
     const result = await graph.invoke({ messages });
 
-    // Detect if tools were executed during the graph run
-    const hasToolCalls = result.toolResults && result.toolResults.length > 0;
-
-    const lastMsg = result.messages[result.messages.length - 1];
-    const parsed = parseAgentAction(lastMsg?.content);
-    let { actionType, payload } = parsed;
-    const metadata = this.buildActionMetadata(parsed.metadata, rankedPercepts);
-
-    if (parsed.stateUpdate) {
-      this.updateInternalState(parsed.stateUpdate);
-    } else {
-      this.updateInternalState({
-        energy: applyEnergyDecay(this.internalState.energy, actionType),
-      });
+    const toolResults = result.toolResults;
+    for (const reason of result.invalidToolCalls) {
+      this.logDiagnostic?.("action:invalid", { reason, response: "", repairAttempts: 0 });
     }
 
-    // If tools were executed, override actionType and enrich payload
-    if (hasToolCalls) {
-      actionType = "tool_call";
-      payload = {
-        toolResults: result.toolResults,
-        summary:
-          typeof payload === "string"
-            ? payload
-            : (payload as Record<string, unknown>)?.content
-              ?? lastMsg?.content
-              ?? "",
-      };
-    }
+    // The last message is not an answer when the tool loop reached its limit.
+    const lastMsg = result.messages.at(-1);
+    const parsed = lastMsg?.role === "assistant"
+      ? await this.parseResponse(result.messages, lastMsg.content)
+      : undefined;
+    if (!parsed && toolResults.length === 0) return { actions: [], perceivedIds };
 
-    return {
+    const stateDelta = parsed?.stateUpdate ?? {
+      energy: applyEnergyDecay(this.internalState.energy, parsed?.actionType ?? "tool_call"),
+    };
+
+    const metadata = this.buildActionMetadata(parsed?.metadata, rankedPercepts);
+    const base = {
       agentId: this.id,
-      actionType,
-      payload,
       tick: ctx.tickCount,
       ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
     };
+    const answer: AgentAction | undefined = parsed
+      && { ...base, actionType: parsed.actionType, payload: parsed.payload };
+    if (toolResults.length === 0) return { actions: answer ? [answer] : [], stateDelta, perceivedIds };
+
+    // Tool results stay with the caller. What it then says or does is an action of its own. With a
+    // gate every answer is, because it is judged after the tools have run.
+    const ownAction = answer?.actionType === "speak" || answer?.actionType === "interact" || this.actionGate
+      ? answer
+      : undefined;
+    const toolAction: AgentAction = {
+      ...base,
+      actionType: "tool_call",
+      payload: { toolResults, summary: ownAction ? "" : parsed?.payload ?? "" },
+      ...(warnings[0] ? { governance: warnings[0] } : {}),
+    };
+    return { actions: ownAction ? [toolAction, ownAction] : [toolAction], stateDelta, perceivedIds };
+  }
+
+  /**
+   * Parses the model's answer. When it is not a valid action it asks again, up
+   * to `responseRepairAttempts` times. Returns undefined if no answer is valid.
+   */
+  private async parseResponse(
+    conversation: AgentMessage[],
+    response: string,
+  ): Promise<ParsedAction | undefined> {
+    const first = parseAgentAction(response);
+    if (first.valid) return first;
+
+    let reason = first.reason;
+    const messages = [...conversation];
+    let repairAttempts = 0;
+    while (repairAttempts < this.responseRepairAttempts) {
+      repairAttempts++;
+      messages.push({
+        role: "user",
+        content: `La tua risposta non e valida: ${reason}. Rispondi di nuovo SOLO con l'oggetto JSON richiesto.`,
+      });
+      const retry = await this.llm.chat(messages);
+      const parsed = parseAgentAction(retry.content);
+      if (parsed.valid) {
+        this.logDiagnostic?.("action:repaired", {
+          reason: first.reason,
+          response: excerpt(response),
+          repairAttempts,
+        });
+        return parsed;
+      }
+      reason = parsed.reason;
+      messages.push({ role: "assistant", content: retry.content });
+    }
+
+    this.logDiagnostic?.("action:invalid", { reason, response: excerpt(response), repairAttempts });
+    return undefined;
   }
 
   /**
@@ -753,25 +940,43 @@ REGOLE DI RISPOSTA:
   }
 }
 
+/** What one model turn leads to, before it takes effect. */
+interface Turn {
+  actions: AgentAction[];
+  stateDelta?: Partial<AgentInternalState> | undefined;
+  perceivedIds: string[];
+}
+
+const EXCERPT_LENGTH = 500;
+
+function excerpt(text: string): string {
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text;
+}
+
 interface MessageBuckets {
   sms: Message[];
   call: Message[];
+  direct: Message[];
+  announcement: Message[];
   voice: Message[];
 }
 
 /**
- * Splits a list of incoming messages into three buckets so the prompt can
+ * Splits a list of incoming messages into buckets so the prompt can
  * present each channel separately.
  *
  * - `call`: messages from the current phone call (type === "call_transcript")
  * - `sms`: text messages (type === "sms")
+ * - `direct`: other private messages
  * - `voice`: everything else (speak/observe/warn/system)
  */
 function splitMessagesByChannel(messages: Message[]): MessageBuckets {
-  const buckets: MessageBuckets = { sms: [], call: [], voice: [] };
+  const buckets: MessageBuckets = { sms: [], call: [], direct: [], announcement: [], voice: [] };
   for (const msg of messages) {
     if (msg.type === "call_transcript") buckets.call.push(msg);
     else if (msg.type === "sms") buckets.sms.push(msg);
+    else if (isPrivateMessage(msg)) buckets.direct.push(msg);
+    else if (msg.type === "system") buckets.announcement.push(msg);
     else buckets.voice.push(msg);
   }
   return buckets;

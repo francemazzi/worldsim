@@ -31,6 +31,11 @@ export interface AgentProfile {
   location?: LocationConfig | undefined;
 }
 
+/**
+ * Private state of one agent. The engine copies it on the way in and on the
+ * way out: arrays, plain objects, `Date`, `Map` and `Set` are copied at any
+ * depth, class instances and functions stay shared.
+ */
 export interface AgentInternalState {
   mood: string;
   energy: number;
@@ -134,6 +139,8 @@ export interface AgentMessage {
 }
 
 export interface AgentAction {
+  /** Unique within the run. The engine sets it, and control agents refer to it. */
+  actionId?: string | undefined;
   agentId: string;
   actionType:
     | "speak"
@@ -155,4 +162,6 @@ export interface AgentAction {
    * observers unchanged.
    */
   metadata?: TimelineMetadata | undefined;
+  /** Set when the action was allowed with a warning, in `enforce` mode. Recipients do not see it. */
+  governance?: { verdict: "warned"; reason?: string; suggestion?: string } | undefined;
 }

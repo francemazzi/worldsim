@@ -1,3 +1,4 @@
+import { cloneValue, createInitialState } from "./internal/cloneState.js";
 import { AgentLifecycle } from "./AgentLifecycle.js";
 import {
   buildProfilePrompt,
@@ -42,6 +43,8 @@ import type {
   AgentPerceptionDeps,
   AgentTimelineDeps,
   AgentControlDeps,
+  AgentDiagnosticsDeps,
+  AgentGovernanceDeps,
 } from "./internal/AgentDeps.js";
 
 export type {
@@ -64,7 +67,9 @@ export type AgentStoreOptions = AgentStorageDeps &
   AgentSocialDeps &
   AgentPerceptionDeps &
   AgentTimelineDeps &
-  AgentControlDeps;
+  AgentControlDeps &
+  AgentGovernanceDeps &
+  AgentDiagnosticsDeps;
 
 export interface TickContext {
   memories: MemoryEntry[];
@@ -75,15 +80,6 @@ export interface TickContext {
   household?: import("../types/AssetTypes.js").Household | undefined;
   currentVenue?: import("../types/AssetTypes.js").Venue | undefined;
 }
-
-const DEFAULT_INTERNAL_STATE: AgentInternalState = {
-  mood: "neutral",
-  energy: 100,
-  goals: [],
-  beliefs: {},
-  knowledge: {},
-  custom: {},
-};
 
 export abstract class BaseAgent {
   protected config: AgentConfig;
@@ -125,10 +121,7 @@ export abstract class BaseAgent {
     this.timeline = options?.timeline;
     this.controlChannel = options?.controlChannel;
     this.assetStore = options?.assetStore;
-    this.internalState = {
-      ...DEFAULT_INTERNAL_STATE,
-      ...config.initialState,
-    };
+    this.internalState = createInitialState(config.initialState);
   }
 
   get id(): string {
@@ -151,8 +144,9 @@ export abstract class BaseAgent {
     return this.config.profile;
   }
 
+  /** Returns a snapshot. Use {@link updateInternalState} to change the state. */
   getInternalState(): Readonly<AgentInternalState> {
-    return this.internalState;
+    return cloneValue(this.internalState);
   }
 
   getLLM(): LLMAdapter {
@@ -171,10 +165,12 @@ export abstract class BaseAgent {
     rules: RulesContext,
   ): Promise<{ systemPrompt: string; state: AgentInternalState }> {
     const systemPrompt = this.buildSystemPrompt(rules);
-    return { systemPrompt, state: { ...this.internalState } };
+    return { systemPrompt, state: cloneValue(this.internalState) };
   }
 
+  /** Applies a copy of the updates. Records are merged by key, goals are replaced. */
   updateInternalState(updates: Partial<AgentInternalState>): void {
+    updates = cloneValue(updates);
     if (updates.mood != null) this.internalState.mood = updates.mood;
     if (updates.energy != null) this.internalState.energy = updates.energy;
     if (updates.goals) this.internalState.goals = updates.goals;

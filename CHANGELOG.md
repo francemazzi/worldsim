@@ -4,7 +4,101 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.7.0] - 2026-12-26
+
+### Added
+
+- `npm run test:integration:local`: tests with a real model through Ollama on this
+  computer, outside `npm test` and CI.
+- `governance.mode: "enforce"`: actions are judged before they take effect. A blocked
+  action leaves no message, stimulus, memory, relationship or state change, a blocked
+  tool call never runs, and the agent reads why in its next turn. A missing or
+  malformed verdict is a rejection. `governance.checks` adds rules written in code,
+  tools can declare `readOnly` and `validate`, and plugins can change a proposal with
+  `onActionProposed`, which `privacyCompliancePlugin` uses to redact it first. The
+  default stays `observe`, which only records verdicts, until 2.0
+  ([#18](https://github.com/francemazzi/worldsim/issues/18),
+  [ADR 007](./docs/adr/007-governance-before-commit.md)).
+- `WorldConfig.adapterFactory`: a supported way to inject a model adapter, used by
+  persons, control agents and world-level calls
+  ([#20](https://github.com/francemazzi/worldsim/issues/20)).
+- `WorldConfig.responseRepairAttempts`: ask the model again when its response is
+  not a valid action. Default 0
+  ([#12](https://github.com/francemazzi/worldsim/issues/12)).
+- `engine.intervene()` and `interventions[]` in scenarios: a private message, a public
+  event or a change of rules, applied once before the agents of its tick decide and
+  logged as `intervention:applied`. Plugins can use `onInterventionApplied`. Wrong
+  recipients, ticks and rule files make the start fail
+  ([#19](https://github.com/francemazzi/worldsim/issues/19),
+  [ADR 008](./docs/adr/008-world-interventions.md)).
+- `engine.beforeStart()`: work that must finish before tick 1.
+- `messageRouting.privateMessageTtlTicks` and `MessageBus.markRead()`: how long a
+  private message waits, and how a custom reader confirms it. Messages published
+  with `metadata.channel: "direct"` are private too
+  ([#14](https://github.com/francemazzi/worldsim/issues/14)).
+
+### Changed
+
+- Every action has an `actionId`, and a control agent's verdict counts only if it
+  names it. A missing, repeated or malformed verdict, or a failed evaluation, is
+  logged as `action:undecided`; it used to approve the action. Actions nobody
+  evaluated have the verdict `not_evaluated`. With several control agents one
+  outcome per action is logged, the strictest. The request now ends with the answer
+  to fill in, and a verdict written as the text of a function call is read too, as
+  `llama3.1` does ([#17](https://github.com/francemazzi/worldsim/issues/17)).
+- SMS, call lines, messages from other worlds and direct messages are delivered on the
+  next tick and wait until the recipient has read them, instead of ending with the
+  tick. Speech is delivered as before
+  ([#14](https://github.com/francemazzi/worldsim/issues/14)).
+- Only `speak` is heard. `observe`, `perceive`, `finish` and `tool_call` no longer
+  reach other agents, and `interact` becomes something to see: a stimulus of the new
+  kind `action` on the `sight` channel in perception mode, nothing in legacy mode.
+  When an agent uses tools and then speaks or acts, that is a second action of the
+  same turn ([#13](https://github.com/francemazzi/worldsim/issues/13),
+  [ADR 011](./docs/adr/011-perception-semantics.md)).
+- A model response that is not a valid action (empty, truncated or malformed JSON,
+  unknown `actionType`, `speak` without text) no longer becomes speech. The agent
+  does nothing in that turn and the event log gets an `action:invalid` entry with
+  the reason ([#12](https://github.com/francemazzi/worldsim/issues/12)).
+- `getInternalState()` and `buildChatContext()` return a copy of the agent state.
+  Code that changed the returned object must call `updateInternalState()` instead
+  ([#11](https://github.com/francemazzi/worldsim/issues/11)).
+
+### Fixed
+
+- A pause, resume or stop asked for by a control agent takes effect from the next
+  tick. Requests made while it evaluated the actions, which is when it makes them,
+  were lost. `onAgentStatusChange` hooks finish before the next tick, and each change
+  is logged once. A stopped agent leaves the perception engine, the location index,
+  its conversation and the message queues
+  ([#16](https://github.com/francemazzi/worldsim/issues/16)).
+- The `trigger` of a scenario is applied. The scenario loader, the evaluation runner
+  and the emergence harness only logged it: no agent read the announcement and the
+  rules never changed. Initial relationships are in place before tick 1. In
+  `rumor-spread` the rumour now reaches only the bartender, as its text says
+  ([#19](https://github.com/francemazzi/worldsim/issues/19)).
+- In perception mode who receives a stimulus is decided once, when it is emitted. It
+  was recomputed with the current positions, so an agent that walked away lost what it
+  had heard and one that arrived later heard it
+  ([#15](https://github.com/francemazzi/worldsim/issues/15)).
+- Private messages reach the recipient once. With the default concurrency they were
+  usually lost, because the bus was cleared before the recipient's next turn. In
+  perception mode direct messages were left out of the prompt
+  ([#14](https://github.com/francemazzi/worldsim/issues/14)).
+- Tool results, among them the text and number of an SMS, are no longer published to
+  other agents ([#13](https://github.com/francemazzi/worldsim/issues/13)).
+- Tool arguments that are not valid JSON no longer end the agent's turn: the tool is
+  not run and the model is told why. `target` and `language` in a response are kept
+  in the action metadata ([#12](https://github.com/francemazzi/worldsim/issues/12)).
+- Agents no longer share knowledge, beliefs, goals and custom data. Agents created
+  without those fields in `initialState` wrote to the same objects, so what one
+  learned appeared in the prompts of the others, also across worlds in the same
+  process ([#11](https://github.com/francemazzi/worldsim/issues/11)).
+- Benchmarks measure the instrumented model again. They replaced a property the
+  engine no longer reads, so their results before this version are not valid. A run
+  in which an agent fails is now an error, the last tick is measured, and the
+  synthetic profile blocks the network
+  ([#20](https://github.com/francemazzi/worldsim/issues/20)).
 
 ## [1.6.0] - 2026-12-25
 

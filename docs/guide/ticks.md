@@ -24,7 +24,7 @@ Two knobs in `WorldConfig` control the rhythm:
 Each tick executes a deterministic pipeline (see `TickOrchestrator.executeTick` in the source):
 
 1. **Clock increment** → `tick`, `context.tickCount`, `messageBus.newTick(tick)`.
-2. **`onWorldTick` hook** fires on every registered plugin, then any handler attached via `world.on("tick", …)` runs.
+2. **`onWorldTick` hook** fires on every registered plugin, then any handler attached via `world.on("tick", …)` runs. The engine then applies the [interventions](/guide/creating-scenarios#interventions-what-happens-to-the-world) of this tick and waits for them.
 3. **Per-tick resets** — token budget counters, stale conversations cleanup, neighborhood cache.
 4. **Active agent selection** — which `PersonAgent`s will actually "think" this tick:
    - Paused/stopped agents are skipped.
@@ -34,9 +34,9 @@ Each tick executes a deterministic pipeline (see `TickOrchestrator.executeTick` 
 5. **Parallel agent reasoning** — selected agents run their `tick()` through `BatchExecutor`, which enforces `maxConcurrentAgents`. Each agent can internally loop up to `iterationsPerTick` times (recall memory → build context → call LLM → execute tools → emit messages/actions).
 6. **Plugin action transforms** — collected `AgentAction`s flow through `onAgentAction` hooks, which can rewrite or annotate them.
 7. **Relationship decay** is batched across all active agents.
-8. **Control events applied** — pending lifecycle commands (`pause`, `resume`, `stop`) emitted during the tick take effect.
-9. **ControlAgent evaluation** — governance agents rule each action as `allowed`, `warned`, or `blocked`.
-10. **Action batch hooks + ControlAgent tick** — plugins see the final batch, governance agents run their own reasoning.
+8. **ControlAgent evaluation** — governance agents rule each action as `approved`, `warned` or `blocked`. Without a usable answer it is `undecided`; if nobody was asked it is `not_evaluated`. By default this only records what has already happened; in [`enforce` mode](/guide/creating-scenarios#governance-watch-or-decide) actions are judged in step 5, before they take effect.
+9. **Action batch hooks + ControlAgent tick** — plugins see the final batch, governance agents run their own reasoning.
+10. **Control events applied** — the `pause`, `resume` and `stop` requests of control agents and token budgets take effect, and the engine waits for the `onAgentStatusChange` hooks. **A request made at tick N is in force from tick N+1.** `world.pauseAgent()`, `resumeAgent()` and `stopAgent()` act immediately.
 
 Everything temporal in the world is expressed in ticks: memory consolidation windows, relationship strength decay, conversation idle timeout, per-tick token budgets, scheduled control events, and so on.
 
@@ -60,19 +60,13 @@ With `iterationsPerTick: 2` on each villager, a single tick can contain up to tw
 The scenario uses the tick counter as a **narrative timeline**:
 
 - **Ticks 1–9** — baseline life in the village. Paolo (the journalist) checks the weather forecast, Maria (the farmer) observes her well drying up, gossip starts spreading through Giuseppe's bakery.
-- **Tick 10** — the `on("tick", …)` handler fires the policy trigger:
+- **Tick 10** — the intervention is applied before the agents decide:
 
   ```typescript
-  const { atTick, announcement } = scenario.trigger;
-
-  world.on("tick", (tick) => {
-    if (tick === atTick) {
-      console.log(`POLICY TRIGGER — Tick ${tick}: ${announcement}`);
-    }
-  });
+  for (const intervention of scenarioInterventions(scenario)) world.intervene(intervention);
   ```
 
-  The water-rationing rules become active and the governance agent starts enforcing them.
+  Every villager reads the announcement in that tick, and the new rules are in force from then on.
 - **Ticks 11–30** — coalitions form, resistance emerges, Sara proposes rainwater harvesting, Padre Lorenzo mediates. Every action, every message, every mood change is stamped with the tick it happened on, which is exactly what the Studio timeline and final report replay.
 
 ## Concrete example — lifecycle control

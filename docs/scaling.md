@@ -4,6 +4,22 @@ This document covers the knobs and strategies available in `worldsim` to scale s
 
 ---
 
+## What has been measured
+
+`npm run bench:report` runs whole worlds on a mock model that answers in 5 ms, with outbound network blocked. It measures the overhead of the engine, not the time or the cost of a real model.
+
+| Scenario | Agents | Active per tick | Average tick | Model calls | Max concurrent |
+|---|---|---|---|---|---|
+| All active, no cap | 100 | 100 | 87 ms | 300 | 100 |
+| All active, cap 20 | 100 | 100 | 79 ms | 300 | 20 |
+| Cap 20, neighborhoods | 100 | 100 | 75 ms | 300 | 20 |
+| Cap 50, neighborhoods, schedules | 500 | about 152 | 206 ms | 456 | 50 |
+| Cap 50, neighborhoods, schedules | 1000 | about 303 | 986 ms | 909 | 50 |
+
+One run of 3 ticks per row on 2026-12-26, Apple M4 Max, Node 22, in-memory stores. Benchmarks published before 1.7 did not reach the mock model and should be ignored. There are no published results with real models at this scale yet ([roadmap](./ROADMAP.md), RM-013 and RM-038).
+
+---
+
 ## Concurrency control
 
 By default, all active agents execute in parallel each tick. Use `maxConcurrentAgents` to cap how many run simultaneously via the `BatchExecutor` semaphore pattern.
@@ -25,7 +41,7 @@ Not every agent needs to run every tick. The `ActivityScheduler` (in [`../src/sc
 
 ### World-level active ratio
 
-Set `defaultActiveTickRatio` to randomly skip agents each tick. A value of `0.1` means roughly 10% of agents are active per tick (ideal for 10k+ agents). Agents with pending messages always bypass this gate.
+Set `defaultActiveTickRatio` to randomly skip agents each tick. A value of `0.1` means roughly 10% of agents are active per tick. Agents with pending messages always bypass this gate.
 
 ```ts
 const engine = new WorldEngine({
@@ -155,6 +171,21 @@ Source: [`../src/llm/LLMAdapterPool.ts`](../src/llm/LLMAdapterPool.ts)
 
 ---
 
+## Custom model adapters
+
+`adapterFactory` builds the adapter for each distinct LLM configuration. Use it to plug in another provider, or to count, record or fake model calls. Persons, control agents and world-level calls all go through it.
+
+```ts
+const engine = new WorldEngine({
+  llm,
+  adapterFactory: (config) => new OpenAICompatAdapter(config), // the default
+});
+```
+
+Agents with the same `baseURL`, `apiKey` and `model` share one adapter.
+
+---
+
 ## Control sampling
 
 At scale, having a `ControlAgent` evaluate every action is expensive. Use `controlSamplingRate` to reduce governance LLM calls:
@@ -162,7 +193,7 @@ At scale, having a `ControlAgent` evaluate every action is expensive. Use `contr
 ```ts
 const engine = new WorldEngine({
   llm,
-  controlSamplingRate: 0.2, // Evaluate 20% of actions, auto-approve the rest
+  controlSamplingRate: 0.2, // Evaluate 20% of actions; the rest are logged as not_evaluated
 });
 ```
 
@@ -213,7 +244,7 @@ The engine maintains a circular buffer event log (default 10,000 entries, config
 const events = engine.getEventLog();
 ```
 
-Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:executed`.
+Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:undecided` (a control agent gave no usable verdict), `action:executed`, `intervention:applied`, `intervention:failed`, `action:invalid` (the model response was not a valid action, with the reason), `action:repaired` (valid after asking again, see `responseRepairAttempts`) and `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`).
 
 ### Plugin hooks for metrics
 

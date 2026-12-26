@@ -27,6 +27,8 @@ export class StimulusBus {
     this.retentionTicks = Math.max(1, retentionTicks);
   }
 
+  private publishListener: ((stim: Stimulus) => void) | undefined;
+
   get currentTick(): number {
     return this._currentTick;
   }
@@ -55,6 +57,14 @@ export class StimulusBus {
     }
   }
 
+  /**
+   * Called for every published stimulus, whoever emits it. The engine uses it
+   * to decide, at that moment, who receives the stimulus.
+   */
+  setPublishListener(listener: ((stim: Stimulus) => void) | undefined): void {
+    this.publishListener = listener;
+  }
+
   publish(stim: Stimulus): void {
     const tickBucket = this.ensureTick(stim.tick);
     tickBucket.push(stim);
@@ -68,6 +78,8 @@ export class StimulusBus {
     const kArr = kindBucket.get(stim.kind);
     if (kArr) kArr.push(stim);
     else kindBucket.set(stim.kind, [stim]);
+
+    this.publishListener?.(stim);
   }
 
   /** Returns every stimulus emitted on the given tick. Empty if none. */

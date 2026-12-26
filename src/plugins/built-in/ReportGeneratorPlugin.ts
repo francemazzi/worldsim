@@ -2,6 +2,7 @@ import type { WorldSimPlugin } from "../../types/PluginTypes.js";
 import type { AgentAction, AgentControlEvent, AgentStatus } from "../../types/AgentTypes.js";
 import type { WorldContext, WorldEvent } from "../../types/WorldTypes.js";
 import type { RulesContext } from "../../types/RulesTypes.js";
+import type { InterventionRecord } from "../../types/InterventionTypes.js";
 import type { WorldEngine } from "../../engine/WorldEngine.js";
 import type {
   SimulationReport,
@@ -335,6 +336,16 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     return baseReport;
   }
 
+  function recordPolicyTrigger(tick: number, description?: string): void {
+    policyTrigger = { tick, description };
+    addTimeline({
+      tick,
+      type: "policy_trigger",
+      description: description ?? `Policy trigger at tick ${tick}`,
+      data: { description },
+    });
+  }
+
   const plugin: WorldSimPlugin = {
     name: "report-generator",
     version: "1.1.0",
@@ -408,6 +419,13 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       });
     },
 
+    async onInterventionApplied(record: InterventionRecord): Promise<void> {
+      recordPolicyTrigger(
+        record.tick,
+        record.publicEvent?.text ?? `Intervention ${record.interventionId}`,
+      );
+    },
+
     async onWorldStop(ctx: WorldContext, events: WorldEvent[]): Promise<void> {
       await captureGraphSnapshot(ctx.tickCount);
       report = buildReport(ctx, events);
@@ -427,17 +445,10 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     /**
      * Records a policy trigger event that downstream analyzers can use to
      * build the pre/post shock comparison. Multiple calls overwrite the
-     * previous trigger (only the most recent is analyzed).
+     * previous trigger (only the most recent is analyzed). Interventions are
+     * recorded without calling this.
      */
-    recordPolicyTrigger(tick: number, description?: string): void {
-      policyTrigger = { tick, description };
-      addTimeline({
-        tick,
-        type: "policy_trigger",
-        description: description ?? `Policy trigger at tick ${tick}`,
-        data: { description },
-      });
-    },
+    recordPolicyTrigger,
   };
 }
 

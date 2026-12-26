@@ -8,11 +8,15 @@ import { RelationshipPlugin } from "../plugins/built-in/RelationshipPlugin.js";
 import { MovementPlugin } from "../plugins/built-in/MovementPlugin.js";
 import type { RelationshipTypeDefinition } from "../types/GraphTypes.js";
 import type { LocationConfig } from "../types/LocationTypes.js";
+import type { GovernanceConfig } from "../types/GovernanceTypes.js";
 import type { LLMConfig, InteractionConfig } from "../types/WorldTypes.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
 import type { SenseConfig, AttentionConfig } from "../types/PerceptionTypes.js";
 import type { NeedsState } from "../types/NeedsTypes.js";
 import type { Entity } from "../types/EntityTypes.js";
+import type { WorldIntervention } from "../types/InterventionTypes.js";
+import type { LLMAdapterFactory } from "../llm/LLMAdapterPool.js";
+import { scenarioInterventions, type ScenarioTrigger } from "../engine/interventions.js";
 
 export interface ScenarioConfig {
   name: string;
@@ -22,11 +26,10 @@ export interface ScenarioConfig {
   agents: ScenarioAgentConfig[];
   rules?: { json?: string[]; pdf?: string[] };
   dataSources?: RealWorldDataSources;
-  trigger?: {
-    atTick: number;
-    addRules?: string[];
-    announcement?: string;
-  };
+  /** An announcement to everyone and new rules at one tick. See `interventions` for more. */
+  trigger?: ScenarioTrigger;
+  /** What happens to the world during the run. Rule paths are relative to the working directory. */
+  interventions?: WorldIntervention[];
   /** Custom relationship type definitions for this scenario */
   relationshipTypes?: RelationshipTypeDefinition[];
   /** Pre-established relationships seeded at tick 0 as validated */
@@ -37,6 +40,8 @@ export interface ScenarioConfig {
   }>;
   /** Realistic-Simulation primitives toggle (Phase 1+). */
   interaction?: InteractionConfig;
+  /** Whether a control agent only records its verdicts (`observe`, the default) or decides (`enforce`). */
+  governance?: Pick<GovernanceConfig, "mode">;
   /** Non-agent entities (objects, animals, signals) seeded at bootstrap. */
   entities?: Entity[];
 }
@@ -80,10 +85,12 @@ export interface ScenarioResult {
 
 /**
  * Creates a WorldEngine from a declarative scenario configuration.
+ * Pass an `adapterFactory` to run it with another provider or a fake model.
  */
 export function loadScenario(
   scenario: ScenarioConfig,
   llmConfig: LLMConfig,
+  options: { adapterFactory?: LLMAdapterFactory | undefined } = {},
 ): ScenarioResult {
   const memoryStore = new InMemoryMemoryStore();
   const graphStore = new InMemoryGraphStore();
@@ -93,10 +100,12 @@ export function loadScenario(
     maxTicks: scenario.maxTicks ?? 30,
     tickIntervalMs: scenario.tickIntervalMs ?? 2000,
     llm: llmConfig,
+    adapterFactory: options.adapterFactory,
     rulesPath: scenario.rules,
     memoryStore,
     graphStore,
     ...(scenario.interaction ? { interaction: scenario.interaction } : {}),
+    ...(scenario.governance ? { governance: scenario.governance } : {}),
   });
 
   if (scenario.entities && scenario.entities.length > 0) {
@@ -148,23 +157,13 @@ export function loadScenario(
   engine.ensureNeedsSatisfier();
 
   // Seed initial relationships as validated (strength 0.8, status "validated")
-  if (scenario.initialRelationships && scenario.initialRelationships.length > 0) {
-    relationshipPlugin
-      .seedRelationships(scenario.initialRelationships, graphStore)
-      .catch((err) =>
-        console.error("[Scenario] Failed to seed initial relationships:", err),
-      );
+  const seeds = scenario.initialRelationships ?? [];
+  if (seeds.length > 0) {
+    engine.beforeStart(() => relationshipPlugin.seedRelationships(seeds, graphStore));
   }
 
-  // Set up trigger if defined
-  if (scenario.trigger) {
-    const triggerTick = scenario.trigger.atTick;
-    const announcement = scenario.trigger.announcement;
-    engine.on("tick", (tick: number) => {
-      if (tick === triggerTick && announcement) {
-        console.log(`[Scenario] Policy trigger at tick ${tick}: ${announcement.slice(0, 80)}...`);
-      }
-    });
+  for (const intervention of scenarioInterventions(scenario)) {
+    engine.intervene(intervention);
   }
 
   return {

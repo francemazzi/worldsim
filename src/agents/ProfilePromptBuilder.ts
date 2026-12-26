@@ -391,6 +391,8 @@ export function buildPerceptsPrompt(
           ? "(non capisci la lingua)"
           : `(capisci a meta) ${text}`;
       lines.push(`  - [stimolo: ${stim.id}] ${speaker}${distance} dice: "${understood}"${topicLabel}`);
+    } else if (stim.kind === "action") {
+      lines.push(`  - [stimolo: ${stim.id}] vedi ${speaker}${distance}: ${text}${topicLabel}`);
     } else {
       lines.push(`  - [stimolo: ${stim.id}] ${stim.kind} da ${speaker}${distance}: ${text}${topicLabel}`);
     }

@@ -22,17 +22,13 @@ vi.mock("../../src/llm/OpenAICompatAdapter.js", () => {
     OpenAICompatAdapter: class {
       async chat() {
         return {
-          content: JSON.stringify([
-            { actionType: "interact", payload: { content: "Mangio una mela", target: "food" } },
-          ]),
+          content: JSON.stringify({ actionType: "interact", content: "Mangio una mela", target: "food" }),
           usage: { inputTokens: 5, outputTokens: 5 },
         };
       }
       async chatWithTools() {
         return {
-          content: JSON.stringify([
-            { actionType: "interact", payload: { content: "Mangio una mela", target: "food" } },
-          ]),
+          content: JSON.stringify({ actionType: "interact", content: "Mangio una mela", target: "food" }),
           usage: { inputTokens: 5, outputTokens: 5 },
         };
       }

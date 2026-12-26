@@ -17,6 +17,7 @@ interface WorldSimPlugin {
   onBootstrap?(ctx: WorldContext, rules: RulesContext): Promise<void>;
   onWorldTick?(tick: number, ctx: WorldContext): Promise<void>;
   onAgentAction?(action: AgentAction, state: AgentState): Promise<AgentAction>;
+  onActionProposed?(action: AgentAction, state: AgentState): Promise<AgentAction>;
   onAgentActionsBatch?(actions: AgentAction[], ctx: WorldContext): Promise<void>;
   onRulesLoaded?(rules: RulesContext): Promise<void>;
   onWorldStop?(ctx: WorldContext, events: WorldEvent[]): Promise<void>;
@@ -43,6 +44,7 @@ All hooks are optional. Implement only the ones you need.
 | `onBootstrap` | After rules are loaded and before agents start. Use for initialization. | No |
 | `onWorldTick` | At the start of every tick, before agents execute. | No |
 | `onAgentAction` | Once per action, per plugin. Return the (optionally modified) action. | Yes |
+| `onActionProposed` | Only in `enforce` mode, in place of `onAgentAction` for that plugin: before the action is judged. If it throws, the action is rejected. | Yes |
 | `onAgentActionsBatch` | Once per tick with all actions. Mutually exclusive with `onAgentAction` for the same plugin. | No |
 | `onRulesLoaded` | After all rule files are parsed. Use to inspect or augment rules. | No |
 | `onWorldStop` | When the engine stops. Receives the full event log. | No |
@@ -194,6 +196,8 @@ interface AgentTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>; // JSON Schema
+  readOnly?: boolean;
+  validate?(input: unknown, ctx: WorldContext): Promise<string | undefined>;
   execute(input: unknown, ctx: WorldContext): Promise<unknown>;
 }
 ```
@@ -202,6 +206,10 @@ interface AgentTool {
 - `description` — shown to the LLM so agents understand when to use the tool.
 - `inputSchema` — JSON Schema object describing the expected input shape.
 - `execute` — runs when an agent calls the tool. Receives the parsed input and the current `WorldContext`.
+- `readOnly` — the tool changes nothing, in the world or outside it. In `enforce` mode it runs without asking a control agent. Leave it out when in doubt.
+- `validate` — returns why the call cannot work, for instance an unknown recipient. Used in `enforce` mode before a control agent is asked. It must not change anything.
+
+In `enforce` mode `onAgentAction` runs only for actions that were allowed, before others can notice them.
 
 ### How agents get tools
 

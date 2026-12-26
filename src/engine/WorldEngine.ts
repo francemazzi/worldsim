@@ -8,6 +8,8 @@ import { ControlChannel } from "./ControlChannel.js";
 import { WorldBootstrapper } from "./internal/WorldBootstrapper.js";
 import { autoRegisterNeedsSatisfierIfNeeded } from "./internal/needsLoop.js";
 import { ControlEventApplier } from "./internal/ControlEventApplier.js";
+import { retireAgent } from "./internal/retireAgent.js";
+import { InterventionScheduler } from "./internal/InterventionScheduler.js";
 import { TickOrchestrator } from "./internal/TickOrchestrator.js";
 import { WorldLifecycle } from "./internal/WorldLifecycle.js";
 import type {
@@ -44,6 +46,7 @@ import type {
 import type { AgentConfig, AgentStatus } from "../types/AgentTypes.js";
 import type { WorldSimPlugin } from "../types/PluginTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
+import type { WorldIntervention } from "../types/InterventionTypes.js";
 import type { BaseAgent } from "../agents/BaseAgent.js";
 import type { ConsolidationResult } from "../types/ConsolidationTypes.js";
 import type { TokenUsage } from "../types/ScheduleTypes.js";
@@ -52,6 +55,7 @@ import type { TimelineMetadata } from "../types/TimelineTypes.js";
 export class WorldEngine {
   private runtime: WorldEngineRuntime;
   private bootstrapper: WorldBootstrapper;
+  private interventions: InterventionScheduler;
   private lifecycle: WorldLifecycle;
   private tickOrchestrator: TickOrchestrator;
 
@@ -77,12 +81,24 @@ export class WorldEngine {
         "WorldConfig.interaction.requirePerception is true but interaction.mode is not 'perception'.",
       );
     }
+    const { mode, checks } = config.governance ?? {};
+    if (mode !== undefined && mode !== "observe" && mode !== "enforce") {
+      throw new Error(`WorldConfig.governance.mode is "${String(mode)}": use "observe" or "enforce".`);
+    }
+    if (checks?.length && mode !== "enforce") {
+      throw new Error('WorldConfig.governance.checks need governance.mode "enforce".');
+    }
     this.runtime = {
       status: "idle",
       config,
       context: createWorldContext(config.worldId ?? randomUUID()),
       agentRegistry: new AgentRegistry(),
-      messageBus: new MessageBus(timeline),
+      messageBus: new MessageBus(timeline, {
+        privateMessageTtlTicks: config.messageRouting?.privateMessageTtlTicks,
+        // No content: the log is wider than the audience of a private message.
+        onPrivateMessageExpired: ({ id, from, to, type }) =>
+          this.logEvent("message:expired", to, { messageId: id, from, type }),
+      }),
       controlChannel: new ControlChannel(timeline),
       timeline,
       rulesContext: null,
@@ -92,6 +108,7 @@ export class WorldEngine {
         config.lightLlm,
         config.enableResponseCache ?? false,
         config.responseCacheTtl ?? 5,
+        config.adapterFactory,
       ),
       clock: new WorldClock(),
       controlAgents: [],
@@ -99,6 +116,8 @@ export class WorldEngine {
       eventLog: new CircularBuffer(config.eventLogMaxSize ?? 10_000),
       pendingAgentConfigs: [],
       tickHandlers: [],
+      startTasks: [],
+      statusHooks: [],
       brainMemory: undefined,
       batchExecutor: new BatchExecutor(config.maxConcurrentAgents),
       activityScheduler: new ActivityScheduler(),
@@ -116,7 +135,12 @@ export class WorldEngine {
       perceptionEnabled,
     };
 
-    this.bootstrapper = new WorldBootstrapper(this.runtime);
+    this.interventions = new InterventionScheduler(this.runtime, this.logEvent.bind(this));
+    this.bootstrapper = new WorldBootstrapper(
+      this.runtime,
+      this.logEvent.bind(this),
+      this.interventions,
+    );
     this.lifecycle = new WorldLifecycle(this.runtime);
     const controlEventApplier = new ControlEventApplier(
       this.runtime,
@@ -125,6 +149,7 @@ export class WorldEngine {
     this.tickOrchestrator = new TickOrchestrator(
       this.runtime,
       controlEventApplier,
+      this.interventions,
       this.logEvent.bind(this),
     );
 
@@ -182,6 +207,28 @@ export class WorldEngine {
     return this;
   }
 
+  /**
+   * Declares something that happens to the world from outside: a private
+   * message, a public event, a change of rules, or a combination. It is applied
+   * once, before the agents of its tick decide, and logged as
+   * `intervention:applied` when it has taken effect.
+   *
+   * Declared before `start()`, it is checked there: an unknown recipient, a tick
+   * past `maxTicks` or a wrong rule file makes `start()` fail before the first
+   * tick. During a run a wrong recipient or tick throws here, and rules that
+   * cannot be applied end the run with an error.
+   */
+  intervene(intervention: WorldIntervention): this {
+    this.interventions.add(intervention);
+    return this;
+  }
+
+  /** Adds work that must finish before tick 1. If it fails, so does `start()`. */
+  beforeStart(task: () => Promise<void>): this {
+    this.runtime.startTasks.push(task);
+    return this;
+  }
+
   async start(): Promise<void> {
     this.runtime.status = "bootstrapping";
     await this.bootstrapper.bootstrap();
@@ -211,11 +258,11 @@ export class WorldEngine {
   pauseAgent(id: string, reason?: string): this {
     const a = this.agent(id);
     const oldStatus = a.status;
-    a.pause(this.runtime.clock.current(), "host");
+    this.runtime.controlChannel.withoutQueue(() => a.pause(this.runtime.clock.current(), "host"));
 
     const metadata = this.runtime.timeline.nextEvent();
     this.logEvent("agent:paused", id, { reason }, metadata);
-    this.runtime.pluginRegistry.runHook(
+    this.runtime.statusHooks.push(this.runtime.pluginRegistry.runHook(
       "onAgentStatusChange",
       {
         type: "agent:pause",
@@ -227,7 +274,7 @@ export class WorldEngine {
       },
       oldStatus,
       a.status,
-    );
+    ));
 
     return this;
   }
@@ -235,11 +282,11 @@ export class WorldEngine {
   resumeAgent(id: string): this {
     const a = this.agent(id);
     const oldStatus = a.status;
-    a.resume(this.runtime.clock.current(), "host");
+    this.runtime.controlChannel.withoutQueue(() => a.resume(this.runtime.clock.current(), "host"));
 
     const metadata = this.runtime.timeline.nextEvent();
     this.logEvent("agent:resumed", id, {}, metadata);
-    this.runtime.pluginRegistry.runHook(
+    this.runtime.statusHooks.push(this.runtime.pluginRegistry.runHook(
       "onAgentStatusChange",
       {
         type: "agent:resume",
@@ -250,7 +297,7 @@ export class WorldEngine {
       },
       oldStatus,
       a.status,
-    );
+    ));
 
     return this;
   }
@@ -258,15 +305,13 @@ export class WorldEngine {
   stopAgent(id: string, reason?: string): this {
     const a = this.agent(id);
     const oldStatus = a.status;
-    a.stop(this.runtime.clock.current(), "host");
+    this.runtime.controlChannel.withoutQueue(() => a.stop(this.runtime.clock.current(), "host"));
 
-    this.runtime.agentRegistry.remove(id);
-    this.runtime.personAgents = this.runtime.personAgents.filter((p) => p.id !== id);
-    this.runtime.controlAgents = this.runtime.controlAgents.filter((c) => c.id !== id);
+    retireAgent(this.runtime, id);
 
     const metadata = this.runtime.timeline.nextEvent();
     this.logEvent("agent:stopped", id, { reason }, metadata);
-    this.runtime.pluginRegistry.runHook(
+    this.runtime.statusHooks.push(this.runtime.pluginRegistry.runHook(
       "onAgentStatusChange",
       {
         type: "agent:stop",
@@ -278,7 +323,7 @@ export class WorldEngine {
       },
       oldStatus,
       "stopped",
-    );
+    ));
 
     return this;
   }
