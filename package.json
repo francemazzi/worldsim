@@ -1,7 +1,10 @@
 {
   "name": "worldsim",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Simulate how communities react to new rules, events, or policies — multi-agent simulation engine for TypeScript",
+  "engines": {
+    "node": ">=22"
+  },
   "bin": {
     "worldsim": "./dist/cli/bin.js"
   },
@@ -33,6 +36,7 @@
     "test:integration:emergence": "dotenv -e .env -- vitest run --config vitest.integration.config.ts tests/integration/emergence-cross-vendor.integration.test.ts",
     "emergence:chart": "dotenv -e .env -- tsx scripts/generate-emergence-chart.ts --run",
     "emergence:chart:render": "tsx scripts/generate-emergence-chart.ts",
+    "readme:demo": "tsx scripts/generate-readme-demo.ts",
     "test:prompts": "dotenv -e .env -- promptfoo eval --config promptfoo/pdf-extraction/promptfooconfig.yaml && dotenv -e .env -- promptfoo eval --config promptfoo/control-agent/promptfooconfig.yaml && dotenv -e .env -- promptfoo eval --config promptfoo/person-agent/promptfooconfig.yaml && dotenv -e .env -- promptfoo eval --config promptfoo/person-enhanced/promptfooconfig.yaml",
     "test:docker:up": "docker compose -f docker-compose.test.yml up -d --wait",
     "test:docker:down": "docker compose -f docker-compose.test.yml down",
@@ -58,13 +62,22 @@
   },
   "keywords": [
     "agents",
-    "multi-agent",
-    "langgraph",
-    "simulation",
     "ai",
+    "ai-agents",
+    "agent-based-modeling",
+    "agent-based-simulation",
     "community",
+    "generative-agents",
+    "langgraph",
+    "llm",
+    "llm-agents",
+    "multi-agent",
+    "multi-agent-simulation",
+    "ollama",
     "policy",
-    "social-simulation"
+    "simulation",
+    "social-simulation",
+    "typescript"
   ],
   "files": [
     "dist",

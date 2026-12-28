@@ -1,5 +1,7 @@
 # Quick Start
 
+WorldSim needs Node.js 22 or later.
+
 ## See it without a model
 
 ```bash
@@ -19,8 +21,9 @@ OPENAI_API_KEY=sk-... npx worldsim demo
 Or with Docker:
 
 ```bash
+export WORLDSIM_STUDIO_TOKEN="$(openssl rand -hex 32)"
 OPENAI_API_KEY=sk-... docker compose up
-# Open http://localhost:4400
+# Open http://localhost:4400 and enter the token: echo "$WORLDSIM_STUDIO_TOKEN"
 ```
 
 ## Minimal TypeScript world

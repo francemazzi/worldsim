@@ -2,8 +2,10 @@ services:
   worldsim-demo:
     build: .
     ports:
-      - "4400:4400"
+      - "127.0.0.1:4400:4400"
     environment:
+      # Studio listens outside the container, so it asks for this token (at least 16 characters).
+      - WORLDSIM_STUDIO_TOKEN=${WORLDSIM_STUDIO_TOKEN:?Set WORLDSIM_STUDIO_TOKEN to a random value of at least 16 characters}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
       - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}

@@ -83,6 +83,8 @@ export interface EmergenceChartData {
     modelB: string;
     maxTicks: number;
     triggerTick: number | null;
+    /** False for data recorded before 1.7, when the harness logged the shock without applying it. */
+    shockApplied?: boolean | undefined;
     metric: "governance_blocks";
     disclaimer: string;
   };

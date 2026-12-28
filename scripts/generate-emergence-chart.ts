@@ -25,15 +25,19 @@ const DEFAULT_OVERVIEW_PNG = join(ROOT, "docs/public/emergence-study-overview.pn
 
 const SERIES_COLORS: Record<string, string> = {
   homogeneous_a: "#2563eb",
-  homogeneous_b: "#dc2626",
+  homogeneous_b: "#c2410c",
   mixed: "#7c3aed",
 };
 
 const SERIES_LABELS: Record<string, string> = {
-  homogeneous_a: "Homogeneous A",
-  homogeneous_b: "Homogeneous B",
-  mixed: "Mixed",
+  homogeneous_a: "World A",
+  homogeneous_b: "World B",
+  mixed: "Mixed world",
 };
+
+function shortModel(model: string): string {
+  return model.split("/").at(-1) ?? model;
+}
 
 const CONDITIONS: EmergenceCondition[] = [
   "homogeneous_a",
@@ -43,10 +47,10 @@ const CONDITIONS: EmergenceCondition[] = [
 
 export function renderEmergenceChartSvg(data: EmergenceChartData): string {
   const width = 760;
-  const height = 420;
-  const titleY = 22;
-  const legendY = 48;
-  const margin = { top: 80, right: 24, bottom: 64, left: 64 };
+  const height = 440;
+  const titleY = 28;
+  const legendY = 62;
+  const margin = { top: 96, right: 24, bottom: 64, left: 64 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
 
@@ -113,7 +117,7 @@ export function renderEmergenceChartSvg(data: EmergenceChartData): string {
       return `
         <rect x="${x}" y="${legendY - 10}" width="14" height="14" fill="${color}" rx="2" />
         <text x="${x + 20}" y="${legendY + 1}" font-size="13" fill="#111827">${label}</text>
-        <text x="${x + 20}" y="${legendY + 16}" font-size="11" fill="#6b7280">${series.label}</text>
+        <text x="${x + 20}" y="${legendY + 17}" font-size="12" fill="#4b5563">${series.label.split(" + ").map(shortModel).join(" + ")}</text>
       `;
     })
     .join("\n");
@@ -122,17 +126,20 @@ export function renderEmergenceChartSvg(data: EmergenceChartData): string {
     data.meta.triggerTick != null
       ? (() => {
           const x = xScale(data.meta.triggerTick);
+          const shockLabel = data.meta.shockApplied === false
+            ? "Shock planned here, not applied in this run"
+            : `Resource shock (tick ${data.meta.triggerTick})`;
           return `
             <line x1="${x}" y1="${margin.top}" x2="${x}" y2="${height - margin.bottom}" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="5 4" />
-            <text x="${x + 6}" y="${margin.top + 14}" font-size="11" fill="#6b7280">Resource shock (tick ${data.meta.triggerTick})</text>
+            <text x="${x - 8}" y="${margin.top + 16}" text-anchor="end" font-size="12" fill="#4b5563">${shockLabel}</text>
           `;
         })()
       : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Cumulative governance blocks across three model conditions">
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Cumulative actions marked as violations in three worlds with different models">
   <rect width="100%" height="100%" fill="#ffffff" />
-  <text x="${width / 2}" y="${titleY}" text-anchor="middle" font-size="16" font-weight="600" fill="#111827">Cumulative governance blocks (M2 proxy)</text>
+  <text x="${width / 2}" y="${titleY}" text-anchor="middle" font-size="16" font-weight="600" fill="#111827">Actions the governance agent marked as violations (one run, illustration only)</text>
   ${legend}
   ${gridLines}
   <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}" stroke="#374151" stroke-width="1.5" />
@@ -140,7 +147,7 @@ export function renderEmergenceChartSvg(data: EmergenceChartData): string {
   ${axisYLabels}
   ${axisXLabels}
   <text x="${margin.left + plotWidth / 2}" y="${height - 12}" text-anchor="middle" font-size="13" fill="#374151">Simulation tick</text>
-  <text x="18" y="${margin.top + plotHeight / 2}" text-anchor="middle" font-size="13" fill="#374151" transform="rotate(-90 18 ${margin.top + plotHeight / 2})">Cumulative blocked actions</text>
+  <text x="18" y="${margin.top + plotHeight / 2}" text-anchor="middle" font-size="13" fill="#374151" transform="rotate(-90 18 ${margin.top + plotHeight / 2})">Cumulative actions</text>
   ${triggerLine}
   ${seriesLines}
   ${seriesMarkers}
@@ -149,7 +156,7 @@ export function renderEmergenceChartSvg(data: EmergenceChartData): string {
 
 function renderEmergenceChartPng(svg: string): Buffer {
   const resvg = new Resvg(svg, {
-    fitTo: { mode: "width", value: 760 },
+    fitTo: { mode: "zoom", value: 2 },
   });
   return Buffer.from(resvg.render().asPng());
 }

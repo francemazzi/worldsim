@@ -8,6 +8,19 @@
 
 See [`evaluation/`](https://github.com/francemazzi/worldsim/tree/main/evaluation) for repeatable scenarios with expected behaviors and quality criteria.
 
+## A short example in English
+
+[`examples/water-rationing`](https://github.com/francemazzi/worldsim/tree/main/examples/water-rationing) runs six villagers for five ticks and prints a readable transcript. The animation in the README comes from it. From a clone of the repository, with a free local model:
+
+```bash
+npm install && npm run build
+ollama pull qwen2.5:7b-instruct-q4_K_M
+OPENAI_API_KEY=ollama LLM_BASE_URL=http://localhost:11434/v1 \
+  LLM_MODEL=qwen2.5:7b-instruct-q4_K_M npx tsx examples/water-rationing/index.mts
+```
+
+Add `--studio` to follow the run in the dashboard. The text changes at every run.
+
 ## Available scenarios
 
 | Scenario | Focus |
