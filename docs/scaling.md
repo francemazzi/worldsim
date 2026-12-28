@@ -244,7 +244,7 @@ The engine maintains a circular buffer event log (default 10,000 entries, config
 const events = engine.getEventLog();
 ```
 
-Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:undecided` (a control agent gave no usable verdict), `action:executed`, `intervention:applied`, `intervention:failed`, `action:invalid` (the model response was not a valid action, with the reason), `action:repaired` (valid after asking again, see `responseRepairAttempts`), `memory:write-failed` (an action was not saved in the memory or persistence store), `memory:projection-failed` (it was saved, but semantic search cannot find it) and `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`).
+Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:undecided` (a control agent gave no usable verdict), `action:executed`, `intervention:applied`, `intervention:failed`, `action:invalid` (the model response was not a valid action, with the reason), `action:repaired` (valid after asking again, see `responseRepairAttempts`), `memory:write-failed` (an action was not saved in the memory or persistence store), `memory:projection-failed` (it was saved, but semantic search cannot find it), `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`) and `world:failed` (an error ended the run).
 
 ### Plugin hooks for metrics
 

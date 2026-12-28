@@ -90,6 +90,7 @@ export class WorldEngine {
     }
     this.runtime = {
       status: "idle",
+      pluginsStarted: false,
       config,
       context: createWorldContext(config.worldId ?? randomUUID()),
       agentRegistry: new AgentRegistry(),
@@ -141,7 +142,6 @@ export class WorldEngine {
       this.logEvent.bind(this),
       this.interventions,
     );
-    this.lifecycle = new WorldLifecycle(this.runtime);
     const controlEventApplier = new ControlEventApplier(
       this.runtime,
       this.logEvent.bind(this),
@@ -152,6 +152,12 @@ export class WorldEngine {
       this.interventions,
       this.logEvent.bind(this),
     );
+    this.lifecycle = new WorldLifecycle(this.runtime, {
+      bootstrap: () => this.bootstrapper.bootstrap(),
+      executeTick: () => this.tickOrchestrator.executeTick(),
+      settle: () => this.tickOrchestrator.settleStatusHooks(),
+      logEvent: this.logEvent.bind(this),
+    });
 
     if (config.privacy) {
       this.runtime.pluginRegistry.register(
@@ -229,26 +235,33 @@ export class WorldEngine {
     return this;
   }
 
+  /**
+   * Runs the world. Resolves when it ends or is paused, and rejects if it
+   * fails. A world runs once: while it runs, calling it again returns the same
+   * run.
+   */
   async start(): Promise<void> {
-    this.runtime.status = "bootstrapping";
-    await this.bootstrapper.bootstrap();
-    this.lifecycle.markRunning();
-    await this.tickOrchestrator.runLoop();
+    await this.lifecycle.start();
   }
 
+  /**
+   * Lets the current tick finish, then closes MCP and federation connections
+   * and calls `onWorldStop`. The same happens at a natural end and after an
+   * error, once for each world. From a plugin or a tick handler it only asks:
+   * the world closes when the tick is over.
+   */
   async stop(): Promise<void> {
     await this.lifecycle.stop();
   }
 
+  /** Resolves when no tick is running. From a plugin or a tick handler it only asks. */
   async pause(): Promise<void> {
-    this.lifecycle.pause();
+    await this.lifecycle.pause();
   }
 
+  /** Goes on after a pause. Resolves like {@link start}. */
   async resume(): Promise<void> {
-    if (this.lifecycle.canResume()) {
-      this.lifecycle.markRunning();
-      await this.tickOrchestrator.runLoop();
-    }
+    await this.lifecycle.resume();
   }
 
   agent(id: string): BaseAgent {

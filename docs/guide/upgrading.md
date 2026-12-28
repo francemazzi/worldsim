@@ -20,6 +20,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Declared languages take effect.** Speech now has the language of its speaker, so agents whose `language` senses share no language perceive a voice without words. They used to understand everything unless the caller set a language.
 - **`onPerceptDelivered` gets one percept at a time**, once for each agent and stimulus. It used to get every percept of the tick again at each utterance and turn. A plugin that treats percepts one by one needs no change. One that compares them must use `onPerceptsGathered`, or be registered as `engine.use(gatherPercepts(plugin))`.
 - **Messages and stimulus payloads are immutable once published.** Changing one in place throws a `TypeError`, because every recipient reads the same record. Return a copy from the plugin hook instead.
+- **`stop()` and `pause()` wait for the current tick**, and a world that has ended cannot start again: `start()` rejects. The end of `maxTicks` and an error now also close MCP and federation connections. Calling `stop()` afterwards does nothing, so `onWorldStop` no longer runs twice.
 - **Agents without a position are reported.** In perception mode the engine warns at start about agents that cannot hear or see because they have no `profile.location`. The report counts what they missed in `metrics.perception.missingPositionDrops`.
 
 ## Planned for 2.0

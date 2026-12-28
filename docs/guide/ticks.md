@@ -85,9 +85,13 @@ Because the tick loop is the single clock of the simulation, scheduling "at tick
 
 ## Pause, resume, stop
 
-- `pause()` sets status to `paused` and the `while` loop exits cleanly; the clock freezes at the current tick.
-- `resume()` re-enters `runLoop()` from the same tick — no state is lost.
-- `stop()` ends the loop, fires the `onWorldStop` plugin hook with the full event log, and lets you collect the final report.
+- `pause()` lets the current tick finish and resolves when nothing is running. The clock freezes there, and `start()` resolves too.
+- `resume()` continues from the same tick, and no state is lost. A world never runs two ticks at once, even if you resume it before the pause has taken effect.
+- `stop()` lets the current tick finish, then ends the world.
+- The end is the same after the last tick, after `stop()` and after an error: MCP and federation connections close and `onWorldStop` runs with the full event log, once for each world. After an error the log also has `world:failed`, and `start()` or `resume()` rejects.
+- A world runs once. To run the scenario again, create a new `WorldEngine`.
+
+A plugin or a tick handler can call the same methods. They take effect when the tick is over, so awaiting them there returns at once.
 
 ## Choosing `maxTicks` and `tickIntervalMs`
 

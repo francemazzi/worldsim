@@ -36,6 +36,8 @@ export type TickHandler = (tick: number) => void;
 
 export interface WorldEngineRuntime {
   status: WorldStatus;
+  /** `onBootstrap` has been called, so `onWorldStop` has to be. */
+  pluginsStarted: boolean;
   config: WorldConfig;
   context: WorldContext;
   agentRegistry: AgentRegistry;

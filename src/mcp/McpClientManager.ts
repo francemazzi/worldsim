@@ -67,14 +67,15 @@ export class McpClientManager {
     if (!clients) return;
 
     for (const { serverName, client, transport } of clients) {
-      try {
-        await client.close();
-        await transport.close();
-      } catch (err) {
-        console.warn(
-          `[MCP] Failed to disconnect "${serverName}" for agent "${agentId}":`,
-          (err as Error).message,
-        );
+      for (const connection of [client, transport]) {
+        try {
+          await connection.close();
+        } catch (err) {
+          console.warn(
+            `[MCP] Failed to disconnect "${serverName}" for agent "${agentId}":`,
+            (err as Error).message,
+          );
+        }
       }
     }
 

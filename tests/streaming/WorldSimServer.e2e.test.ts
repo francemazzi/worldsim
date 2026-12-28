@@ -331,6 +331,7 @@ describe("WorldSimServer E2E", () => {
 
     await startPromise;
 
-    expect(statuses.map((s) => s.status)).toContain("stopped");
+    // The event crosses a socket, so it may arrive after the run has ended.
+    await vi.waitFor(() => expect(statuses.map((s) => s.status)).toContain("stopped"));
   }, 15_000);
 });
