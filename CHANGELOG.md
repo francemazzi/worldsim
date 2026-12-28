@@ -17,6 +17,10 @@ This is the work towards 2.0, which changes default behaviour. Read
   `maxConcurrentAgents` no longer change the outcome
   ([#48](https://github.com/francemazzi/worldsim/issues/48)).
 - Messages wait for an agent that is paused. `messageRouting.speechTtlTicks` and `maxUnread` limit them.
+- **Breaking:** the chances of the life skills are drawn from `WorldConfig.seed`, and IDs come from tick,
+  agent and count instead of the clock, so that a run can be repeated. Give each repetition of an
+  experiment its own seed. Plugins can use the new `worldRandom()` and `worldNow()`
+  ([#55](https://github.com/francemazzi/worldsim/issues/55)).
 - In `enforce` mode `validate` is asked again before the action takes effect when others acted in the
   meantime, so two agents cannot both be allowed to take the last unit.
 

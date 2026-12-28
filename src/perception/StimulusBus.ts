@@ -1,10 +1,9 @@
+import { createWorldId } from "../engine/worldScope.js";
 import { frozenCopy } from "../agents/internal/cloneState.js";
 import type { Stimulus, StimulusKind } from "../types/StimulusTypes.js";
 
-let stimulusIdCounter = 0;
 export function createStimulusId(): string {
-  stimulusIdCounter += 1;
-  return `stim-${Date.now()}-${stimulusIdCounter}`;
+  return createWorldId("stim");
 }
 
 /**

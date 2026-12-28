@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { asPart, boundToPart } from "../worldScope.js";
 import { assertLimit } from "../../scheduling/assertLimit.js";
 import type { SettledResult } from "../BatchExecutor.js";
 
@@ -54,7 +55,7 @@ export class TurnStage {
       return await Promise.all(agents.map(async (agent, index): Promise<SettledResult<T>> => {
         await this.takeSlot();
         try {
-          return { status: "fulfilled", value: await turn(agent), index };
+          return { status: "fulfilled", value: await asPart(agent.id, () => turn(agent)), index };
         } catch (error) {
           return { status: "rejected", error: error instanceof Error ? error : new Error(String(error)), index };
         } finally {
@@ -73,13 +74,15 @@ export class TurnStage {
     if (!agent || this.acting === agentId) return work();
 
     let outcome: { value: T } | { error: unknown } | undefined;
+    // Another agent starts the round, but what this one creates is its own.
+    const own = boundToPart(work);
     await new Promise<void>((resume) => {
       this.waiting.push({
         agent,
         resume,
         work: async () => {
           try {
-            outcome = { value: await work() };
+            outcome = { value: await own() };
           } catch (error) {
             outcome = { error };
           }

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { worldNow } from "../engine/worldScope.js";
 import { RuleSetSchema } from "./RulesSchema.js";
 import type { RuleSet } from "../types/RulesTypes.js";
 
@@ -25,6 +26,6 @@ export async function parseJsonRules(filePath: string): Promise<RuleSet> {
   return {
     ...result.data,
     source: "json",
-    loadedAt: new Date(),
+    loadedAt: worldNow(),
   };
 }

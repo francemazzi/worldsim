@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createRecordId, worldNow } from "../engine/worldScope.js";
 import { BaseAgent } from "./BaseAgent.js";
 import type { AgentStoreOptions, TickContext } from "./BaseAgent.js";
 import type { AgentDiagnosticsDeps } from "./internal/AgentDeps.js";
@@ -459,12 +459,12 @@ export class PersonAgent extends BaseAgent {
     if (!this.brainMemory && !this.memoryStore) return;
 
     const entries = actions.map((a) => ({
-      id: randomUUID(),
+      id: createRecordId("memory"),
       agentId: this.id,
       tick: ctx.tickCount,
       type: "action" as const,
       content: JSON.stringify(a.payload),
-      timestamp: new Date(),
+      timestamp: worldNow(),
     }));
 
     if (this.brainMemory) {

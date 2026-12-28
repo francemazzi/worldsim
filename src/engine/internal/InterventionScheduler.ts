@@ -1,3 +1,4 @@
+import { worldNow } from "../worldScope.js";
 import { createMessageId } from "../../messaging/MessageBus.js";
 import { createStimulusId } from "../../perception/StimulusBus.js";
 import { parseJsonRules } from "../../rules/JsonRulesParser.js";
@@ -260,7 +261,7 @@ function patchRules(current: RulesContext, intervention: WorldIntervention): Rul
       name: `intervention:${intervention.id}`,
       rules: add,
       source: "json",
-      loadedAt: new Date(),
+      loadedAt: worldNow(),
     });
   }
   return buildRulesContext(kept);

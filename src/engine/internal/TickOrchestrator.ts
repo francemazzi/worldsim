@@ -1,3 +1,4 @@
+import { startTick } from "../worldScope.js";
 import type { AgentAction } from "../../types/AgentTypes.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import {
@@ -25,8 +26,10 @@ export class TickOrchestrator {
     await this.settleStatusHooks();
     const tick = this.runtime.clock.increment();
     const { journal } = this.runtime;
-    journal?.record("tick:start");
-    this.runtime.messageBus.newTick(tick);
+    const startedAt = new Date();
+    startTick(this.runtime.scope, tick, startedAt);
+    journal?.record("tick:start", { facts: { startedAt: startedAt.toISOString() } });
+    this.runtime.messageBus.newTick(tick, startedAt);
     this.runtime.stimulusBus.newTick(tick);
     this.runtime.context.tickCount = tick;
     this.runtime.llmPool.setTick(tick);

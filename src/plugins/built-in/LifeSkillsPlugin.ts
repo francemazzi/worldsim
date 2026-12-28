@@ -1,3 +1,4 @@
+import { worldRandom } from "../../engine/worldScope.js";
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 
@@ -17,15 +18,15 @@ export type SkillCategory =
 /* ------------------------------------------------------------------ */
 
 function pick<T>(...items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)] as T;
+  return items[Math.floor(worldRandom() * items.length)] as T;
 }
 
 function randInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  return Math.floor(worldRandom() * (max - min + 1)) + min;
 }
 
 function randFloat(min: number, max: number, decimals = 1): number {
-  const v = Math.random() * (max - min) + min;
+  const v = worldRandom() * (max - min) + min;
   const f = 10 ** decimals;
   return Math.round(v * f) / f;
 }
@@ -701,7 +702,7 @@ const technologyTools: AgentTool[] = [
         task: string;
       };
       const progress = randInt(10, 100);
-      const hasBugs = Math.random() < 0.3;
+      const hasBugs = worldRandom() < 0.3;
       const result: Record<string, unknown> = {
         result: `Hai lavorato su "${task}" nel progetto ${project}.`,
         progress: `${progress}%`,
@@ -857,7 +858,7 @@ const technologyTools: AgentTool[] = [
         device: string;
         problem: string;
       };
-      const fixed = Math.random() > 0.2;
+      const fixed = worldRandom() > 0.2;
       const diagnoses = [
         "Componente usurato, sostituito con successo.",
         "Problema software, risolto con aggiornamento.",
@@ -1260,7 +1261,7 @@ const academicTools: AgentTool[] = [
       const questions: string[] = [];
       const available = [...questionPool];
       for (let i = 0; i < numQuestions && available.length > 0; i++) {
-        const idx = Math.floor(Math.random() * available.length);
+        const idx = Math.floor(worldRandom() * available.length);
         questions.push(available.splice(idx, 1)[0] as string);
       }
       return {

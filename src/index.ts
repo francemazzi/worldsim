@@ -360,6 +360,7 @@ export {
 } from "./interaction/realisticInteractionPreset.js";
 export { createVenueLineOfSightFilter } from "./perception/VenueLineOfSightProvider.js";
 export type { VenueLineOfSightOptions } from "./perception/VenueLineOfSightProvider.js";
+export { worldNow, worldRandom } from "./engine/worldScope.js";
 export { StimulusBus, createStimulusId } from "./perception/StimulusBus.js";
 export { PerceptionEngine } from "./perception/PerceptionEngine.js";
 export type {

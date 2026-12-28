@@ -26,11 +26,11 @@ export class IntraTickTimeline {
   private offsetMs = 0;
   private tickStartedAtMs = Date.now();
 
-  reset(tick: number): void {
+  reset(tick: number, startedAt: Date = new Date()): void {
     this.currentTick = tick;
     this.sequence = 0;
     this.offsetMs = 0;
-    this.tickStartedAtMs = Date.now();
+    this.tickStartedAtMs = startedAt.getTime();
   }
 
   get tick(): number {

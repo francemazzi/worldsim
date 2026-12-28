@@ -1,3 +1,4 @@
+import { worldNow } from "../engine/worldScope.js";
 import { PDFParse } from "pdf-parse";
 import { readFile } from "node:fs/promises";
 import { RuleSchema } from "./RulesSchema.js";
@@ -72,6 +73,6 @@ export async function parsePdfRules(
     name: `PDF Rules: ${filePath.split("/").pop() ?? filePath}`,
     rules: Array.from(deduped.values()),
     source: "pdf",
-    loadedAt: new Date(),
+    loadedAt: worldNow(),
   };
 }

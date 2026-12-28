@@ -1,3 +1,4 @@
+import { createWorldScope } from "./worldScope.js";
 import { assertLimit } from "../scheduling/assertLimit.js";
 import { randomUUID } from "node:crypto";
 import { WorldClock } from "./WorldClock.js";
@@ -97,6 +98,8 @@ export class WorldEngine {
     }
     const worldId = config.worldId ?? randomUUID();
     const runId = config.runId ?? randomUUID();
+    const { seed = "worldsim" } = config;
+    const scope = createWorldScope(runId, seed);
     const journal = config.journal
       && new RunJournal(config.journal, runId, config.privacy ? "none" : "full", () => this.runtime.clock.current());
     checkStoreScopes(config, worldId);
@@ -119,8 +122,9 @@ export class WorldEngine {
       pluginsStarted: false,
       config,
       runId,
+      scope,
       journal,
-      context: createWorldContext(worldId, runId),
+      context: createWorldContext(worldId, runId, scope.startedAt),
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline, {
         onPublish: journal && createMessageRecorder(journal),
@@ -155,7 +159,7 @@ export class WorldEngine {
       brainMemory: undefined,
       turnStage: new TurnStage(
         config.maxConcurrentAgents,
-        config.seed,
+        seed,
         journal && ((round, agents) => {
           if (agents.length > 1) journal.record("world:order", { facts: { round, agents } });
         }),

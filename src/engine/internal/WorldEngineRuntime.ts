@@ -1,3 +1,4 @@
+import type { WorldScope } from "../worldScope.js";
 import type { RunJournal } from "../../journal/RunJournal.js";
 import { WorldClock } from "../WorldClock.js";
 import { AgentRegistry } from "../../agents/AgentRegistry.js";
@@ -42,6 +43,8 @@ export interface WorldEngineRuntime {
   pluginsStarted: boolean;
   config: WorldConfig;
   runId: string;
+  /** Where IDs, dates and draws come from. */
+  scope: WorldScope;
   journal?: RunJournal | undefined;
   context: WorldContext;
   agentRegistry: AgentRegistry;

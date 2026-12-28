@@ -30,7 +30,7 @@ export function describeRun({ config, context, runId, pendingAgentConfigs, plugi
     worldId: context.worldId,
     engineVersion: VERSION,
     nodeVersion: process.version,
-    startedAt: new Date().toISOString(),
+    startedAt: context.startedAt.toISOString(),
     content,
     config: describe(config),
     agents: content === "full"

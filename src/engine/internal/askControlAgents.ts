@@ -3,6 +3,7 @@ import {
   type EvaluationResult,
   type IdentifiedAction,
 } from "../../agents/internal/verdicts.js";
+import { asPart } from "../worldScope.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
 /** Asks every control agent at work. Per action ID, the strictest answer; none if nobody was at work. */
@@ -14,12 +15,12 @@ export async function askControlAgents(
   const evaluations: EvaluationResult[] = [];
   for (const controlAgent of runtime.controlAgents) {
     if (!controlAgent.isActive) continue;
-    evaluations.push(...await controlAgent.evaluateActions(
+    evaluations.push(...await asPart(controlAgent.id, () => controlAgent.evaluateActions(
       actions,
       runtime.context,
       runtime.rulesContext!,
       samplingRate,
-    ));
+    )));
   }
   const byAction = new Map<string, EvaluationResult>();
   for (const { actionId } of actions) {

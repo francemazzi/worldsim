@@ -98,6 +98,21 @@ Source: [`../src/plugins/PluginRegistry.ts`](../src/plugins/PluginRegistry.ts)
 
 ---
 
+## Chance and time
+
+A plugin or a tool that throws dice with `Math.random()` gives another result each time the same run is repeated. Use the draws and the dates of the world:
+
+```ts
+import { worldNow, worldRandom } from "worldsim";
+
+const harvest = worldRandom() < 0.3 ? "poor" : "good"; // drawn from WorldConfig.seed, tick and agent
+const noted = worldNow(); // when the tick started, plus a millisecond for each date given to the same agent
+```
+
+Outside a running world they are `Math.random()` and the current date. To measure how much results vary, give each run its own `seed`: with the same one the dice fall in the same way.
+
+---
+
 ## The phases of an action
 
 | Phase | `enforce` mode | `observe` mode (default) |

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createRecordId, worldNow } from "../engine/worldScope.js";
 import type { MemoryStore, MemoryEntry } from "../types/MemoryTypes.js";
 import type { PersistenceStore } from "../types/PersistenceTypes.js";
 import type { VectorStore } from "../types/VectorTypes.js";
@@ -50,7 +50,7 @@ export class MemoryConsolidator {
   }
 
   private cutoffDate(): Date {
-    const cutoff = new Date();
+    const cutoff = worldNow();
     cutoff.setDate(cutoff.getDate() - this.config.retentionDays);
     return cutoff;
   }
@@ -113,14 +113,14 @@ export class MemoryConsolidator {
     // Promote important memories as consolidated knowledge
     for (const entry of toPromote) {
       await this.persistenceStore.saveKnowledge({
-        id: randomUUID(),
+        id: createRecordId("knowledge"),
         agentId,
         worldId,
         summary: entry.content,
         sourceMemoryIds: [entry.id],
         importance: entry.importance ?? TYPE_WEIGHTS[entry.type] ?? 0.5,
         category: entry.type,
-        createdAt: new Date(),
+        createdAt: worldNow(),
       });
     }
 
@@ -290,14 +290,14 @@ export class MemoryConsolidator {
       ]);
 
       await this.persistenceStore.saveKnowledge({
-        id: randomUUID(),
+        id: createRecordId("knowledge"),
         agentId,
         worldId,
         summary: response.content,
         sourceMemoryIds: group.map((e) => e.id),
         importance: 0.4,
         category: `summary:${type}`,
-        createdAt: new Date(),
+        createdAt: worldNow(),
       });
 
       count++;
