@@ -63,6 +63,13 @@ interface Reception {
   missed: Map<PerceptionDropReason, string[]>;
 }
 
+/** The recorded percepts of one tick, by perceiver. */
+interface Inboxes {
+  /** How many stimuli of the tick are here. More can come until it ends. */
+  read: number;
+  byPerceiver: Map<string, Percept[]>;
+}
+
 export type PerceptionDropReason =
   | "no_perceivers"
   | "no_matching_sense"
@@ -122,6 +129,7 @@ export class PerceptionEngine {
    * with the stimulus, when the bus evicts it.
    */
   private readonly receipts: WeakMap<Stimulus, Reception> = new WeakMap();
+  private readonly inboxes: WeakMap<Stimulus[], Inboxes> = new WeakMap();
   private readonly channels: Map<PerceptionChannel, ChannelPerceivers> = new Map();
   private nextOrder = 0;
   /** What each receiver got of a stimulus after the delivery hooks. */
@@ -351,7 +359,9 @@ export class PerceptionEngine {
     const perceiver = this.perceivers.get(agentId);
     if (!perceiver) return [];
     const stimuli = bus.getForTick(tick);
-    return this.computePercepts(perceiver, stimuli);
+    const inboxes = this.recordedInboxes(stimuli);
+    if (!inboxes) return this.computePercepts(perceiver, stimuli);
+    return (inboxes.get(agentId) ?? []).map((percept) => ({ ...percept }));
   }
 
   /**
@@ -404,6 +414,25 @@ export class PerceptionEngine {
   }
 
   // ── Internals ────────────────────────────────────────────────────
+
+  /**
+   * Each stimulus is read once for the whole world, and not once for each agent. Undefined when a
+   * stimulus has no record, because who gets it depends on when it is asked.
+   */
+  private recordedInboxes(stimuli: Stimulus[]): Map<string, Percept[]> | undefined {
+    let inboxes = this.inboxes.get(stimuli);
+    if (!inboxes) this.inboxes.set(stimuli, inboxes = { read: 0, byPerceiver: new Map() });
+    for (; inboxes.read < stimuli.length; inboxes.read++) {
+      const reception = this.receipts.get(stimuli[inboxes.read]!);
+      if (!reception) return undefined;
+      for (const [id, percept] of reception.received) {
+        const inbox = inboxes.byPerceiver.get(id);
+        if (inbox) inbox.push(percept);
+        else inboxes.byPerceiver.set(id, [percept]);
+      }
+    }
+    return inboxes.byPerceiver;
+  }
 
   private computePercepts(perceiver: RegisteredPerceiver, stimuli: Stimulus[]): Percept[] {
     const out: Percept[] = [];

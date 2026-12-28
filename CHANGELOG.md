@@ -73,6 +73,8 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Fixed
 
+- In perception mode each agent read again every utterance of the tick to find its own, so the cost of a
+  tick grew with the square of the population. Now each utterance is read once.
 - A run that ended with `stop()` can be repeated and resumed, and so can a run in which an agent wrote to
   another world.
 

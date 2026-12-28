@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MessageRouter } from "../../src/agents/internal/MessageRouter.js";
 import { buildPerceptsPrompt } from "../../src/agents/ProfilePromptBuilder.js";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
@@ -112,6 +112,40 @@ describe("one stimulus against the whole tick", () => {
       expect(engine.getReceptionStats()).toEqual(fullScan.engine.getReceptionStats());
     }
     expect(received).toBeGreaterThan(0);
+  });
+});
+
+describe("the percepts of one agent", () => {
+  it.each([11, 12, 13])("are the ones recorded for it, also while the tick goes on, world %i", (seed) => {
+    const { engine, stimulus, moveSome } = drawWorld(seed, 0.05, 0.05);
+    const bus = new StimulusBus();
+    bus.newTick(1);
+    bus.setPublishListener((stim) => engine.recordReception(stim));
+    const expected = new Map<string, Percept[]>();
+    for (let i = 0; i < 40; i++) {
+      const stim = stimulus(i);
+      bus.publish(stim);
+      moveSome();
+      for (const [id, percept] of engine.perceiveStimulus(stim)) expected.set(id, [...expected.get(id) ?? [], percept]);
+      if (i % 7 === 0 || i === 39) {
+        for (const id of engine.getPerceiverIds()) expect(engine.perceiveFor(id, bus, 1)).toEqual(expected.get(id) ?? []);
+      }
+    }
+    expect(expected.size).toBeGreaterThan(0);
+  });
+
+  it("do not cost more when others receive more: 100 utterances are read once, and not once for each of 500 agents", () => {
+    const engine = new PerceptionEngine({ defaultSenses: [{ channel: "sound" }] });
+    for (let i = 0; i < 500; i++) engine.registerAgent(`listener-${i}`);
+    const bus = new StimulusBus();
+    bus.newTick(1);
+    bus.setPublishListener((stim) => engine.recordReception(stim));
+    for (let i = 0; i < 100; i++) {
+      bus.publish({ id: `s-${i}`, kind: "speech", channel: "sound", source: { kind: "agent", id: "speaker" }, tick: 1, intensity: 1, payload: "ciao", position: { latitude: 0, longitude: 0 } });
+    }
+    const reads = vi.spyOn(engine["receipts"], "get");
+    for (const id of engine.getPerceiverIds()) engine.perceiveFor(id, bus, 1);
+    expect(reads).toHaveBeenCalledTimes(100);
   });
 });
 
