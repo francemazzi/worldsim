@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-28
+
+Nothing that works in 1.8.0 needs a change. The new features are options and plugins, and worlds that do
+not use them run as before, except for the fix below.
+
 ### Added
 
 - `journal: { directory }` writes everything that happens in a run to files: prompts and answers, tool
