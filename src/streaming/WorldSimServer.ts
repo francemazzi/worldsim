@@ -181,13 +181,15 @@ export class WorldSimServer {
   /** Pause the world simulation. */
   async pause(): Promise<void> {
     await this.engine.pause();
-    this.io.emit("world:status", { status: "paused" });
+    // It may have been resumed, or have ended, before going idle.
+    this.io.emit("world:status", { status: this.engine.getStatus() });
   }
 
   /** Resume the world simulation. */
   async resume(): Promise<void> {
-    this.io.emit("world:status", { status: "running" });
-    await this.engine.resume();
+    const run = this.engine.resume();
+    this.io.emit("world:status", { status: this.engine.getStatus() });
+    await run;
   }
 
   /** Close the HTTP server and all Socket.IO connections. */

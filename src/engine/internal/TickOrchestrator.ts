@@ -12,10 +12,6 @@ import type { TimelineMetadata } from "../../types/TimelineTypes.js";
 import { createStimulusId } from "../../perception/StimulusBus.js";
 import type { Stimulus } from "../../types/StimulusTypes.js";
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export class TickOrchestrator {
   constructor(
     private runtime: WorldEngineRuntime,
@@ -23,28 +19,6 @@ export class TickOrchestrator {
     private interventions: InterventionScheduler,
     private logEvent: (type: string, agentId: string, payload: unknown, metadata?: TimelineMetadata) => void,
   ) {}
-
-  async runLoop(): Promise<void> {
-    const maxTicks = this.runtime.config.maxTicks ?? Infinity;
-    const interval = this.runtime.config.tickIntervalMs ?? 0;
-
-    while (
-      this.runtime.status === "running"
-      && this.runtime.clock.current() < maxTicks
-    ) {
-      await this.executeTick();
-      if (interval > 0) await sleep(interval);
-    }
-
-    if (this.runtime.status === "running") {
-      this.runtime.status = "stopped";
-      await this.runtime.pluginRegistry.runHook(
-        "onWorldStop",
-        this.runtime.context,
-        this.runtime.eventLog.toArray(),
-      );
-    }
-  }
 
   async executeTick(): Promise<void> {
     await this.settleStatusHooks();
@@ -251,7 +225,7 @@ export class TickOrchestrator {
     await this.settleStatusHooks();
   }
 
-  private async settleStatusHooks(): Promise<void> {
+  async settleStatusHooks(): Promise<void> {
     await Promise.all(this.runtime.statusHooks.splice(0));
   }
 

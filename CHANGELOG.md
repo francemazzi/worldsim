@@ -32,6 +32,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- A world has one tick loop. Pausing and resuming during a tick started a second one.
+  `pause()` and `stop()` resolve when no tick is running
+  ([#40](https://github.com/francemazzi/worldsim/issues/40)).
+- MCP and federation connections close, and `onWorldStop` runs once, also when a world
+  reaches `maxTicks` or fails. An error is logged as `world:failed`
+  ([#40](https://github.com/francemazzi/worldsim/issues/40)).
 - `LocationIndex` finds every agent within the radius. It could miss some across cells and
   the 180th meridian. Entities with `senses` perceive from their own position
   ([#22](https://github.com/francemazzi/worldsim/issues/22)).

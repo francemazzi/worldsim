@@ -48,6 +48,7 @@ export class WorldBootstrapper {
     await this.configurePlugins();
     this.validatePerceptionRequirements();
 
+    this.runtime.pluginsStarted = true;
     await this.runtime.pluginRegistry.runHook(
       "onBootstrap",
       this.runtime.context,
