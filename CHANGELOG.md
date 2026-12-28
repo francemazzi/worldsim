@@ -70,12 +70,18 @@ This is the work towards 2.0, which changes default behaviour. Read
 - **Breaking:** the journal has format 2. Journals of 1.9 are read with 1.9.
 - In `enforce` mode `validate` is asked again before the action takes effect when others acted in the
   meantime, so two agents cannot both be allowed to take the last unit.
-- `docker compose up` needs `WORLDSIM_STUDIO_TOKEN` and publishes Studio on this machine only.
-- New README, with the offline demo and a real run at the top, and more npm keywords
-  ([#68](https://github.com/francemazzi/worldsim/issues/68)).
-- The cross-vendor diagram has a new layout, because labels ran out of their boxes. The chart now says
-  that its shock was not applied, and draws no conclusion
-  ([#64](https://github.com/francemazzi/worldsim/issues/64)).
+
+### Fixed
+
+- A run that ended with `stop()` can be repeated and resumed, and so can a run in which an agent wrote to
+  another world.
+
+## [1.9.1] - 2026-12-28
+
+The first release on npm since 1.7.0: 1.8.0 and 1.9.0 were not published there, and this version contains
+both. **Please upgrade from 1.7.0**, where agents do nothing in a new installation. Read
+[upgrading from 1.7](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md#from-17-to-18)
+first.
 
 ### Added
 
@@ -83,10 +89,17 @@ This is the work towards 2.0, which changes default behaviour. Read
   local model. `npm run readme:demo` draws the README animation from its saved output.
 - `engines` in `package.json`: WorldSim needs Node.js 22 or later, which was true but not declared.
 
+### Changed
+
+- New README, with the offline demo and a real run at the top, and more npm keywords
+  ([#68](https://github.com/francemazzi/worldsim/issues/68)).
+- The cross-vendor diagram has a new layout, because labels ran out of their boxes. The chart now says
+  that its shock was not applied, and draws no conclusion
+  ([#64](https://github.com/francemazzi/worldsim/issues/64)).
+- `docker compose up` needs `WORLDSIM_STUDIO_TOKEN` and publishes Studio on this machine only.
+
 ### Fixed
 
-- A run that ended with `stop()` can be repeated and resumed, and so can a run in which an agent wrote to
-  another world.
 - The Docker image builds and starts, and runs the same demo as `npx worldsim demo`.
 
 ## [1.9.0] - 2026-12-28
