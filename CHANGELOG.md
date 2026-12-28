@@ -21,6 +21,10 @@ This is the work towards 2.0, which changes default behaviour. Read
   last complete tick. External calls already made are not made again. See
   [Going on after an interruption](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#going-on-after-an-interruption)
   ([#54](https://github.com/francemazzi/worldsim/issues/54)).
+- Several runs can start from the same past: with `untilTick` each branch repeats it without calls and then
+  goes its own way, with its own `runId`, journal, stores and budget. See
+  [Trying another future](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#trying-another-future)
+  ([#56](https://github.com/francemazzi/worldsim/issues/56)).
 
 ### Changed
 
