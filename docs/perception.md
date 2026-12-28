@@ -160,12 +160,26 @@ Knobs:
   are dropped before attention. Useful for noisy worlds.
 - `languages` (BCP-47) on the `language` channel — controls
   intelligibility of `speech` payloads. Without a matching language the
-  agent perceives a generic "voice" (`intelligibility: 0`).
+  agent perceives a generic "voice" (`intelligibility: 0`). See
+  [Languages](#languages).
 - `occlusionAware` — a flag for your own `PerceptionFilter`s. The engine
   does not read it.
 
 Omitting `senses` applies `defaultSenses`. `senses: []` is a choice: the
 agent perceives nothing.
+
+### Languages
+
+The language of an utterance is the one stated by the action
+(`metadata.language`, a BCP-47 code), else the first language in the
+speaker's `language` sense. With neither, every agent with a `language` sense
+understands it. Only the language counts: `en` and `en-GB` match.
+
+An agent that does not understand notices a voice, who it comes from, how far
+and how loud. The words, tags and topic never reach its prompt or the
+salience score, so the speech can attract attention by volume but not by
+meaning. A topic lists only the participants the agent has heard and
+understood.
 
 ### Positions and walls
 

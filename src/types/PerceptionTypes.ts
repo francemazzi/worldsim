@@ -34,7 +34,9 @@ export interface SenseConfig {
   occlusionAware?: boolean | undefined;
   /**
    * For `language` channel only — list of BCP-47 codes the agent understands.
-   * If absent, any language is intelligible.
+   * If absent, any language is intelligible. Only the language counts: `en`
+   * and `en-GB` match. The first one is what the agent speaks when its action
+   * does not say.
    */
   languages?: string[] | undefined;
   /**

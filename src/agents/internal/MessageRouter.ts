@@ -304,11 +304,12 @@ export class MessageRouter {
     const engine = this.deps.perceptionEngine!;
 
     const base = createActionStimulus(agentId, action, tick);
+    const language = action.metadata?.language ?? engine.getLanguages(agentId)[0];
     const stim = await this.runEmitHooks({
       ...base,
       kind: "speech",
       channel: "sound",
-      metadata: { ...base.metadata, messageId: msg.id },
+      metadata: { ...base.metadata, messageId: msg.id, ...(language ? { language } : {}) },
     });
     if (!stim) return { status: "cancelled", reason: "stimulus_cancelled" };
 

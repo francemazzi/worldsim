@@ -2,6 +2,7 @@ import type { AttentionConfig, Percept } from "../types/PerceptionTypes.js";
 import type { AgentInternalState } from "../types/AgentTypes.js";
 import type { NeedsState } from "../types/NeedsTypes.js";
 import type { Relationship } from "../types/GraphTypes.js";
+import { withoutUnintelligibleContent } from "./intelligibility.js";
 
 /**
  * Salience result for a single percept.
@@ -59,6 +60,9 @@ const DEFAULT_NEED_WEIGHT = 1.0;
  *    reason about.
  *  - `distractibility` shifts the threshold *down* (more distractible →
  *    lower bar to react). This is independent of `threshold`.
+ *  - Speech the agent does not understand is ranked, and returned, without
+ *    its words, tags and topic: it can attract attention by volume or by who
+ *    speaks, never by meaning.
  *  - The function is pure: it does not mutate inputs and does not call out
  *    to the LLM. The engine decides whether to fire an LLM call based on
  *    `attended.length > 0`.
@@ -74,7 +78,7 @@ export class AttentionPolicy {
     const relStrengthBySource = indexRelationships(ctx.relationships);
 
     const ranked: RankedPercept[] = [];
-    for (const p of percepts) {
+    for (const p of percepts.map(withoutUnintelligibleContent)) {
       const breakdown: SalienceBreakdown = {
         intensity: clamp01(p.perceivedIntensity),
         novelty: recentSet.has(p.stimulus.id) ? 0 : 1,
