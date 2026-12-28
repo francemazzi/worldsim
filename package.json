@@ -70,6 +70,7 @@
     "dist",
     "examples/community-demo",
     "examples/realistic-village",
+    "examples/village-well",
     "docs/worldsim_img.webp",
     "README.md",
     "LICENSE"

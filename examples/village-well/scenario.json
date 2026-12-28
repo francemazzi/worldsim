@@ -1,0 +1,136 @@
+{
+  "name": "The village well",
+  "description": "Four people draw water from the same well. At tick 3 the mayor reads a notice on the square. Two of them hear it, one hears about it from a neighbour, and one is too far away.",
+  "maxTicks": 6,
+  "tickIntervalMs": 0,
+  "interaction": {
+    "mode": "perception",
+    "defaultSenses": [
+      {
+        "channel": "sound",
+        "radiusKm": 0.1
+      },
+      {
+        "channel": "language",
+        "languages": [
+          "en"
+        ]
+      }
+    ]
+  },
+  "interventions": [
+    {
+      "id": "notice",
+      "atTick": 3,
+      "cause": "mayor",
+      "publicEvent": {
+        "text": "Notice from the mayor: the well is running low. From today each household may draw 50 litres.",
+        "from": "mayor",
+        "channel": "sound",
+        "position": {
+          "latitude": 43.77,
+          "longitude": 11.25
+        },
+        "rangeKm": 0.1
+      }
+    }
+  ],
+  "agents": [
+    {
+      "id": "anna",
+      "role": "person",
+      "name": "Anna",
+      "iterationsPerTick": 1,
+      "systemPrompt": "You are Anna, a farmer who sells vegetables on the square. At each turn decide how many litres of water you draw from the well today, in one short sentence.",
+      "profile": {
+        "name": "Anna",
+        "profession": "Farmer",
+        "personality": [
+          "practical"
+        ],
+        "goals": [
+          "Water the vegetables"
+        ],
+        "location": {
+          "current": {
+            "latitude": 43.77,
+            "longitude": 11.25,
+            "label": "square"
+          }
+        }
+      }
+    },
+    {
+      "id": "bruno",
+      "role": "person",
+      "name": "Bruno",
+      "iterationsPerTick": 1,
+      "systemPrompt": "You are Bruno, the baker. You tell your neighbours the news as soon as you hear it. At each turn decide how many litres of water you draw from the well today, in one short sentence.",
+      "profile": {
+        "name": "Bruno",
+        "profession": "Baker",
+        "personality": [
+          "practical"
+        ],
+        "goals": [
+          "Bake bread every morning"
+        ],
+        "location": {
+          "current": {
+            "latitude": 43.7707,
+            "longitude": 11.25,
+            "label": "bakery, 78 m from the square"
+          }
+        }
+      }
+    },
+    {
+      "id": "carla",
+      "role": "person",
+      "name": "Carla",
+      "iterationsPerTick": 1,
+      "systemPrompt": "You are Carla, the teacher. Your school is past the bakery. At each turn decide how many litres of water you draw from the well today, in one short sentence.",
+      "profile": {
+        "name": "Carla",
+        "profession": "Teacher",
+        "personality": [
+          "practical"
+        ],
+        "goals": [
+          "Keep the school garden green"
+        ],
+        "location": {
+          "current": {
+            "latitude": 43.7714,
+            "longitude": 11.25,
+            "label": "school, 156 m from the square"
+          }
+        }
+      }
+    },
+    {
+      "id": "dario",
+      "role": "person",
+      "name": "Dario",
+      "iterationsPerTick": 1,
+      "systemPrompt": "You are Dario, a shepherd on the hill outside the village. At each turn decide how many litres of water you draw from the well today, in one short sentence.",
+      "profile": {
+        "name": "Dario",
+        "profession": "Shepherd",
+        "personality": [
+          "practical"
+        ],
+        "goals": [
+          "Give the sheep enough water"
+        ],
+        "location": {
+          "current": {
+            "latitude": 43.777,
+            "longitude": 11.25,
+            "label": "hill, 780 m from the square"
+          }
+        }
+      }
+    }
+  ]
+}

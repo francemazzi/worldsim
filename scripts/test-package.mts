@@ -31,9 +31,9 @@ const DRIVER_SETS = [[], ["ioredis"], ["neo4j-driver"], ["pg"], ["pg", "drizzle-
 const execute = promisify(execFile);
 const workspace = realpathSync(mkdtempSync(join(tmpdir(), "worldsim-package-")));
 
-async function run(cwd: string, command: string, args: string[]): Promise<string> {
+async function run(cwd: string, command: string, args: string[], env = process.env): Promise<string> {
   try {
-    return (await execute(command, args, { cwd, encoding: "utf8" })).stdout;
+    return (await execute(command, args, { cwd, env, encoding: "utf8" })).stdout;
   } catch (error) {
     const { stdout, stderr } = error as { stdout: string; stderr: string };
     throw new Error(`${command} ${args.join(" ")} failed\n${stdout}${stderr}`, { cause: error });
@@ -105,6 +105,23 @@ export type Used = [WorldConfig, FederationTransport];
   ]);
 }
 
+/** What a new user sees first: no key, and any attempt to connect is an error. */
+async function checkOfflineDemo(project: string): Promise<void> {
+  writeFileSync(
+    join(project, "no-network.cjs"),
+    `require("node:net").Socket.prototype.connect = () => { throw new Error("The demo tried to use the network"); };\n`,
+  );
+  const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/_API_KEY$|^LLM_/.test(name)));
+  const output = await run(
+    project,
+    "node",
+    ["--require", "./no-network.cjs", "node_modules/worldsim/dist/cli/bin.js", "demo", "--offline"],
+    environment,
+  );
+  assert.match(output, /Heard by: Anna, Bruno\n/);
+  assert.match(output, /Changed their decision: Anna, Bruno, Carla\n/);
+}
+
 async function checkProject(tarball: string, drivers: string[]): Promise<void> {
   const label = drivers.join(" + ") || "no optional driver";
   const project = join(workspace, label.replace(/\W+/g, "-"));
@@ -128,6 +145,7 @@ async function checkProject(tarball: string, drivers: string[]): Promise<void> {
   if (drivers.length === 0) {
     await checkTypes(project);
     assert.match(await run(project, "npx", ["--no-install", "worldsim", "--help"]), /WorldSim CLI/);
+    await checkOfflineDemo(project);
   }
   console.log(`ok: ${label}`);
 }

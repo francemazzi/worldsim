@@ -62,6 +62,7 @@ The default interaction model is simple and backward-compatible: agent speech is
 
 | Goal | Start here |
 | --- | --- |
+| See what it does, with no API key | `npx worldsim demo --offline` |
 | Watch a ready-made scenario | `npx worldsim demo` or `npx worldsim studio` |
 | Build your own policy simulation | Copy `evaluation/scenarios/water-rationing/` |
 | Test realistic location/senses behavior | Read [Perception Layer](/perception) and copy `evaluation/scenarios/village-realistic/` |
