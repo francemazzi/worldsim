@@ -66,6 +66,8 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | OQ-007 | Which real dataset and partner could support an agri-food pilot? | Without data the vertical is a demo | RM-050 |
 | OQ-008 | Should 2.0 refuse a database store without a scope, or give it the scope of its world? | Until then a shared database only causes a warning | RM-053 |
 | OQ-009 | Do long runs need a saved state, to resume without repeating everything before? | A replay makes no calls but repeats the work of the engine. It would need plugins to save and load themselves | RM-037 |
+| OQ-010 | Should Studio keep one page for each feature, or be organised in a few areas around the running world? | Every new view has to find its place in it. The answer depends on who Studio is for (OQ-001) and needs an ADR | RM-079 |
+| OQ-011 | Is Studio in English only, or also in Italian, as prompts are ([ADR 012](./adr/012-prompt-locale.md))? | Its pages mix the two today | RM-076 |
 
 ## Known divergences
 
