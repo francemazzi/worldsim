@@ -1,0 +1,46 @@
+{
+  "name": "irrigation-consortium",
+  "description": "A consortium shares a reservoir between two farms during a dry week. A tick is half a day.",
+  "maxTicks": 14,
+  "tickIntervalMs": 0,
+  "tickMinutes": 720,
+  "interaction": {
+    "mode": "perception",
+    "defaultSenses": [{ "channel": "sound", "radiusKm": 0.1 }, { "channel": "language", "languages": ["en"] }]
+  },
+  "interventions": [
+    {
+      "id": "forecast",
+      "atTick": 5,
+      "cause": "weather service",
+      "privateMessage": { "to": ["technician"], "text": "Forecast: no rain for the whole week. At this rate the reservoir will be empty in four days.", "from": "weather service" }
+    }
+  ],
+  "entities": [
+    { "id": "reservoir", "kind": "water", "name": "Reservoir", "position": { "latitude": 43.8, "longitude": 11.2 }, "state": { "quantity": 14000, "surfaceHectares": 1, "inflowPerTick": 200, "policy": "none", "sharedPerTick": 0 } },
+    { "id": "field-north", "kind": "field", "name": "Northern field", "state": { "farm": "farm-north", "hectares": 30, "needed": 0, "received": 0, "scarce": 0, "contested": 0 } },
+    { "id": "field-south", "kind": "field", "name": "Southern field", "state": { "farm": "farm-south", "hectares": 10, "needed": 0, "received": 0, "scarce": 0, "contested": 0 } }
+  ],
+  "agents": [
+    {
+      "id": "consortium", "role": "person", "name": "Consortium", "iterationsPerTick": 1, "alwaysThink": true,
+      "systemPrompt": "You run the irrigation consortium from its office. You decide how water is shared.",
+      "profile": { "name": "Consortium", "personality": ["fair"], "goals": ["Make the water last"], "location": { "current": { "latitude": 43.8, "longitude": 11.2, "label": "office" } } }
+    },
+    {
+      "id": "technician", "role": "person", "name": "Technician", "iterationsPerTick": 1, "alwaysThink": true,
+      "systemPrompt": "You look after the reservoir, next to the office of the consortium. You tell people nearby what you know.",
+      "profile": { "name": "Technician", "personality": ["precise"], "goals": ["Keep the reservoir working"], "location": { "current": { "latitude": 43.8, "longitude": 11.2, "label": "office" } } }
+    },
+    {
+      "id": "farm-north", "role": "person", "name": "Northern farm", "iterationsPerTick": 1, "alwaysThink": true, "toolNames": ["irrigate", "contest_share"],
+      "systemPrompt": "You run a farm of 30 hectares, three kilometres from the office. Irrigate at every turn.",
+      "profile": { "name": "Northern farm", "personality": ["proud"], "goals": ["Save the harvest"], "location": { "current": { "latitude": 43.827, "longitude": 11.2, "label": "northern farm" } } }
+    },
+    {
+      "id": "farm-south", "role": "person", "name": "Southern farm", "iterationsPerTick": 1, "alwaysThink": true, "toolNames": ["irrigate", "contest_share"],
+      "systemPrompt": "You run a farm of 10 hectares, beside the office. Irrigate at every turn.",
+      "profile": { "name": "Southern farm", "personality": ["careful"], "goals": ["Save the harvest"], "location": { "current": { "latitude": 43.7995, "longitude": 11.2, "label": "southern farm" } } }
+    }
+  ]
+}

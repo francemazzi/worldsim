@@ -106,7 +106,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-039 | Federation phases 2 to 5 | Old phase 5, [federation](./federation.md) | ADR 001, RM-003 | L | todo | Directory, calls and travel work across worlds |
 | RM-040 | Studio views for relationships, moods and beliefs over time | Old phase 4 | RM-012 | M | todo | Views read from recorded runs |
 | RM-041 | SDK for custom interfaces | Old phase 5 | RM-003 | M | todo | An external app can follow and control a run through a documented API |
-| RM-042 | Irrigation consortium demo comparing two water policies | [Issue 63](https://github.com/francemazzi/worldsim/issues/63) | RM-030, RM-033, RM-034 | M | todo | Without a model, the water balance closes in both branches, which are identical up to the fork |
+| RM-042 | [Irrigation consortium demo](./guide/example-scenarios.md#one-reservoir-two-ways-to-share-it) comparing two water policies | [Issue 63](https://github.com/francemazzi/worldsim/issues/63) | RM-033, RM-034, RM-059 | M | done | Without a model, the water balance closes in both branches, which are identical up to the fork. Whether people would negotiate like this is a question for real data (RM-050) |
 
 ## Exploring — not committed
 

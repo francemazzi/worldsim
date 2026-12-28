@@ -40,6 +40,9 @@ This is the work towards 2.0, which changes default behaviour. Read
   settings, costs and errors. See
   [Trying another future](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#trying-another-future)
   ([#61](https://github.com/francemazzi/worldsim/issues/61)).
+- `examples/irrigation-consortium`: two ways to share the same water from the same past, without a model.
+  Tests check that the water balance closes and that nobody knows the forecast before it reaches them
+  ([#63](https://github.com/francemazzi/worldsim/issues/63)).
 
 ### Changed
 
