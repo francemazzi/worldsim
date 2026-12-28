@@ -56,6 +56,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Studio stays usable with hundreds of agents: one socket message per frame, lists of 100 rows with
+  older events on demand, and only the parts that changed are drawn. Worlds started from Studio now
+  show their events live ([#60](https://github.com/francemazzi/worldsim/issues/60)).
+- With control agents in `observe` mode, `action:*` events also carry `actionType` and `payload`, as
+  they already did in the other modes.
 - The report reads each action once, and keeps relationships as differences. Its time grows
   with the number of actions, not with agents times actions
   ([#53](https://github.com/francemazzi/worldsim/issues/53)).

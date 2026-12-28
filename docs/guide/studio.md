@@ -40,6 +40,12 @@ Studio can hold several worlds, and keeps each run with its own stores after it 
 
 An unknown id is a 404: Studio never answers with another world. The socket events carry the `worldId`, and `request:snapshot`, `command:pause`, `command:resume` and `command:stop` accept one.
 
+## Large and fast worlds
+
+Studio sends what a world logs in a tenth of a second as one `world:update` message. The page draws at most once per frame, and only the parts that changed. Long lists show 100 rows at a time, and older events are loaded when you ask for them. The charts of a report still draw every agent.
+
+Events are numbered from 0 within a run. A page that comes back after losing the connection asks for the current state and carries on from there, and `/api/events?before=<seq>` reads the events before a given one. The engine keeps the last `eventLogMaxSize` events, so older ones cannot be loaded.
+
 ## Who can connect
 
 By default Studio serves only the machine it runs on, and refuses requests from web pages of other sites. No configuration is needed for local use.

@@ -146,6 +146,17 @@ body {
   gap: 12px;
   align-items: baseline;
 }
+.pager {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.pager .btn:disabled { opacity: 0.4; cursor: default; }
 .event-row:hover { background: var(--bg-hover); }
 .event-tick { color: var(--text-muted); min-width: 60px; }
 .event-type {

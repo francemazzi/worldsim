@@ -15,6 +15,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 
 ## Unreleased
 
+- **Studio sends `world:update`, not one socket message per event.** It holds the tick, the events and the changed statuses of a tenth of a second. It replaces the `world:tick`, `agent:action` and `agent:status` messages that Studio sent to every client. Clients that send `subscribe:agent` still get `agent:action` and `agent:status`. `WorldSimServer` is unchanged. See [Large and fast worlds](./studio.md#large-and-fast-worlds).
 - **The Studio API answers 404 for an unknown `worldId`.** It used to answer with the last world loaded. A stopped world can still be read. See [Several worlds](./studio.md#several-worlds).
 - **The shorter range wins.** When both the stimulus (`rangeKm`) and the sense (`radiusKm`) have a limit, a stimulus reaches the shorter one. The stimulus limit used to replace the sense limit, so a loud source was heard beyond the hearing of the agent. Raise `radiusKm` if agents should hear it from farther away.
 - **`senses: []` perceives nothing.** It used to apply `interaction.defaultSenses`. Omit `senses` to get the defaults.

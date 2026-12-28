@@ -69,6 +69,7 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
       }
     },
 
+    // For clients that follow one agent. Everything else goes out in batches: see `LiveUpdates`.
     async afterCommit(action: AgentAction): Promise<void> {
       const worldId = options.engine.getContext().worldId;
       const event = {
@@ -80,7 +81,6 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
         timestamp: new Date().toISOString(),
       };
 
-      server.getIO().emit("agent:action", event);
       server.getIO().to(`agent:${action.agentId}`).emit("agent:action", event);
     },
 
@@ -100,7 +100,6 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
         timestamp: new Date().toISOString(),
       };
 
-      server.getIO().emit("agent:status", statusEvent);
       server.getIO().to(`agent:${event.agentId}`).emit("agent:status", statusEvent);
     },
 

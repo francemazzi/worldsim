@@ -10,7 +10,12 @@
     agentDetailId: null,
     world: null,
     agents: [],
+    /** Newest first, a stretch of the log without holes. */
     events: [],
+    /** Whether the server has events older than these. */
+    moreEvents: false,
+    /** For each long list, the first row on screen. */
+    firstRow: {},
     capabilities: null,
     connected: false,
     needsToken: false,
@@ -103,6 +108,41 @@
     input.focus();
   }
 
+  // ── Long lists ─────────────────────────────────────────────────────
+  // Only one page of a list is in the document, however long the list is.
+  const PAGE_ROWS = 100;
+  /** Events kept while the newest ones are on screen. */
+  const MAX_EVENTS = 1000;
+
+  function pageOf(list, items) {
+    const first = state.firstRow[list] || 0;
+    return items.slice(first, first + PAGE_ROWS);
+  }
+
+  function renderPager(list, total, more = false) {
+    if (total <= PAGE_ROWS && !more) return "";
+    const first = state.firstRow[list] || 0;
+    const last = Math.min(first + PAGE_ROWS, total);
+    return `
+      <div class="pager">
+        <button class="btn btn-sm" data-list="${list}" data-first="${Math.max(0, first - PAGE_ROWS)}" ${first === 0 ? "disabled" : ""}>Previous</button>
+        <span>${first + 1}–${last} of ${total}${more ? "+" : ""}</span>
+        <button class="btn btn-sm" data-list="${list}" data-first="${first + PAGE_ROWS}" ${last >= total && !more ? "disabled" : ""}>Next</button>
+      </div>
+    `;
+  }
+
+  async function turnPage(list, first) {
+    const older = list === "events" && first + PAGE_ROWS > state.events.length && state.moreEvents;
+    // Set before loading, so that the events of this page are not dropped meanwhile.
+    state.firstRow[list] = first;
+    if (older) {
+      await loadOlderEvents();
+      if (state.firstRow.events >= state.events.length) state.firstRow.events = Math.max(0, state.firstRow.events - PAGE_ROWS);
+    }
+    render();
+  }
+
   // ── Socket.IO ──────────────────────────────────────────────────────
   const socket = io({ transports: ["websocket", "polling"], auth: token ? { token } : {} });
 
@@ -112,6 +152,9 @@
 
   socket.on("connect", () => {
     state.connected = true;
+    // What happened while disconnected is lost here, not on the server: start again from there.
+    // The server sends its default world unasked.
+    if (state.selectedWorldId) requestSnapshot();
     render();
   });
 
@@ -120,26 +163,62 @@
     render();
   });
 
+  function requestSnapshot() {
+    socket.emit("request:snapshot", { worldId: state.selectedWorldId || undefined });
+  }
+
+  // This page only asks for snapshots, so the world it asked for is gone: Studio was restarted.
+  socket.on("error", () => {
+    if (!state.selectedWorldId) return;
+    state.selectedWorldId = "";
+    state.world = null;
+    requestSnapshot();
+    loadWorlds();
+  });
+
   socket.on("world:snapshot", (data) => {
     if (state.selectedWorldId && data.worldId !== state.selectedWorldId) return;
-    if (!state.selectedWorldId) state.selectedWorldId = data.worldId;
+    state.selectedWorldId = data.worldId;
     state.world = {
       worldId: data.worldId,
+      runId: data.runId,
       status: data.status,
       tick: data.tick,
-      agentCount: data.agents.length,
+      activeAgents: data.agents.filter((a) => a.status === "running" || a.status === "idle").length,
+      eventCount: data.eventCount,
     };
     state.agents = data.agents;
+    if (state.eventTypeFilter || state.eventAgentFilter) {
+      loadEvents();
+    } else {
+      eventsRequest++;
+      state.events = [];
+      state.firstRow.events = 0;
+      addEvents(data.recentEvents);
+      state.moreEvents = data.eventCount > state.events.length;
+    }
     render();
   });
 
-  socket.on("world:tick", (data) => {
-    if (state.selectedWorldId && data.worldId && data.worldId !== state.selectedWorldId) return;
-    if (state.world) {
-      state.world.tick = data.tick;
-      state.world.activeAgents = data.activeAgents;
+  socket.on("world:update", (data) => {
+    if (state.selectedWorldId && data.worldId !== state.selectedWorldId) return;
+    const world = state.world;
+    if (world && data.runId !== world.runId && world.status !== "stopped") return;
+    // The first update of a world, another run of it, or a gap.
+    if (!world || data.runId !== world.runId || data.eventCount - data.events.length > world.eventCount) {
+      requestSnapshot();
+      return;
     }
-    if (state.page === "perception") loadPerception();
+    const ticked = data.tick !== world.tick;
+    world.status = data.status;
+    world.tick = data.tick;
+    world.activeAgents = data.activeAgents;
+    world.eventCount = Math.max(world.eventCount, data.eventCount);
+    for (const agent of state.agents) {
+      if (data.statuses[agent.id]) agent.status = data.statuses[agent.id];
+    }
+    addEvents(data.events.filter(matchesFilters));
+    if (ticked && state.page === "perception" && !state.perception.loading) loadPerception();
     render();
   });
 
@@ -149,41 +228,26 @@
     render();
   });
 
-  socket.on("agent:action", (data) => {
-    if (state.selectedWorldId && data.worldId && data.worldId !== state.selectedWorldId) return;
-    state.events.unshift({
-      type: "agent:action:" + data.action.actionType,
-      tick: data.tick,
-      agentId: data.agentId,
-      agentName: data.agentName,
-      payload: data.action.payload,
-      timestamp: data.timestamp,
-      metadata: data.action.metadata,
-    });
-    sortEventsNewestFirst(state.events);
-    if (state.events.length > 500) state.events.length = 500;
-    if (state.page === "events") render();
-  });
+  function matchesFilters(event) {
+    return (!state.eventTypeFilter || event.type === state.eventTypeFilter)
+      && (!state.eventAgentFilter || event.agentId === state.eventAgentFilter);
+  }
 
-  socket.on("agent:status", (data) => {
-    if (state.selectedWorldId && data.worldId && data.worldId !== state.selectedWorldId) return;
-    // Update agent status in local state
-    const agent = state.agents.find((a) => a.id === data.agentId);
-    if (agent) agent.status = data.newStatus;
-
-    state.events.unshift({
-      type: data.event.type,
-      tick: data.event.tick,
-      agentId: data.agentId,
-      agentName: data.agentName,
-      payload: { oldStatus: data.oldStatus, newStatus: data.newStatus, reason: data.event.reason },
-      timestamp: data.timestamp,
-      metadata: data.event.metadata,
-    });
+  /** Adds newer events. The same event can come from a snapshot and from an update. */
+  function addEvents(events) {
+    const newest = state.events.reduce((max, event) => Math.max(max, event.seq), -1);
+    const added = events.filter((event) => event.seq > newest);
+    if (added.length === 0) return;
+    state.events = [...added, ...state.events];
     sortEventsNewestFirst(state.events);
-    if (state.events.length > 500) state.events.length = 500;
-    render();
-  });
+    // Someone reading older rows keeps them in place.
+    if (state.firstRow.events) state.firstRow.events += added.length;
+    const keep = Math.max(MAX_EVENTS, (state.firstRow.events || 0) + PAGE_ROWS);
+    if (state.events.length > keep) {
+      state.events.length = keep;
+      state.moreEvents = true;
+    }
+  }
 
   // ── API helpers ────────────────────────────────────────────────────
   async function api(path, options) {
@@ -199,15 +263,16 @@
 
   function selectWorld(worldId) {
     state.selectedWorldId = worldId;
+    eventsRequest++;
     state.world = null;
     state.agents = [];
     state.events = [];
+    state.moreEvents = false;
+    state.firstRow = {};
     state.graph = null;
     state.report = null;
+    requestSnapshot();
     loadCapabilities().then(() => { if (state.page === "graph") loadGraph(); });
-    loadWorld();
-    loadAgents();
-    if (state.page === "events") loadEvents();
     if (state.page === "report") loadReport();
     if (state.page === "dashboard") loadTuning();
     if (state.page === "perception") loadPerception();
@@ -226,6 +291,7 @@
       if (!state.selectedWorldId && state.worlds.length > 0) {
         const running = state.worlds.find((w) => w.status === "running");
         state.selectedWorldId = running?.worldId || state.worlds[0].worldId || "";
+        requestSnapshot();
       }
     } catch {
       state.worlds = [];
@@ -234,23 +300,38 @@
     render();
   }
 
-  async function loadEvents() {
+  async function fetchEvents(before) {
     const params = new URLSearchParams({ limit: "200" });
     if (state.eventTypeFilter) params.set("type", state.eventTypeFilter);
     if (state.eventAgentFilter) params.set("agent", state.eventAgentFilter);
-    if (state.selectedWorldId) params.set("worldId", state.selectedWorldId);
-    const data = await api("/events?" + params);
-    state.events = data.events || [];
+    if (before !== undefined) params.set("before", before);
+    const data = await api(withWorld("/events?" + params));
+    const events = data.events || [];
+    return { events, more: data.total > events.length };
+  }
+
+  let eventsRequest = 0;
+
+  async function loadEvents() {
+    const request = ++eventsRequest;
+    const { events, more } = await fetchEvents();
+    if (request !== eventsRequest) return;
+    // Those that came in after the server answered.
+    const newest = events.reduce((max, event) => Math.max(max, event.seq), -1);
+    state.events = [...state.events.filter((event) => event.seq > newest && matchesFilters(event)), ...events];
+    state.moreEvents = more;
+    state.firstRow.events = 0;
     sortEventsNewestFirst(state.events);
     render();
   }
 
-  async function loadWorld() {
-    const data = await api(withWorld("/world"));
-    if (!data.error) {
-      state.world = data;
-    }
-    render();
+  async function loadOlderEvents() {
+    const request = ++eventsRequest;
+    const oldest = state.events.reduce((min, event) => Math.min(min, event.seq), Infinity);
+    const { events, more } = await fetchEvents(oldest);
+    if (request !== eventsRequest) return;
+    state.events.push(...events);
+    state.moreEvents = more;
   }
 
   async function loadAgents() {
@@ -312,9 +393,11 @@
   function navigate(page, detail) {
     state.page = page;
     state.agentDetailId = detail || null;
+    state.firstRow = {};
     render();
 
     // Load data for specific pages
+    if (page === "agents") loadAgents();
     if (page === "events") loadEvents();
     if (page === "graph") loadGraph();
     if (page === "report") loadReport();
@@ -330,8 +413,7 @@
     if (!state.capabilities?.stores?.graph?.connected) return;
     const data = await api(withWorld("/graph"));
     state.graph = data;
-    render();
-    renderGraph();
+    render({ redraw: true });
   }
 
   function renderGraph() {
@@ -501,7 +583,21 @@
   }
 
   // ── Render ─────────────────────────────────────────────────────────
-  function render() {
+  let scheduled = false;
+  let redrawCharts = false;
+
+  /** Asks for the page to be drawn at the next frame, once however often it is asked. */
+  function render({ redraw = false } = {}) {
+    redrawCharts ||= redraw;
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      paint();
+    });
+  }
+
+  function paint() {
     const app = document.getElementById("app");
     if (state.needsToken) {
       // Later renders must not wipe what the user is typing.
@@ -510,64 +606,121 @@
       attachTokenForm();
       return;
     }
-    app.innerHTML = `
-      <div class="app">
-        ${renderSidebar()}
-        <div class="main">
-          ${renderPage()}
+    if (!document.getElementById("page")) {
+      app.innerHTML = `
+        <div class="app">
+          <div class="sidebar">
+            <div class="sidebar-header"><span class="logo">&#x1F30D;</span> WorldSim Studio</div>
+            <div class="sidebar-nav" id="nav"></div>
+            <div class="sidebar-status">
+              <div style="margin-bottom:8px" id="worlds"></div>
+              <div id="status"></div>
+            </div>
+          </div>
+          <div class="main" id="page"></div>
         </div>
-      </div>
-    `;
-    attachHandlers();
-
-    // Redraw canvases after render if on those pages
-    if (state.page === "graph" && state.graph) {
-      setTimeout(renderGraph, 20);
+      `;
     }
-    if (state.page === "report" && state.report) {
-      setTimeout(() => { drawMoodHeatmap(); drawEnergyChart(); drawActionBars(); }, 20);
+    if (setPart("nav", renderNav())) attachNav(document.getElementById("nav"));
+    if (setPart("worlds", renderWorldSelector())) {
+      document.getElementById("world-selector").addEventListener("change", (event) => selectWorld(event.target.value));
+    }
+    setPart("status", renderStatus());
+
+    const typed = typedText();
+    const changed = setPart("page", renderPage());
+    if (changed) {
+      if (paintedPage === state.page) restoreText(typed);
+      else document.getElementById("page").scrollTop = 0;
+      attachHandlers();
+    }
+    if (changed || redrawCharts) drawCharts();
+    paintedPage = state.page;
+    redrawCharts = false;
+  }
+
+  let paintedPage = null;
+  const painted = {};
+
+  /** Replaces a part of the page, only if it is different. */
+  function setPart(id, html) {
+    if (painted[id] === html) return false;
+    painted[id] = html;
+    document.getElementById(id).innerHTML = html;
+    return true;
+  }
+
+  function typedText() {
+    const inputs = [...document.querySelectorAll("#page input[id]")].filter((input) => input.type !== "file");
+    return inputs
+      .filter((input) => input.value !== input.defaultValue || input === document.activeElement)
+      .map((input) => ({
+        id: input.id,
+        value: input.value,
+        focus: input === document.activeElement ? [input.selectionStart, input.selectionEnd] : null,
+      }));
+  }
+
+  function restoreText(typed) {
+    for (const { id, value, focus } of typed) {
+      const input = document.getElementById(id);
+      if (!input) continue;
+      input.value = value;
+      if (focus) {
+        input.focus();
+        input.setSelectionRange(...focus);
+      }
     }
   }
 
-  function renderSidebar() {
+  function drawCharts() {
+    if (state.page === "graph") renderGraph();
+    if (state.page !== "report" || !state.report) return;
+    if (state.reportSubTab === "overview") {
+      drawMoodHeatmap();
+      drawEnergyChart();
+      drawActionBars();
+    }
+    if (state.reportSubTab === "network") drawNetworkViews();
+    if (state.reportSubTab === "dialogue") drawDialogueViews();
+    if (state.reportSubTab === "archetypes") drawArchetypeViews();
+  }
+
+  function renderNav() {
     const cap = state.capabilities;
     const hasGraph = cap?.stores?.graph?.connected;
     const hasPersistence = cap?.stores?.persistence?.connected;
     const hasVector = cap?.stores?.vector?.connected;
-
-    const connStatus = state.connected ? "Connected" : "Disconnected";
-    const worldStatus = state.world?.status ?? "unknown";
-
     return `
-      <div class="sidebar">
-        <div class="sidebar-header">
-          <span class="logo">&#x1F30D;</span> WorldSim Studio
-        </div>
-        <div class="sidebar-nav">
-          ${navItem("dashboard", "Dashboard")}
-          ${navItem("agents", "Agents")}
-          ${navItem("events", "Event Log")}
-          ${navItem("perception", "Perception")}
-          ${navItem("graph", "Relationships", !hasGraph)}
-          ${navItem("scenarios", "Scenarios")}
-          ${navItem("report", "Report")}
-          ${navItem("worlds", "World Runs")}
-          ${navItem("conversations", "Conversations", !hasPersistence)}
-          ${navItem("search", "Semantic Search", !hasVector)}
-          ${navItem("setup", "Store Setup")}
-        </div>
-        <div class="sidebar-status">
-          <div style="margin-bottom:8px">
-            <select id="world-selector" class="filter-select" style="width:100%">
-              <option value="">All worlds</option>
-              ${state.worlds.map((w) => `<option value="${esc(w.worldId)}" ${state.selectedWorldId === w.worldId ? "selected" : ""}>${esc(w.worldId)} (${esc(w.status)})</option>`).join("")}
-            </select>
-          </div>
-          <div>WS: ${connStatus}</div>
-          <div>World: <span class="status status-${worldStatus}">${worldStatus}</span></div>
-          ${state.world ? `<div>Tick: ${state.world.tick ?? 0}</div>` : ""}
-        </div>
-      </div>
+      ${navItem("dashboard", "Dashboard")}
+      ${navItem("agents", "Agents")}
+      ${navItem("events", "Event Log")}
+      ${navItem("perception", "Perception")}
+      ${navItem("graph", "Relationships", !hasGraph)}
+      ${navItem("scenarios", "Scenarios")}
+      ${navItem("report", "Report")}
+      ${navItem("worlds", "World Runs")}
+      ${navItem("conversations", "Conversations", !hasPersistence)}
+      ${navItem("search", "Semantic Search", !hasVector)}
+      ${navItem("setup", "Store Setup")}
+    `;
+  }
+
+  function renderWorldSelector() {
+    return `
+      <select id="world-selector" class="filter-select" style="width:100%" aria-label="World">
+        ${state.worlds.length === 0 ? '<option value="">No world yet</option>' : ""}
+        ${state.worlds.map((w) => `<option value="${esc(w.worldId)}" ${state.selectedWorldId === w.worldId ? "selected" : ""}>${esc(w.worldId)} (${esc(w.status)})</option>`).join("")}
+      </select>
+    `;
+  }
+
+  function renderStatus() {
+    const status = state.world?.status ?? "unknown";
+    return `
+      <div>WS: ${state.connected ? "Connected" : "Disconnected"}</div>
+      <div>World: <span class="status status-${status}">${status}</span></div>
+      ${state.world ? `<div>Tick: ${state.world.tick ?? 0}</div>` : ""}
     `;
   }
 
@@ -602,8 +755,8 @@
 
   function renderDashboard() {
     const w = state.world;
-    const agentCount = state.agents.length || w?.agents?.total || 0;
-    const activeCount = w?.activeAgents ?? w?.agents?.active ?? 0;
+    const agentCount = state.agents.length;
+    const activeCount = w?.activeAgents ?? 0;
     const tick = w?.tick ?? 0;
     const status = w?.status ?? "unknown";
     const eventCount = w?.eventCount ?? state.events.length;
@@ -688,7 +841,7 @@
       <div class="section-title">Agents</div>
       <div class="section-subtitle">${state.agents.length} agents registered</div>
       <div class="agent-grid">
-        ${state.agents.map((agent) => `
+        ${pageOf("agents", state.agents).map((agent) => `
           <div class="agent-card" data-agent-detail="${esc(agent.id)}">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <div class="agent-name">${esc(agent.name || agent.id)}</div>
@@ -713,7 +866,8 @@
             ${agent.profile?.profession ? `<div style="margin-top:6px;font-size:12px;color:var(--text-muted)">${esc(agent.profile.profession)}</div>` : ""}
           </div>
         `).join("")}
-        ${state.agents.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No agents registered yet.</div></div>' : ""}
+        ${renderPager("agents", state.agents.length)}
+          ${state.agents.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No agents registered yet.</div></div>' : ""}
       </div>
     `;
   }
@@ -771,12 +925,13 @@
             <span class="card-title">Memories</span>
             <span class="badge">${agentMemories.length}</span>
           </div>
-          ${agentMemories.map((m) => `
+          ${pageOf("memories", agentMemories).map((m) => `
             <div class="memory-item" data-type="${esc(m.type)}">
               <div class="memory-meta">Tick ${esc(m.tick)} &middot; ${esc(m.type)}${m.importance ? ` &middot; importance: ${esc(m.importance)}` : ""}</div>
               <div class="memory-content">${esc(m.content)}</div>
             </div>
           `).join("")}
+          ${renderPager("memories", agentMemories.length)}
           ${agentMemories.length === 0 ? "<div class='empty-state'><div class='empty-state-text'>No memories stored.</div></div>" : ""}
         </div>
       ` : ""}
@@ -787,13 +942,14 @@
             <span class="card-title">Relationships</span>
             <span class="badge">${agentRelationships.length}</span>
           </div>
-          ${agentRelationships.map((r) => `
+          ${pageOf("relationships", agentRelationships).map((r) => `
             <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
               <span>${esc(r.from === a.id ? r.to : r.from)}</span>
               <span style="color:var(--text-muted)">${esc(r.type)}</span>
               <span>strength: ${r.strength.toFixed(2)}</span>
             </div>
           `).join("")}
+          ${renderPager("relationships", agentRelationships.length)}
           ${agentRelationships.length === 0 ? "<div class='empty-state'><div class='empty-state-text'>No relationships.</div></div>" : ""}
         </div>
       ` : ""}
@@ -827,7 +983,8 @@
       </div>
       <div class="card">
         <div class="event-list">
-          ${state.events.map(renderEventRow).join("")}
+          ${pageOf("events", state.events).map(renderEventRow).join("")}
+          ${renderPager("events", state.events.length, state.moreEvents)}
           ${state.events.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No events match the current filters.</div></div>' : ""}
         </div>
       </div>
@@ -835,9 +992,9 @@
   }
 
   function renderEventRow(event) {
-    const payload = typeof event.payload === "string"
-      ? event.payload
-      : event.payload ? JSON.stringify(event.payload).slice(0, 120) : "";
+    const text = (value) => typeof value === "string" ? value : value ? JSON.stringify(value) : "";
+    const { actionType, payload: content } = event.payload || {};
+    const payload = (actionType ? `${actionType}: ${text(content)}` : text(event.payload)).slice(0, 200);
     return `
       <div class="event-row">
         <span class="event-tick">${formatSimTime(event)}</span>
@@ -938,7 +1095,7 @@
             </table></div>`}
       </div>`;
 
-    const topicsRows = (p.topics || []).map((t) => `
+    const topicsRows = pageOf("topics", p.topics || []).map((t) => `
       <tr>
         <td><code>${esc(String(t.id).slice(0, 16))}</code></td>
         <td>${esc(t.label || "")}</td>
@@ -959,14 +1116,15 @@
           : `<div style="overflow-x:auto"><table class="data-table">
               <thead><tr><th>ID</th><th>Label</th><th>Window</th><th>Participants</th><th>Stimuli</th></tr></thead>
               <tbody>${topicsRows}</tbody>
-            </table></div>`}
+            </table></div>${renderPager("topics", p.topics.length)}`}
       </div>`;
 
-    const agentOptions = (state.agents || []).map((a) =>
-      `<option value="${esc(a.id)}" ${state.perception.agentId === a.id ? "selected" : ""}>${esc(a.name || a.id)}</option>`
+    // Suggestions. Any other id can be typed.
+    const agentOptions = state.agents.slice(0, PAGE_ROWS).map((a) =>
+      `<option value="${esc(a.id)}">${esc(a.name || a.id)}</option>`
     ).join("");
 
-    const perceptsRows = (p.percepts || []).map((pp) => {
+    const perceptsRows = pageOf("percepts", p.percepts || []).map((pp) => {
       const fromLabel = pp.from?.kind && pp.from?.id ? `${esc(pp.from.kind)}:${esc(pp.from.id)}` : "?";
       const intel = pp.intelligibility != null ? (pp.intelligibility * 100).toFixed(0) + "%" : "—";
       const text = typeof pp.payload === "string"
@@ -1017,7 +1175,7 @@
               : `<div style="overflow-x:auto"><table class="data-table">
                   <thead><tr><th>Kind</th><th>Via</th><th>From</th><th>Distance</th><th>Intensity</th><th>Lang</th><th>Topic</th><th>Content</th></tr></thead>
                   <tbody>${perceptsRows}</tbody>
-                </table></div>`}
+                </table></div>${renderPager("percepts", p.percepts.length)}`}
           </div>
           <div class="card">
             <div style="font-weight:600;margin-bottom:8px">Active needs</div>
@@ -1034,10 +1192,8 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
             <label for="perception-agent" style="font-size:13px;color:var(--text-muted)">Inspect agent:</label>
-            <select id="perception-agent" class="filter-select">
-              <option value="">— select —</option>
-              ${agentOptions}
-            </select>
+            <input id="perception-agent" class="filter-input" list="perception-agents" placeholder="Agent ID" value="${esc(state.perception.agentId)}">
+            <datalist id="perception-agents">${agentOptions}</datalist>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             ${loading ? '<span style="color:var(--text-muted);font-size:12px">loading…</span>' : ""}
@@ -1105,7 +1261,7 @@
           <button class="btn btn-sm" id="worlds-refresh">Refresh</button>
         </div>
         <div class="event-list">
-          ${runs.map((r) => `
+          ${pageOf("runs", runs).map((r) => `
             <div class="event-row">
               <span class="event-type">${esc(r.worldId)}</span>
               <span class="event-agent">${esc(r.runId.slice(0, 8))}</span>
@@ -1113,6 +1269,7 @@
               <button class="btn btn-sm" data-compare-run="${esc(r.runId)}">Select</button>
             </div>
           `).join("")}
+          ${renderPager("runs", runs.length)}
           ${runs.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No run history available yet.</div></div>' : ""}
         </div>
       </div>
@@ -1288,19 +1445,7 @@
     } catch {
       state.report = null;
     }
-    render();
-    if (state.report) {
-      setTimeout(() => {
-        if (state.reportSubTab === "overview") {
-          drawMoodHeatmap();
-          drawEnergyChart();
-          drawActionBars();
-        }
-        if (state.reportSubTab === "network") drawNetworkViews();
-        if (state.reportSubTab === "dialogue") drawDialogueViews();
-        if (state.reportSubTab === "archetypes") drawArchetypeViews();
-      }, 50);
-    }
+    render({ redraw: true });
   }
 
   function renderReportPage() {
@@ -1474,7 +1619,7 @@
           ${exportButton("agents", "agents")}
         </div>
         <div class="agent-report-grid">
-          ${r.agents.filter(a => a.role !== "control").map((a) => {
+          ${pageOf("reportAgents", r.agents.filter(a => a.role !== "control")).map((a) => {
             const lastMood = a.moodTrajectory.length ? a.moodTrajectory[a.moodTrajectory.length - 1].mood : "?";
             const lastEnergy = a.energyTrajectory.length ? a.energyTrajectory[a.energyTrajectory.length - 1].energy : 0;
             return `
@@ -1495,6 +1640,7 @@
               </div>
             `;
           }).join("")}
+          ${renderPager("reportAgents", r.agents.filter(a => a.role !== "control").length)}
         </div>
       </div>
     `;
@@ -1536,13 +1682,14 @@
       <div class="card">
         <div class="card-header"><span class="card-title">Community</span></div>
         <div class="event-list">
-          ${net.communities.map((c) => `
+          ${pageOf("communities", net.communities).map((c) => `
             <div class="event-row">
               <span class="event-type">${esc(c.id)}</span>
               <span class="event-agent">${c.members.length} membri</span>
               <span class="event-payload">coesione ${c.cohesion.toFixed(3)} &middot; ${c.members.map(esc).join(", ")}</span>
             </div>
           `).join("")}
+          ${renderPager("communities", net.communities.length)}
           ${net.communities.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Nessuna community sopra la soglia.</div></div>' : ""}
         </div>
       </div>
@@ -1635,12 +1782,13 @@
       <div class="card">
         <div class="card-header"><span class="card-title">Lunghezza media messaggi</span></div>
         <div class="event-list">
-          ${d.avgMessageChars.map((m) => `
+          ${pageOf("messageChars", d.avgMessageChars).map((m) => `
             <div class="event-row">
               <span class="event-type">${esc(m.agentId)}</span>
               <span class="event-payload">avg ${m.avg.toFixed(1)} char &middot; σ ${m.stddev.toFixed(1)}</span>
             </div>
           `).join("")}
+          ${renderPager("messageChars", d.avgMessageChars.length)}
         </div>
       </div>
     `;
@@ -1700,7 +1848,7 @@
           ${exportButton("archetypes", "archetypes")}
         </div>
         <div class="agent-report-grid">
-          ${arch.perAgent.map((a) => `
+          ${pageOf("archetypes", arch.perAgent).map((a) => `
             <div class="agent-report-card">
               <div class="agent-name">${esc(a.agentId)}</div>
               <div style="margin:6px 0 8px"><span class="badge">${esc(a.archetype)}</span> <span style="color:var(--text-muted)">score ${a.score.toFixed(2)}</span></div>
@@ -1713,6 +1861,7 @@
               </div>
             </div>
           `).join("")}
+          ${renderPager("archetypes", arch.perAgent.length)}
         </div>
       </div>
 
@@ -1761,12 +1910,13 @@
         <div class="card">
           <div class="card-header"><span class="card-title">Archi per agente</span></div>
           <div class="agent-report-grid">
-            ${n.perAgentArc.map((p) => `
+            ${pageOf("agentArcs", n.perAgentArc).map((p) => `
               <div class="agent-report-card">
                 <div class="agent-name">${esc(p.agentId)}</div>
                 <div style="font-size:13px;color:var(--text-muted)">${esc(p.arc)}</div>
               </div>
             `).join("")}
+            ${renderPager("agentArcs", n.perAgentArc.length)}
           </div>
         </div>
       ` : ""}
@@ -2063,21 +2213,21 @@
   }
 
   // ── Event handlers ─────────────────────────────────────────────────
-  function attachHandlers() {
-    // Navigation
-    document.querySelectorAll("[data-nav]").forEach((el) => {
+  function attachNav(root) {
+    root.querySelectorAll("[data-nav]").forEach((el) => {
       el.addEventListener("click", () => {
         const page = el.getAttribute("data-nav");
         if (page) navigate(page);
       });
     });
+  }
 
-    const worldSelector = document.getElementById("world-selector");
-    if (worldSelector) {
-      worldSelector.addEventListener("change", () => {
-        selectWorld(worldSelector.value || "");
-      });
-    }
+  function attachHandlers() {
+    attachNav(document.getElementById("page"));
+
+    document.querySelectorAll("[data-list]").forEach((el) => {
+      el.addEventListener("click", () => turnPage(el.getAttribute("data-list"), Number(el.getAttribute("data-first"))));
+    });
 
     // Agent detail click
     document.querySelectorAll("[data-agent-detail]").forEach((el) => {
@@ -2091,7 +2241,8 @@
     const perceptionAgent = document.getElementById("perception-agent");
     if (perceptionAgent) {
       perceptionAgent.addEventListener("change", () => {
-        state.perception.agentId = perceptionAgent.value || "";
+        state.perception.agentId = perceptionAgent.value.trim();
+        state.firstRow.percepts = 0;
         loadPerception();
       });
     }
@@ -2188,17 +2339,8 @@
         const id = el.getAttribute("data-report-subtab");
         if (!id || state.reportSubTab === id) return;
         state.reportSubTab = id;
+        state.firstRow = {};
         render();
-        setTimeout(() => {
-          if (id === "overview") {
-            drawMoodHeatmap();
-            drawEnergyChart();
-            drawActionBars();
-          }
-          if (id === "network") drawNetworkViews();
-          if (id === "dialogue") drawDialogueViews();
-          if (id === "archetypes") drawArchetypeViews();
-        }, 50);
       });
     });
 
@@ -2551,8 +2693,6 @@
   // ── Init ───────────────────────────────────────────────────────────
   loadCapabilities();
   loadWorlds();
-  loadWorld();
-  loadAgents();
   loadTuning();
   setInterval(() => {
     if (state.page === "report") loadReport();

@@ -244,6 +244,8 @@ export class TickOrchestrator {
       const outcome = verdict === "approved" || verdict === "not_evaluated" ? "executed" : verdict;
       this.logEvent(`action:${outcome}`, action.agentId, {
         actionId: action.actionId,
+        actionType: action.actionType,
+        payload: action.payload,
         verdict,
         ...(reason ? { reason } : {}),
         ...(suggestion ? { suggestion } : {}),

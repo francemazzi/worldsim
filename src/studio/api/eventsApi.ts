@@ -1,17 +1,24 @@
 import { averageLatencyMs } from "../../llm/usage.js";
 import type { StudioRouter } from "../StudioRouter.js";
 import { json } from "../StudioRouter.js";
+import { numberedLog } from "../LiveUpdates.js";
 import type { WithRun } from "../withRun.js";
 import { compareTimelineMetadata } from "../../engine/IntraTickTimeline.js";
 
 export function registerEventsApi(router: StudioRouter, withRun: WithRun): void {
-  router.get("/api/events", withRun(async ({ engine }, _req, res, _params, query) => {
+  router.get("/api/events", withRun(async (run, _req, res, _params, query) => {
     const limit = Math.min(parseInt(query.limit ?? "200", 10), 1000);
     const offset = parseInt(query.offset ?? "0", 10);
     const typeFilter = query.type ?? null;
     const agentFilter = query.agent ?? null;
 
-    let events = [...engine.getEventLog()];
+    // Unlike an offset, a number still means the same event after new ones have come in.
+    const before = parseInt(query.before ?? "", 10);
+
+    let events = numberedLog(run);
+    if (!Number.isNaN(before)) {
+      events = events.filter((e) => e.seq < before);
+    }
 
     if (typeFilter) {
       events = events.filter((e) => e.type === typeFilter);
@@ -20,20 +27,23 @@ export function registerEventsApi(router: StudioRouter, withRun: WithRun): void 
       events = events.filter((e) => e.agentId === agentFilter);
     }
 
+    const total = events.length;
+    // Taken in the order they were logged, so that no event falls between two pages.
+    const end = Math.max(0, total - offset);
+    const paged = events.slice(Math.max(0, end - limit), end);
+
     // Newest first, with deterministic intra-tick ordering.
-    events.sort((a, b) => {
+    paged.sort((a, b) => {
       const tickDiff = b.tick - a.tick;
       if (tickDiff !== 0) return tickDiff;
 
       const temporal = compareTimelineMetadata(b.metadata, a.metadata);
       if (temporal !== 0) return temporal;
 
-      return b.timestamp.getTime() - a.timestamp.getTime();
+      return b.seq - a.seq;
     });
-    const total = events.length;
-    const paged = events.slice(offset, offset + limit);
 
-    json(res, { events: paged, total, limit, offset });
+    json(res, { events: paged, total, limit, offset, eventCount: run.eventCount });
   }));
 
   router.get("/api/world", withRun(async ({ engine }, _req, res) => {
