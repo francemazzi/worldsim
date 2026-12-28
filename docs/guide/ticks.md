@@ -44,30 +44,25 @@ See [Architecture](/architecture) for a deeper dive into `TickOrchestrator` and 
 
 ## Concrete example — Sun Village
 
-The `community-demo` scenario runs 8 villagers + 1 governance agent for **30 ticks**, pacing at **2 seconds per tick**:
+The [`community-demo`](https://github.com/francemazzi/worldsim/tree/main/examples/community-demo) scenario, which `npx worldsim demo` runs, has 9 villagers and 1 governance agent. It lasts **6 ticks**, with a pause of **2 seconds** after each:
 
 ```json
 {
-  "name": "Sun Village — Water Rationing",
-  "maxTicks": 30,
+  "maxTicks": 6,
   "tickIntervalMs": 2000,
-  "trigger": { "atTick": 10, "announcement": "The mayor announces water rationing…" }
+  "interventions": [
+    { "id": "rationing", "atTick": 4, "publicEvent": { "text": "The mayor announces water rationing…" } }
+  ]
 }
 ```
 
-With `iterationsPerTick: 2` on each villager, a single tick can contain up to two internal LLM reasoning steps per agent — enough to read incoming messages, check a tool (`check_weather`, `observe_environment`), decide how to react, and reply.
+With `iterationsPerTick: 2` a single tick can contain up to two internal LLM reasoning steps per agent, enough to read incoming messages, check a tool (`check_weather`, `observe_environment`), decide how to react, and reply.
 
-The scenario uses the tick counter as a **narrative timeline**:
+- **Ticks 1–3** are life in the village before the announcement.
+- **Tick 4**: the intervention is applied before the agents decide. Every villager reads the announcement in that tick, and the new rules are in force from then on.
+- **Ticks 4–6** are the reaction. At the end the command prints mood, energy, messages and tool use before and after tick 4.
 
-- **Ticks 1–9** — baseline life in the village. Paolo (the journalist) checks the weather forecast, Maria (the farmer) observes her well drying up, gossip starts spreading through Giuseppe's bakery.
-- **Tick 10** — the intervention is applied before the agents decide:
-
-  ```typescript
-  for (const intervention of scenarioInterventions(scenario)) world.intervene(intervention);
-  ```
-
-  Every villager reads the announcement in that tick, and the new rules are in force from then on.
-- **Ticks 11–30** — coalitions form, resistance emerges, Sara proposes rainwater harvesting, Padre Lorenzo mediates. Every action, every message, every mood change is stamped with the tick it happened on, which is exactly what the Studio timeline and final report replay.
+The weather is a recording of a dry week in Florence in July 2022, so every run starts from the same conditions. Add `--live-data` for the current weather. The evaluation scenario [`water-rationing`](https://github.com/francemazzi/worldsim/tree/main/evaluation/scenarios/water-rationing) has the same announcement in a run of 30 ticks.
 
 ## Concrete example — lifecycle control
 

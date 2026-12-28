@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 
@@ -10,6 +11,11 @@ export interface WeatherDataSource {
   latitude: number;
   longitude: number;
   description?: string;
+  /**
+   * A file with an answer of Open-Meteo, used instead of the network. It needs `current` and `daily`
+   * with the variables this plugin asks for.
+   */
+  recording?: string | undefined;
 }
 
 export interface NewsDataSource {
@@ -30,6 +36,8 @@ export interface RealWorldDataSources {
 
 export interface RealWorldToolsOptions {
   dataSources?: RealWorldDataSources | undefined;
+  /** Fetch the weather even when there is a recording. Default: false. */
+  live?: boolean | undefined;
 }
 
 /* ------------------------------------------------------------------ */
@@ -47,7 +55,7 @@ interface WeatherData {
   fetchedAt: number;
 }
 
-let weatherCache: WeatherData | null = null;
+const weatherCache = new Map<string, WeatherData>();
 const WEATHER_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 function weatherCodeToDescription(code: number): string {
@@ -65,18 +73,25 @@ function weatherCodeToDescription(code: number): string {
 }
 
 async function fetchWeather(source: WeatherDataSource): Promise<WeatherData> {
-  if (weatherCache && Date.now() - weatherCache.fetchedAt < WEATHER_CACHE_TTL_MS) {
-    return weatherCache;
-  }
+  if (source.recording) return parseWeather(JSON.parse(await readFile(source.recording, "utf8")));
 
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${source.latitude}&longitude=${source.longitude}&current=temperature_2m,apparent_temperature,precipitation,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=7`;
+
+  const cached = weatherCache.get(url);
+  if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) return cached;
 
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Open-Meteo API error: ${res.status}`);
   }
 
-  const data = await res.json() as {
+  const weather = parseWeather(await res.json());
+  weatherCache.set(url, weather);
+  return weather;
+}
+
+function parseWeather(answer: unknown): WeatherData {
+  const data = answer as {
     current: {
       temperature_2m: number;
       apparent_temperature: number;
@@ -100,7 +115,7 @@ async function fetchWeather(source: WeatherDataSource): Promise<WeatherData> {
     precipMm: data.daily.precipitation_sum[i] ?? 0,
   }));
 
-  weatherCache = {
+  return {
     temperature: data.current.temperature_2m,
     apparentTemperature: data.current.apparent_temperature,
     precipitationMm: data.current.precipitation,
@@ -110,8 +125,6 @@ async function fetchWeather(source: WeatherDataSource): Promise<WeatherData> {
     forecastDays,
     fetchedAt: Date.now(),
   };
-
-  return weatherCache;
 }
 
 /* ------------------------------------------------------------------ */
@@ -164,14 +177,19 @@ function deriveEnvironment(weather: WeatherData): {
 
 function buildTools(options: RealWorldToolsOptions): AgentTool[] {
   const tools: AgentTool[] = [];
-  const dataSources = options.dataSources ?? {};
+  const { weather, ...others } = options.dataSources ?? {};
+  const dataSources: RealWorldDataSources = {
+    ...others,
+    weather: weather && options.live ? { ...weather, recording: undefined } : weather,
+  };
+  const weatherEffect = dataSources.weather?.recording ? "read" : "external";
 
   // ── check_weather ──────────────────────────────────────────────
   if (dataSources.weather) {
     const weatherSource = dataSources.weather;
     tools.push({
       name: "check_weather",
-      effect: "external",
+      effect: weatherEffect,
       readOnly: true,
       description:
         "Controlla le previsioni meteo della zona. Restituisce temperatura attuale, condizioni e previsioni per i prossimi 7 giorni. Utile per capire se ci sarà siccità, pioggia, caldo estremo.",
@@ -316,7 +334,7 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
     const weatherSource = dataSources.weather;
     tools.push({
       name: "observe_environment",
-      effect: "external",
+      effect: weatherEffect,
       readOnly: true,
       description:
         "Osserva le condizioni ambientali locali: livello dell'acqua nel pozzo, stato dei raccolti, flusso del fiume, umidità del terreno. Dati basati sulle condizioni meteo reali della zona.",

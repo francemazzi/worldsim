@@ -2,24 +2,15 @@
  * Meta Ads Demo — 100 utenti reagiscono a un annuncio FitPulse Pro
  *
  * Usage:
- *   OPENAI_API_KEY=sk-... npx tsx examples/meta-ads-demo/index.ts
- *   STUDIO=1 OPENAI_API_KEY=sk-... npx tsx examples/meta-ads-demo/index.ts
+ *   OPENAI_API_KEY=sk-... npx tsx examples/meta-ads-demo/index.mts
+ *   STUDIO=1 OPENAI_API_KEY=sk-... npx tsx examples/meta-ads-demo/index.mts
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  WorldEngine,
-  ConsoleLoggerPlugin,
-  InMemoryMemoryStore,
-  InMemoryGraphStore,
-  RelationshipPlugin,
-  studioPlugin,
-} from "worldsim";
-import { reportGeneratorPlugin } from "../../src/plugins/built-in/ReportGeneratorPlugin.js";
-import { resolveLlmEnv } from "../../src/llm/resolveLlmEnv.js";
+import { compileScenario, createScenario, resolveLlmEnv, studioPlugin } from "worldsim";
 import type { ReactionArchetype, SimulationReport } from "../../src/types/ReportTypes.js";
-import { generateAgents, type MetaAdsScenarioConfig } from "./generate-agents.js";
+import { generateAgents, type MetaAdsScenarioConfig } from "./generate-agents.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -47,43 +38,42 @@ const scenario: ScenarioFile = JSON.parse(
 const llm = resolveLlmEnv();
 if (!llm) {
   console.error("Error: OPENAI_API_KEY or OPENROUTER_API_KEY is required.");
-  console.error("Usage: OPENAI_API_KEY=sk-... npx tsx examples/meta-ads-demo/index.ts");
+  console.error("Usage: OPENAI_API_KEY=sk-... npx tsx examples/meta-ads-demo/index.mts");
   process.exit(1);
 }
 
-const memoryStore = new InMemoryMemoryStore();
-const graphStore = new InMemoryGraphStore();
-
-const world = new WorldEngine({
-  worldId: scenario.name,
-  maxTicks: scenario.maxTicks,
-  tickIntervalMs: scenario.tickIntervalMs,
-  maxConcurrentAgents: scenario.engine.maxConcurrentAgents,
-  defaultActiveTickRatio: scenario.engine.defaultActiveTickRatio,
-  enableResponseCache: scenario.engine.enableResponseCache ?? true,
-  responseCacheTtl: scenario.engine.responseCacheTtl ?? 5,
-  llm: {
-    ...llm,
-    maxRetries: 3,
-    retryInitialDelayMs: 500,
-    retryMaxDelayMs: 8000,
-    retryBackoffFactor: 2,
-    maxTokens: 400,
-  },
-  lightLlm: {
-    ...llm,
-    maxTokens: 250,
-    maxRetries: 3,
-  },
-  memoryStore,
-  graphStore,
+const { name, description, maxTicks, tickIntervalMs, trigger } = scenario;
+const agents = generateAgents(scenario);
+const plan = compileScenario({
+  name,
+  description,
+  maxTicks,
+  tickIntervalMs,
+  agents,
+  interventions: [{
+    id: "ad",
+    atTick: trigger.atTick,
+    cause: "ad campaign",
+    publicEvent: { from: "meta-feed", text: trigger.announcement },
+  }],
 });
 
-world.use(ConsoleLoggerPlugin);
-world.use(new RelationshipPlugin({ graphStore }));
-
-const report = reportGeneratorPlugin({ engine: world });
-world.use(report.plugin);
+const { engine: world, getReport, memoryStore, graphStore } = createScenario(plan, {
+  ...llm,
+  maxRetries: 3,
+  retryInitialDelayMs: 500,
+  retryMaxDelayMs: 8000,
+  retryBackoffFactor: 2,
+  maxTokens: 400,
+}, {
+  engine: {
+    maxConcurrentAgents: scenario.engine.maxConcurrentAgents,
+    defaultActiveTickRatio: scenario.engine.defaultActiveTickRatio,
+    enableResponseCache: scenario.engine.enableResponseCache ?? true,
+    responseCacheTtl: scenario.engine.responseCacheTtl ?? 5,
+    lightLlm: { ...llm, maxTokens: 250, maxRetries: 3 },
+  },
+});
 
 const enableStudio = process.env.STUDIO === "1";
 if (enableStudio) {
@@ -94,28 +84,13 @@ if (enableStudio) {
       open: true,
       memoryStore,
       graphStore,
-      reportGetter: () => report.getReport(),
+      reportGetter: getReport,
     }),
   );
 }
 
-const agents = generateAgents(scenario);
-for (const agent of agents) {
-  world.addAgent(agent);
-}
-
-const triggerTick = scenario.trigger.atTick;
-const adCopy = scenario.trigger.announcement;
-
-world.intervene({
-  id: "ad",
-  atTick: triggerTick,
-  cause: "ad campaign",
-  publicEvent: { from: "meta-feed", text: adCopy },
-});
-
 console.log(`\n  Meta Ads Demo — FitPulse Pro`);
-console.log(`  ${agents.length} agents | ${scenario.maxTicks} ticks | Ad at tick ${triggerTick}`);
+console.log(`  ${agents.length} agents | ${maxTicks} ticks | Ad at tick ${trigger.atTick}`);
 console.log(`  Model: ${llm.model}`);
 if (enableStudio) {
   console.log(`  Studio dashboard: http://localhost:4400`);
@@ -126,7 +101,7 @@ const startTime = Date.now();
 await world.start();
 const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
 
-const data = report.getReport();
+const data = getReport();
 if (data) {
   printReportSummary(data, elapsedSec);
 

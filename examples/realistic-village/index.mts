@@ -16,23 +16,13 @@
  *   LLM_MODEL     default gpt-4o-mini
  *   STUDIO_PORT   default 4400
  */
-import {
-  WorldEngine,
-  ConsoleLoggerPlugin,
-  InMemoryMemoryStore,
-  InMemoryGraphStore,
-  studioPlugin,
-} from "worldsim";
-import { reportGeneratorPlugin } from "../../src/plugins/built-in/ReportGeneratorPlugin.js";
-import { readFileSync } from "node:fs";
+import { compileScenarioFile, createScenario, studioPlugin } from "worldsim";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const scenario = JSON.parse(
-  readFileSync(join(__dirname, "scenario.json"), "utf-8"),
-);
+const plan = compileScenarioFile(join(__dirname, "scenario.json"));
 
 const apiKey = process.env.OPENAI_API_KEY;
 if (!apiKey) {
@@ -45,26 +35,7 @@ const baseURL = process.env.LLM_BASE_URL ?? "https://api.openai.com/v1";
 const model = process.env.LLM_MODEL ?? "gpt-4o-mini";
 const studioPort = process.env.STUDIO_PORT ? Number(process.env.STUDIO_PORT) : 4400;
 
-const memoryStore = new InMemoryMemoryStore();
-const graphStore = new InMemoryGraphStore();
-
-const world = new WorldEngine({
-  worldId: scenario.name,
-  maxTicks: scenario.maxTicks,
-  tickIntervalMs: scenario.tickIntervalMs,
-  llm: { baseURL, apiKey, model },
-  rulesPath: {
-    json: [join(__dirname, "rules/village-rules.json")],
-  },
-  memoryStore,
-  graphStore,
-  interaction: scenario.interaction,
-});
-
-world.use(ConsoleLoggerPlugin);
-
-const report = reportGeneratorPlugin({ engine: world });
-world.use(report.plugin);
+const { engine: world, getReport, memoryStore, graphStore } = createScenario(plan, { baseURL, apiKey, model });
 
 world.use(
   studioPlugin({
@@ -73,31 +44,21 @@ world.use(
     open: true,
     memoryStore,
     graphStore,
-    reportGetter: () => report.getReport(),
+    reportGetter: getReport,
   }),
 );
 
-if (Array.isArray(scenario.entities)) {
-  for (const entity of scenario.entities) {
-    world.addEntity(entity);
-  }
-}
-
-for (const agent of scenario.agents) {
-  world.addAgent(agent);
-}
-
 console.log("\n  Borgo Realistico — Perception Demo");
 console.log(
-  `  ${scenario.agents.length} agents, ${(scenario.entities ?? []).length} entities, `
-  + `${scenario.maxTicks} ticks`,
+  `  ${plan.agents.length} agents, ${plan.entities.length} entities, `
+  + `${plan.maxTicks} ticks`,
 );
 console.log(`  Studio dashboard: http://localhost:${studioPort}`);
 console.log("  Tip: open the 'Perception' panel to see what each agent is hearing.\n");
 
 await world.start();
 
-const data = report.getReport();
+const data = getReport();
 if (data) {
   console.log(`\n${"=".repeat(60)}`);
   console.log("  PERCEPTION REPORT");

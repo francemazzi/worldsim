@@ -1,0 +1,20 @@
+{
+  "name": "One experiment",
+  "maxTicks": 3,
+  "tickIntervalMs": 0,
+  "rules": { "json": ["./one-experiment-rules.json"] },
+  "lifeSkills": ["farming"],
+  "relationshipTypes": [{ "id": "rival", "title": "Rival", "description": "They compete", "predefined": true }],
+  "initialRelationships": [{ "from": "ada", "to": "bruno", "type": "rival" }],
+  "entities": [{ "id": "stall", "kind": "venue", "state": { "price": 2, "open": true } }],
+  "trigger": { "atTick": 2, "announcement": "TRIGGER-NEWS", "addRules": ["./one-experiment-new-rules.json"] },
+  "interventions": [
+    { "id": "tip", "atTick": 3, "privateMessage": { "to": ["bruno"], "text": "PRIVATE-TIP" } },
+    { "id": "shortage", "atTick": 2, "entityState": { "stall": { "price": 4 } } },
+    { "id": "opening", "publicEvent": { "text": "OPENING" } }
+  ],
+  "agents": [
+    { "id": "ada", "role": "person", "name": "Ada", "iterationsPerTick": 1, "profile": { "personality": ["calm"], "goals": ["sell"], "location": { "current": { "latitude": 45, "longitude": 9 } } } },
+    { "id": "bruno", "role": "person", "name": "Bruno", "iterationsPerTick": 1, "profile": { "name": "Bruno", "personality": ["loud"], "goals": ["buy"] } }
+  ]
+}

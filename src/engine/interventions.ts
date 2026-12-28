@@ -24,6 +24,10 @@ const InterventionSchema = z.strictObject({
     (event) => !event.channel || !PHYSICAL_CHANNELS.has(event.channel) || event.position,
     "a sound, sight, smell or touch needs a position",
   ).optional(),
+  entityState: z.record(z.string().min(1), z.record(z.string(), z.unknown())).refine(
+    (patch) => Object.keys(patch).length > 0,
+    "it changes no entity",
+  ).optional(),
   rulesPatch: z.strictObject({
     add: z.array(RuleSchema).optional(),
     json: z.array(z.string().min(1)).optional(),
@@ -33,8 +37,9 @@ const InterventionSchema = z.strictObject({
     "it changes no rule",
   ).optional(),
 }).refine(
-  (intervention) => intervention.privateMessage || intervention.publicEvent || intervention.rulesPatch,
-  "it needs a privateMessage, a publicEvent or a rulesPatch",
+  (intervention) =>
+    intervention.privateMessage || intervention.publicEvent || intervention.entityState || intervention.rulesPatch,
+  "it needs a privateMessage, a publicEvent, an entityState or a rulesPatch",
 );
 
 /** Checks what does not depend on the world, and returns a copy. */

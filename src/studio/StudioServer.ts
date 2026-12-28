@@ -14,7 +14,7 @@ import { registerVectorApi } from "./api/vectorApi.js";
 import { registerReportApi } from "./api/reportApi.js";
 import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
-import { loadScenario } from "./ScenarioLoader.js";
+import { createScenario } from "../scenario/createScenario.js";
 import { detectCapabilities, type StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
 import { MultiWorldRegistry } from "./MultiWorldRegistry.js";
@@ -188,9 +188,9 @@ export class StudioServer {
     registerScenarioApi(
       this.router,
       () => this.scenarioPresets,
-      async (scenarioConfig, llmConfig) => {
+      async (plan, llmConfig) => {
         try {
-          const result = loadScenario(scenarioConfig, llmConfig);
+          const result = createScenario(plan, llmConfig);
           const worldId = result.engine.getContext().worldId;
           this.engine = result.engine;
           this.stores = {

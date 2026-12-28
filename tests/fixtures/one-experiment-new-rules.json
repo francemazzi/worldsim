@@ -1,0 +1,1 @@
+{ "version": "1.0", "name": "New", "rules": [{ "id": "new", "priority": 1, "scope": "all", "instruction": "NEW-RULE", "enforcement": "soft" }] }

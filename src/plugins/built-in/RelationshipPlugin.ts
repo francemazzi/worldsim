@@ -444,7 +444,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
 
   /**
    * Seeds initial relationships into the graph store.
-   * Called by ScenarioLoader after bootstrap.
+   * Called by createScenario after bootstrap.
    */
   async seedRelationships(
     initialRelationships: Array<{ from: string; to: string; type: string }>,

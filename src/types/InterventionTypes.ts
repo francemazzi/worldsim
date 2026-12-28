@@ -1,3 +1,4 @@
+import type { EntityState } from "./EntityTypes.js";
 import type { GeoLocation } from "./LocationTypes.js";
 import type { Rule } from "./RulesTypes.js";
 import type { PerceptionChannel } from "./StimulusTypes.js";
@@ -21,6 +22,12 @@ export interface WorldIntervention {
   privateMessage?: InterventionMessage | undefined;
   /** Something everybody may notice. */
   publicEvent?: InterventionEvent | undefined;
+  /**
+   * Changes the state of entities, by entity ID. The given keys replace the current ones and the
+   * others stay. No agent is told: say who knows with `publicEvent` or `privateMessage`, here or in
+   * another intervention.
+   */
+  entityState?: Record<string, EntityState> | undefined;
   /** Changes the rules in force. Their `scope` decides who gets them. */
   rulesPatch?: InterventionRulesPatch | undefined;
 }
@@ -70,5 +77,7 @@ export interface InterventionRecord {
   } | undefined;
   /** `cancelled` when a plugin's `onStimulusEmit` dropped the event. */
   publicEvent?: { text: string; recipients: string[]; cancelled: boolean } | undefined;
+  /** Only the keys that were set. */
+  entityState?: { entityId: string; before: EntityState; after: EntityState }[] | undefined;
   rulesPatch?: { added: string[]; removed: string[] } | undefined;
 }

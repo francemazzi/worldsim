@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runScenario } from "../../evaluation/run-evaluation.js";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
-import { loadScenario } from "../../src/studio/ScenarioLoader.js";
+import { loadScenario } from "../../src/scenario/createScenario.js";
 import type { InterventionRecord, WorldIntervention } from "../../src/types/InterventionTypes.js";
 import type { WorldSimPlugin } from "../../src/types/PluginTypes.js";
 import type { Rule } from "../../src/types/RulesTypes.js";

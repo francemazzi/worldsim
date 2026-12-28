@@ -176,11 +176,16 @@ export type {
   ChatHistoryPayload,
 } from "./types/ChatTypes.js";
 
-// ─── Scenario Loader ────────────────────────────────────────────────
-export { loadScenario } from "./studio/ScenarioLoader.js";
+// ─── Scenarios ──────────────────────────────────────────────────────
+export { compileScenario, compileScenarioFile, ScenarioError } from "./scenario/compileScenario.js";
+export type { CompileScenarioOptions } from "./scenario/compileScenario.js";
+export { runScenarioFile } from "./cli/runScenarioFile.js";
+export type { RunScenarioFileOptions } from "./cli/runScenarioFile.js";
+export { createScenario, loadScenario } from "./scenario/createScenario.js";
+export type { CreateScenarioOptions, ScenarioResult } from "./scenario/createScenario.js";
 export { scenarioInterventions } from "./engine/interventions.js";
 export type { ScenarioTrigger } from "./engine/interventions.js";
-export type { ScenarioConfig, ScenarioAgentConfig, ScenarioResult } from "./studio/ScenarioLoader.js";
+export type { ScenarioAgentConfig, ScenarioConfig, ScenarioPlan, ScenarioPluginPlan } from "./types/ScenarioTypes.js";
 
 // ─── Asset Types ────────────────────────────────────────────────────
 export type {

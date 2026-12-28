@@ -3,6 +3,7 @@
   "description": "Un piccolo villaggio italiano affronta una nuova politica di razionamento idrico a causa della siccità. Otto personaggi con personalità diverse reagiscono in modi differenti: chi resiste, chi collabora, chi cerca di mediare. La simulazione mostra come le dinamiche sociali si evolvono sotto pressione.",
   "maxTicks": 30,
   "tickIntervalMs": 2000,
+  "rules": { "json": ["./rules/community-rules.json"] },
   "trigger": {
     "atTick": 10,
     "addRules": ["./rules/water-rationing.json"],
