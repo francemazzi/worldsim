@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { simplePdf } from "./lib/simplePdf.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { peerDependencies } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
@@ -26,7 +27,10 @@ const FEATURES: Record<string, string[]> = {
   PgVectorStore: ["pg"],
   PgPersistenceStore: ["pg", "drizzle-orm"],
 };
-const DRIVER_SETS = [[], ["ioredis"], ["neo4j-driver"], ["pg"], ["pg", "drizzle-orm"]];
+const PDF_RULES = "Reading rules from a PDF";
+const DRIVER_SETS = [[], ["ioredis"], ["neo4j-driver"], ["pg"], ["pg", "drizzle-orm"], ["pdf-parse"]];
+/** What a first installation may take, all packages included. It was 186 MB with a PDF reader for everyone (ADR 021). */
+const MAX_INSTALLED_MB = 130;
 
 const execute = promisify(execFile);
 const workspace = realpathSync(mkdtempSync(join(tmpdir(), "worldsim-package-")));
@@ -53,16 +57,21 @@ for (const name of ${JSON.stringify(Object.keys(FEATURES))}) {
   }
 }
 const chat = async () => ({ content: JSON.stringify({ actionType: "speak", content: "Good morning" }) });
-const world = new core.WorldEngine({
+const settings = {
   worldId: "consumer",
   maxTicks: 1,
   llm: { baseURL: "http://127.0.0.1", apiKey: "none", model: "none" },
   adapterFactory: () => ({ chat, chatWithTools: chat }),
-});
+};
+const world = new core.WorldEngine(settings);
 const said = [];
 world.use({ name: "listener", version: "1.0.0", async onAgentAction(action) { said.push(action.payload); return action; } });
 world.addAgent({ id: "ada", role: "person", name: "Ada", iterationsPerTick: 1 });
-world.start().then(() => {
+const withPdf = new core.WorldEngine({ ...settings, rulesPath: { pdf: ["rules.pdf"] } });
+withPdf.start().then(
+  () => { outcomes[${JSON.stringify(PDF_RULES)}] = "created"; },
+  (error) => { outcomes[${JSON.stringify(PDF_RULES)}] = error.message; },
+).then(() => world.start()).then(() => {
   console.log(JSON.stringify({ said, federation: typeof federation.FederationBus, outcomes }));
   process.exit(0); // Drivers may already be trying to connect.
 });
@@ -78,7 +87,7 @@ async function checkRuntime(project: string, installed: string[]): Promise<void>
     };
     assert.deepEqual(result.said, ["Good morning"], `${file}: the action of the agent was lost`);
     assert.equal(result.federation, "function", `${file}: worldsim/federation did not load`);
-    for (const [feature, needs] of Object.entries(FEATURES)) {
+    for (const [feature, needs] of Object.entries({ ...FEATURES, [PDF_RULES]: ["pdf-parse"] })) {
       const missing = needs.find((name) => !installed.includes(name));
       const outcome = result.outcomes[feature];
       if (missing) assert.match(outcome!, new RegExp(`${feature} needs .*npm install ${missing}$`), file);
@@ -136,6 +145,7 @@ async function checkProject(tarball: string, drivers: string[]): Promise<void> {
     consumer(`const core = require("worldsim");\nconst federation = require("worldsim/federation");`),
   );
 
+  writeFileSync(join(project, "rules.pdf"), simplePdf("Nobody waters after sunset"));
   await run(project, "npm", [
     ...["install", "--ignore-scripts", "--prefer-offline", "--no-audit", "--no-fund", "--loglevel=error"],
     tarball,
@@ -143,6 +153,9 @@ async function checkProject(tarball: string, drivers: string[]): Promise<void> {
   ]);
   await checkRuntime(project, drivers);
   if (drivers.length === 0) {
+    const installed = Number((await run(project, "du", ["-sk", "node_modules"])).split("\t")[0]) / 1024;
+    assert.ok(installed <= MAX_INSTALLED_MB, `A first installation takes ${Math.round(installed)} MB`);
+    console.log(`Installed: ${Math.round(installed)} MB`);
     await checkTypes(project);
     assert.match(await run(project, "npx", ["--no-install", "worldsim", "--help"]), /WorldSim CLI/);
     await checkOfflineDemo(project);

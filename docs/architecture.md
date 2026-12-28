@@ -142,7 +142,7 @@ Source: [`../src/plugins/PluginRegistry.ts`](../src/plugins/PluginRegistry.ts)
 Rules are loaded at bootstrap by [`RulesLoader`](../src/rules/RulesLoader.ts) from two sources:
 
 - **JSON files** — parsed by `JsonRulesParser`, validated against a Zod schema (`RulesSchema`).
-- **PDF files** — text-extracted by `PdfRulesParser`, then structured into rules via an LLM call.
+- **PDF files** — text-extracted by `PdfRulesParser`, then structured into rules via an LLM call. It needs the optional package `pdf-parse`: `npm install pdf-parse`.
 
 Each `Rule` has:
 

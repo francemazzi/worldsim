@@ -60,6 +60,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Changed
 
+- **Breaking:** `pdf-parse` is an optional peer dependency. Worlds with rules in PDF files need
+  `npm install pdf-parse`, and the error says so. A first installation takes 102 MB instead of 186
+  ([#69](https://github.com/francemazzi/worldsim/issues/69)).
 - Messages to other worlds leave at the end of the tick. A tick that fails sends none
   ([#70](https://github.com/francemazzi/worldsim/issues/70)).
 - **Breaking:** what agents say and do during a tick is noticed in the next one, in every mode, and each

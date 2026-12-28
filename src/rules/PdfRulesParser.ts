@@ -1,5 +1,5 @@
 import { worldNow } from "../engine/worldScope.js";
-import { PDFParse } from "pdf-parse";
+import { loadOptionalDriver } from "../stores/optionalDriver.js";
 import { readFile } from "node:fs/promises";
 import { RuleSchema } from "./RulesSchema.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
@@ -21,6 +21,7 @@ export async function parsePdfRules(
   filePath: string,
   llm: LLMAdapter,
 ): Promise<RuleSet> {
+  const { PDFParse } = loadOptionalDriver<typeof import("pdf-parse")>("pdf-parse", "Reading rules from a PDF");
   const buffer = await readFile(filePath);
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
   const textResult = await parser.getText();
