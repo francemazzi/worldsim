@@ -26,6 +26,8 @@ export interface StudioRun {
   startedAt: string;
   stoppedAt?: string;
   tick: number;
+  /** Events logged so far. The engine keeps only the last of them. */
+  eventCount: number;
   reportGetter?: (() => SimulationReport | null) | undefined;
   finalReport?: SimulationReport | undefined;
   topics?: TopicInsight[] | undefined;
@@ -51,6 +53,7 @@ export class MultiWorldRegistry {
       status: "running",
       startedAt: new Date().toISOString(),
       tick: tickCount,
+      eventCount: engine.getEventLog().length,
       reportGetter,
     };
     this.runsById.set(run.runId, run);

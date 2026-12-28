@@ -18,6 +18,7 @@ import { createScenario } from "../scenario/createScenario.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
 import { MultiWorldRegistry, type StudioRun } from "./MultiWorldRegistry.js";
+import { forPage, LiveUpdates, numberedLog } from "./LiveUpdates.js";
 import { withRun } from "./withRun.js";
 import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
 import type { WorldEngine } from "../engine/WorldEngine.js";
@@ -64,6 +65,7 @@ export class StudioServer {
   private uiDir: string;
   private scenarioPresets: ScenarioPreset[];
   private worldRegistry: MultiWorldRegistry;
+  private readonly live = new Map<StudioRun, LiveUpdates>();
   private access: ServerAccess;
 
   constructor(options: ServerAccessOptions & {
@@ -129,22 +131,13 @@ export class StudioServer {
   private addRun(engine: WorldEngine, stores: StoreRefs, reportGetter?: () => SimulationReport | null): StudioRun {
     const run = this.worldRegistry.registerRun(engine, stores, reportGetter);
     this.io.emit("world:status", { worldId: run.worldId, status: "running" });
-    engine.on("tick", (tick) => {
-      const statuses = Object.values(engine.getAgentStatuses());
-      run.tick = tick;
-      this.io.emit("world:tick", {
-        worldId: run.worldId,
-        tick,
-        activeAgents: statuses.filter((status) => status === "running" || status === "idle").length,
-        totalAgents: statuses.length,
-        timestamp: new Date().toISOString(),
-      });
-    });
+    this.live.set(run, new LiveUpdates(run, (update) => this.io.emit("world:update", update)));
     return run;
   }
 
   private stop(run: StudioRun): void {
     this.worldRegistry.stopRun(run);
+    this.live.get(run)?.flush();
     this.io.emit("world:status", { worldId: run.worldId, status: "stopped" });
   }
 
@@ -265,7 +258,7 @@ export class StudioServer {
       const fail = (message: string): void => { socket.emit("error", { message }); };
       const sendSnapshot = (worldId?: string): void => {
         const run = this.worldRegistry.resolve({ worldId });
-        if (run) socket.emit("world:snapshot", this.buildSnapshot(run.engine));
+        if (run) socket.emit("world:snapshot", this.buildSnapshot(run));
         else if (worldId !== undefined) fail(`Unknown world "${worldId}"`);
       };
       const command = (worldId: string | undefined, act: (engine: WorldEngine) => void): void => {
@@ -297,7 +290,8 @@ export class StudioServer {
     });
   }
 
-  private buildSnapshot(engine: WorldEngine): WorldSnapshot {
+  private buildSnapshot(run: StudioRun): WorldSnapshot {
+    const { engine } = run;
     const ctx = engine.getContext();
     const statuses = engine.getAgentStatuses();
     const agents: AgentSnapshot[] = Object.entries(statuses).map(([id, status]) => {
@@ -323,7 +317,9 @@ export class StudioServer {
       status: engine.getStatus(),
       tick: ctx.tickCount,
       agents,
-      recentEvents: [...engine.getEventLog()].slice(-100),
+      recentEvents: numberedLog(run).slice(-100).map(forPage),
+      runId: run.runId,
+      eventCount: run.eventCount,
       timestamp: new Date().toISOString(),
     };
   }

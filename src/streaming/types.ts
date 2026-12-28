@@ -10,6 +10,9 @@ export interface ServerToClientEvents {
   /** Emitted at each world tick with summary info. */
   "world:tick": (data: TickEvent) => void;
 
+  /** Studio only: everything a world logged in one frame, in place of one message for each event. */
+  "world:update": (data: WorldUpdate) => void;
+
   /** Emitted when the world status changes (running, paused, stopped). */
   "world:status": (data: { worldId?: string; status: WorldStatus }) => void;
 
@@ -106,6 +109,24 @@ export interface TickEvent {
   timestamp: string;
 }
 
+/** `seq` counts the events of a run from 0, so a client can tell a gap or a repetition. */
+export type NumberedEvent = WorldEvent & { seq: number };
+
+export interface WorldUpdate {
+  worldId: string;
+  runId: string;
+  status: WorldStatus;
+  tick: number;
+  activeAgents: number;
+  totalAgents: number;
+  /** Events the run has logged so far, these included. */
+  eventCount: number;
+  events: NumberedEvent[];
+  /** The agents that were paused, resumed or stopped. */
+  statuses: Record<string, AgentStatus>;
+  timestamp: string;
+}
+
 export interface AgentActionEvent {
   worldId?: string;
   agentId: string;
@@ -155,6 +176,10 @@ export interface WorldSnapshot {
   tick: number;
   agents: AgentSnapshot[];
   recentEvents: WorldEvent[];
+  /** Studio only. Its `recentEvents` carry their `seq`. */
+  runId?: string;
+  /** Studio only: events the run has logged so far. */
+  eventCount?: number;
   timestamp: string;
 }
 
