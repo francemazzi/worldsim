@@ -229,8 +229,9 @@ speech had little room to change. The judge is also model B, the same in every w
 as a measure after a trial of two runs had no violations. The provider gets no seed, so the runs cannot be
 repeated word for word. Parts of the prompts are in Italian until 2.0.
 
-[Every action, with the setup of its run](../docs/public/emergence-balanced.json). The chart of July 2026 in the
-main README is older: one run for each world, a shock that was not applied, and fixed roles.
+[Every action, with the setup of its run](../docs/public/emergence-balanced.json). The first chart, of
+July 2026, had one run for each world, a shock that was not applied, and fixed roles. Its files stay in
+`docs/public/` (`emergence-m2-example`, `emergence-study-overview`) because the README of the versions already on npm shows them.
 
 ## Evaluation Workflow
 

@@ -151,33 +151,32 @@ WorldSim is good for exploring what could happen and for finding reactions you h
 
 ## Experiment: does the model change the village?
 
-The same four villagers, with the same rules, run in three worlds. In each one the language model is assigned differently. The idea comes from [Emergence World](https://arxiv.org/abs/2606.08367) (Akkil et al., 2026).
+The same four villagers live under the same rules, and halfway through a shortage is announced. Only the language model behind each of them changes: everyone on model A, everyone on model B, or two on each, in all six ways. The idea comes from [Emergence World](https://arxiv.org/abs/2606.08367) (Akkil et al., 2026).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/emergence-study-overview.png" alt="One village in three worlds: all agents on model A, all on model B, and two for each model. The results are then compared." width="100%">
+  <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/emergence-balanced-overview.png" alt="One village on two models: all agents on model A, all on model B, and two for each model in all six ways. Each model is then compared with itself, alone and in company." width="100%">
 </p>
 
 <details>
 <summary><b>First result and its limits</b></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/emergence-m2-example.png" alt="Actions marked as violations by the governance agent over 8 ticks, in the three worlds" width="100%">
+  <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/emergence-balanced.png" alt="People who speak and actions judged as violations over 8 ticks, in worlds with one model and with two. Nobody speaks before the shortage is announced, and almost everybody does after." width="100%">
 </p>
 
-This chart is an illustration and supports no conclusion about the models:
+- **The announcement changes what the villagers do.** After it they speak in 92–95% of their turns. In the runs without it, in 0–2%.
+- **Living with the other model makes no visible difference.** The changes are as large as those between one repetition and the next.
+- **Nobody broke a rule**, so the study says nothing about violations.
 
-- it shows one run for each world, with 4 villagers and 8 ticks;
-- the planned resource shock was recorded but not applied. Version 1.7 fixed this, and the chart has not been run again yet ([issue 64](https://github.com/francemazzi/worldsim/issues/64));
-- in the mixed world each model always had the same roles ([issue 10](https://github.com/francemazzi/worldsim/issues/10)).
+This is an illustration, with 24 runs with the announcement and 8 without, 4 villagers, 8 ticks and two small models on one computer. It supports no conclusion about models in general. [Method, numbers and all the limits](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-emergence-study).
 
-To run it again, from a clone of the repository:
+To draw the charts again from the saved data, from a clone of the repository and without a key:
 
 ```bash
-npm run emergence:chart          # new run, needs OPENROUTER_API_KEY
-npm run emergence:chart:render   # draws the saved data, no key needed
+npm run emergence:chart:render
 ```
 
-[Data](https://github.com/francemazzi/worldsim/blob/main/docs/public/emergence-m2-example.json) · [Setup](https://francemazzi.github.io/worldsim/guide/getting-started#emergence-style-cross-vendor-integration-test)
+[Data](https://github.com/francemazzi/worldsim/blob/main/docs/public/emergence-balanced.json) · [Run it with your models](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-emergence-study)
 
 </details>
 
