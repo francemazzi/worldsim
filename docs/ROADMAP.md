@@ -37,6 +37,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-024 | Relationship decay that depends only on time | [issue 36](https://github.com/francemazzi/worldsim/issues/36) | — | S | done | Any update pattern gives the same strength and removes an edge at the same tick |
 | RM-025 | Strongest relationships first, in every store | [issue 35](https://github.com/francemazzi/worldsim/issues/35) | — | S | done | One contract test passes in memory and on Neo4j, and a limit always keeps the strongest contacts |
 | RM-026 | Stored knowledge reaches the prompt | [issue 38](https://github.com/francemazzi/worldsim/issues/38) | — | S | done | A mock model sees the knowledge of its own world, and failed writes are logged |
+| RM-027 | LLM settings that belong to each agent | [issue 30](https://github.com/francemazzi/worldsim/issues/30) | — | S | done | Requests carry the settings of their agent in any creation order, over one client per endpoint and credential |
 
 **Version 2.0** contains, as decided so far:
 

@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Every agent uses its own LLM settings. Agents on the same endpoint and model shared the
+  adapter of the first one, with its temperature, `maxTokens` and retries. An agent with
+  its own `llm` keeps the world's `headers` when it uses the same endpoint. `maxRetries` is
+  the real limit: the OpenAI client retried on its own as well
+  ([#30](https://github.com/francemazzi/worldsim/issues/30)).
 - Consolidated knowledge reaches the agent's prompt. It was stored, but never loaded for
   the world being simulated. `BrainMemory.save()` and `saveBatch()` return which writes
   failed, and the event log gets `memory:write-failed` or `memory:projection-failed`
