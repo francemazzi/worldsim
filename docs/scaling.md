@@ -125,7 +125,7 @@ engine.addAgent({
 Key features:
 - **Relationship decay** — strength decreases by `decayRate` (default 0.01) per tick of no interaction.
 - **Pruning** — relationships below `minStrength` (default 0.05) are removed.
-- **Batch processing** — decay and pruning run in a single pass for all active agents each tick.
+- **Batch processing** — decay and pruning run in a single pass each tick, for inactive agents too, and handle each relationship once.
 - **Per-tick cache** — neighbor lookups are cached and reset each tick to avoid redundant graph queries.
 
 ---

@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   then keywords, and `NeedsSatisfierPlugin` reads tool results too. Sleep no longer
   raises the base recovery rate of fatigue at every tick
   ([#28](https://github.com/francemazzi/worldsim/issues/28)).
+- Relationships decay by the time that has passed, whatever the number of updates. The
+  whole time since the last contact was subtracted again at every tick, and twice when
+  both agents were active, so relationships last longer than before. They now age for
+  inactive agents too. Custom graph stores must save the new field
+  `Relationship.lastDecay` ([#36](https://github.com/francemazzi/worldsim/issues/36)).
 
 ## [1.7.0] - 2026-12-26
 

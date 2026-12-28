@@ -204,9 +204,9 @@ export class TickOrchestrator {
       }
     }
 
-    // Batch decay/prune relationships for all active agents (single pass)
+    // Every agent, active or not: relationships age with the world.
     if (this.runtime.config.graphStore) {
-      const agentIds = activePersonAgents.map((a) => a.id);
+      const agentIds = this.runtime.personAgents.map((a) => a.id);
       await this.runtime.neighborhoodManager.decayAndPruneBatch(
         agentIds,
         tick,

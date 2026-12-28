@@ -39,7 +39,7 @@ Each tick in [`TickOrchestrator.executeTick()`](../src/engine/internal/TickOrche
 3. **Reset per-tick state** — token budget counters, stale conversations, neighborhood cache.
 4. **Filter active person agents** — skips non-running agents, always includes agents with pending messages, applies `defaultActiveTickRatio` via `ActivityScheduler` for agents without their own schedule. Sorts by pending message count (more messages = higher priority).
 5. **Execute person agents** — wraps each agent's `tick()` call in a task and passes all tasks to `BatchExecutor.executeSettled()` for concurrency-limited parallel execution. Failed agents are logged, not fatal.
-6. **Batch decay/prune relationships** via `NeighborhoodManager` for all active agents.
+6. **Batch decay/prune relationships** via `NeighborhoodManager` for all agents, active or not.
 7. **ControlAgent evaluation** — if control agents exist and there were actions, each active `ControlAgent` evaluates the collected actions (subject to `controlSamplingRate`). Each action has an `actionId`, and one outcome is logged for it: `action:executed` (verdict `approved`, or `not_evaluated` when nobody was asked), `action:warned`, `action:blocked` or `action:undecided` (asked, without a usable answer). With several control agents the strictest verdict is logged. In [`enforce` mode](./guide/creating-scenarios.md#governance-watch-or-decide) this step is empty: `GovernanceGate` judges each action inside step 5, before it takes effect.
 8. **Run action plugin hooks** — calls `onAgentActionsBatch` for batch plugins, `onAgentAction` for per-action plugins.
 9. **Tick control agents** — each active `ControlAgent` runs its own `tick()` for autonomous governance actions.

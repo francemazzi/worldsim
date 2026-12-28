@@ -34,6 +34,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, OQ-005 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
 | RM-009 | Safe pause, resume and failure | AUD-021, AUD-022 | — | S | todo | Only one tick loop can exist; a failed run ends in a clear state and still runs its cleanup |
 | RM-023 | Needs change once per event | [issue 28](https://github.com/francemazzi/worldsim/issues/28) | — | S | done | One action satisfies a need once, and ten ticks of sleep leave the base rates unchanged |
+| RM-024 | Relationship decay that depends only on time | [issue 36](https://github.com/francemazzi/worldsim/issues/36) | — | S | done | Any update pattern gives the same strength and removes an edge at the same tick |
 
 **Version 2.0** contains, as decided so far:
 
