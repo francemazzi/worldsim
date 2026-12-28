@@ -25,6 +25,7 @@ The one place to look up what is decided, what is proposed and what is still ope
 | [015](./adr/015-quality-gates-and-releases.md) | Quality gates and releases | **Accepted** | RM-002, RM-017 |
 | [016](./adr/016-trust-boundaries.md) | Trust boundaries | **Accepted** | RM-003 |
 | [017](./adr/017-simulated-clock.md) | How long a tick lasts | **Accepted** | RM-063 |
+| [018](./adr/018-short-api.md) | A short API for running and comparing worlds | **Accepted** | RM-068 |
 
 Proposed means written up with a recommendation and waiting for the maintainer.
 
@@ -48,6 +49,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-014 | 2026-12-28 | What does not break existing worlds ships in 1.9: the simulated clock, the run journal, the economy plugin and beliefs. What depends on two-phase delivery waits for 2.0, as D-004 and D-009 say | Issues [29](https://github.com/francemazzi/worldsim/issues/29), [51](https://github.com/francemazzi/worldsim/issues/51), [66](https://github.com/francemazzi/worldsim/issues/66), [50](https://github.com/francemazzi/worldsim/issues/50) |
 | D-015 | 2026-12-28 | The cross-vendor chart stays, with a note that its shock was not applied and no conclusion, until it is run again (was OQ-005). No experiment with a paid model starts before the maintainer sets a budget | Issues [64](https://github.com/francemazzi/worldsim/issues/64), [10](https://github.com/francemazzi/worldsim/issues/10) |
 | D-016 | 2026-12-28 | A run is resumed, repeated or forked by running it again from its start with recorded answers. There is no saved state: plugins need no code to save themselves, and a wrong repetition is found instead of loaded. The price is that resuming takes longer as the run grows (OQ-009). Chosen by the coding agent, as in D-013 | [ADR 009](./adr/009-reproducible-runs.md), issues [54](https://github.com/francemazzi/worldsim/issues/54), [55](https://github.com/francemazzi/worldsim/issues/55), [56](https://github.com/francemazzi/worldsim/issues/56) |
+| D-017 | 2026-12-28 | ADR 018 is accepted: `run(n)` means n more ticks, and the seed does not cover what a model answers. The maintainer asked the coding agent to choose on their behalf | Issue [67](https://github.com/francemazzi/worldsim/issues/67) |
 
 ## Open questions
 

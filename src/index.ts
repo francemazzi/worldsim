@@ -436,3 +436,11 @@ export { RedisFederationTransport } from "./federation/RedisFederationTransport.
 export { FederationPlugin } from "./plugins/built-in/FederationPlugin.js";
 export type { FederationPluginOptions } from "./plugins/built-in/FederationPlugin.js";
 export type { CrossWorldMessageDirection } from "./types/PluginTypes.js";
+
+// Short API
+export { createWorld } from "./api/createWorld.js";
+export { createExperiment } from "./api/createExperiment.js";
+export type {
+  BuiltInScenario, CreateExperimentOptions, CreateWorldOptions, Experiment, ExperimentDesign, ExperimentResult, ExperimentRun,
+  ForkOptions, World, WorldChange,
+} from "./types/WorldApiTypes.js";
