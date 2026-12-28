@@ -67,6 +67,31 @@ Each tick in [`TickOrchestrator.executeTick()`](../src/engine/internal/TickOrche
 - Tools are injected by the bootstrapper from the `PluginRegistry`. Agents can be given access to all tools or a specific subset via `toolNames` in their config.
 - Supports a "light" LLM tier (`llmTier: "light"`) for cheaper agents that use a secondary model.
 
+#### What agents think of each other
+
+With a `graphStore`, each agent has separate relationships towards the others, each with a strength from 0 to 1. The amounts are modelling assumptions, exported as `RELATIONSHIP_EVIDENCE`.
+
+| Relationship | Meaning | Changes when | Amount |
+|---|---|---|---|
+| `knows` | Familiarity | The agent heard and understood the other, once per tick | +0.1 |
+| `trusts` | Trust | The other answered something the agent had said, once per tick | +0.1 |
+| `trusts` | Trust | A claim of the other proved true, or false | +0.1, or -0.2 |
+| `agrees` | Agreement | The two agreed, or disagreed | +0.1, or -0.1 |
+
+The engine records the first two. In perception mode it counts the speech that the agent attended to, and an answer is speech whose `inResponseTo` is something the agent said. When the model names no `inResponseTo`, the engine uses the percept with the highest attention score. Without perception, an answer comes from an agent that had received the message and names this one as `target`.
+
+Whether a claim is true, or two agents agree, is not something the engine reads in the text. A plugin or your application reports it:
+
+```ts
+import { InMemoryGraphStore, recordRelationshipEvidence } from "worldsim";
+
+const graphStore = new InMemoryGraphStore();
+// Bruno finds out that what Ada told him was false: he trusts her less, and knows her as before.
+await recordRelationshipEvidence(graphStore, [
+  { from: "bruno", to: "ada", kind: "contradicted", tick: 12 },
+]);
+```
+
 ### ControlAgent
 
 `ControlAgent` (in [`../src/agents/ControlAgent.ts`](../src/agents/ControlAgent.ts)) extends `BaseAgent` with governance responsibilities:

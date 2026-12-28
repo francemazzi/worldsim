@@ -277,6 +277,12 @@ export { LocationIndex } from "./location/LocationIndex.js";
 export type { NearbyResult } from "./location/LocationIndex.js";
 export { ConversationManager } from "./messaging/ConversationManager.js";
 export type { CanSpeakResult, StartCallOptions } from "./messaging/ConversationManager.js";
+export {
+  RELATIONSHIP_EVIDENCE,
+  migrateExposureTrust,
+  recordRelationshipEvidence,
+} from "./graph/relationshipEvidence.js";
+export type { RelationshipEvidence, RelationshipEvidenceKind } from "./graph/relationshipEvidence.js";
 export { NeighborhoodManager } from "./graph/NeighborhoodManager.js";
 export type { NeighborhoodConfig } from "./graph/NeighborhoodManager.js";
 export type {

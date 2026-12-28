@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `recordRelationshipEvidence()` changes trust when a claim proves true or false, and the new
+  `agrees` relationship when two agents agree or not. `migrateExposureTrust()` lowers the trust
+  that grew only by listening ([#37](https://github.com/francemazzi/worldsim/issues/37)).
 - `scoped({ worldId, runId })` on every store gives a view with the data of one world or run,
   so that several can share a database. In Redis, Neo4j and pgvector, `clearScope()` deletes it
   ([#39](https://github.com/francemazzi/worldsim/issues/39)).
@@ -27,6 +30,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Hearing someone raises only familiarity (`knows`). Trust (`trusts`) grows when the other
+  answers. In perception mode only speech that the agent attended to and understood counts
+  ([#37](https://github.com/francemazzi/worldsim/issues/37)).
 - The LangGraph graph is compiled once instead of at each iteration, and agents without tools
   no longer use it ([#34](https://github.com/francemazzi/worldsim/issues/34)).
 - Delivered messages, their metadata and stimulus payloads are immutable, and a message to
