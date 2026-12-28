@@ -1,5 +1,6 @@
 import mitt, { type Emitter } from "mitt";
-import { isPrivateMessage, type Message } from "./Message.js";
+import { frozenCopy } from "../agents/internal/cloneState.js";
+import { isPrivateMessage, type Message, type MessageMetadata } from "./Message.js";
 import {
   isExternal,
   stripLocalPrefix,
@@ -8,7 +9,6 @@ import {
   compareTimelineMetadata,
   IntraTickTimeline,
 } from "../engine/IntraTickTimeline.js";
-import type { TimelineMetadata } from "../types/TimelineTypes.js";
 
 type BusEvents = {
   message: Message;
@@ -125,7 +125,7 @@ export class MessageBus {
       }
     }
 
-    message = this.ensureTimelineMetadata(message);
+    message = Object.freeze({ ...message, metadata: this.sharedMetadata(message.metadata) });
 
     const msgs = this.tickMessages.get(this._currentTick);
     if (msgs) {
@@ -226,12 +226,20 @@ export class MessageBus {
   }
 
   /**
-   * Publishes a message to a specific set of recipients.
-   * Creates one message per recipient with the same content.
+   * Publishes a message to a specific set of recipients. The messages differ
+   * only in `to`: content and metadata are one record, shared and immutable.
+   *
+   * @param projections What a recipient reads instead of `message.content`,
+   *   when it is not admitted to all of it.
    */
-  publishToGroup(message: Omit<Message, "to">, recipientIds: string[]): void {
-    for (const recipientId of recipientIds) {
-      this.publish({ ...message, to: recipientId });
+  publishToGroup(
+    message: Omit<Message, "to">,
+    recipientIds: string[],
+    projections?: ReadonlyMap<string, string>,
+  ): void {
+    const metadata = this.sharedMetadata(message.metadata);
+    for (const to of recipientIds) {
+      this.publish({ ...message, content: projections?.get(to) ?? message.content, metadata, to });
     }
   }
 
@@ -273,21 +281,14 @@ export class MessageBus {
     else this.pendingPrivate.delete(agentId);
   }
 
-  private ensureTimelineMetadata(message: Message): Message {
-    const metadata = message.metadata as TimelineMetadata | undefined;
-    if (typeof metadata?.tickSequence === "number" && typeof metadata.simulatedAtOffsetMs === "number") {
-      return message;
-    }
+  /** The metadata with its place in the timeline, in a form that many messages can share. */
+  private sharedMetadata(metadata: MessageMetadata | undefined): MessageMetadata {
+    const stamped = typeof metadata?.tickSequence === "number"
+      && typeof metadata.simulatedAtOffsetMs === "number";
+    if (stamped) return Object.isFrozen(metadata) ? metadata : frozenCopy(metadata);
 
     const stamp = this.timeline.nextEvent();
-    return {
-      ...message,
-      metadata: {
-        ...(message.metadata ?? {}),
-        ...stamp,
-        actionAtOffsetMs: stamp.simulatedAtOffsetMs,
-      },
-    };
+    return frozenCopy({ ...metadata, ...stamp, actionAtOffsetMs: stamp.simulatedAtOffsetMs });
   }
 }
 

@@ -176,4 +176,38 @@ describe("MessageBus", () => {
       expect(bus.getMessageCount("agent-b", 2)).toBe(0);
     });
   });
+
+  describe("shared content", () => {
+    const ids = Array.from({ length: 500 }, (_, i) => `agent-${i}`);
+    const group = (projections?: Map<string, string>) => {
+      const bus = new MessageBus();
+      bus.newTick(1);
+      const metadata = { topicId: "well", observedMessageIds: ["m0"] };
+      bus.publishToGroup({ id: "m1", from: "ada", type: "speak", content: "hello", tick: 1, metadata }, ids, projections);
+      return { metadata, read: (id: string) => bus.getMessages(id, 1)[0]! };
+    };
+
+    it("keeps one record for 500 recipients", () => {
+      const { read } = group();
+      expect(new Set(ids.map((id) => read(id).metadata)).size).toBe(1);
+      expect(ids.map((id) => [read(id).to, read(id).content])).toEqual(ids.map((id) => [id, "hello"]));
+    });
+
+    it("gives a recipient its own projection and leaves the others alone", () => {
+      const { read } = group(new Map([["agent-1", "(a voice)"]]));
+      expect(read("agent-1").content).toBe("(a voice)");
+      expect(read("agent-0").content).toBe("hello");
+      expect(read("agent-2").content).toBe("hello");
+    });
+
+    it("cannot be changed by a reader, nor by the sender after publishing", () => {
+      const { metadata, read } = group();
+      const message = read("agent-0");
+      expect(() => { message.content = "changed"; }).toThrow(TypeError);
+      expect(() => { message.metadata!.topicId = "changed"; }).toThrow(TypeError);
+      expect(() => { message.metadata!.observedMessageIds!.push("m9"); }).toThrow(TypeError);
+      metadata.observedMessageIds.push("m9");
+      expect(read("agent-1").metadata).toMatchObject({ topicId: "well", observedMessageIds: ["m0"] });
+    });
+  });
 });

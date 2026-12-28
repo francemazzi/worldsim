@@ -1,3 +1,4 @@
+import { frozenCopy } from "../agents/internal/cloneState.js";
 import type { Stimulus, StimulusKind } from "../types/StimulusTypes.js";
 
 let stimulusIdCounter = 0;
@@ -65,7 +66,9 @@ export class StimulusBus {
     this.publishListener = listener;
   }
 
+  /** The payload becomes immutable: every perceiver reads the same one. */
   publish(stim: Stimulus): void {
+    stim.payload = frozenCopy(stim.payload);
     const tickBucket = this.ensureTick(stim.tick);
     tickBucket.push(stim);
 
