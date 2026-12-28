@@ -23,6 +23,7 @@ export interface StudioRun {
   engine: WorldEngine;
   /** The stores of this run. Two runs never look into each other's. */
   stores: StoreRefs;
+  /** "running" until it is over, also while it is paused. {@link statusOf} tells the two apart. */
   status: "running" | "stopped";
   startedAt: string;
   stoppedAt?: string;
@@ -54,6 +55,11 @@ export interface BranchOrigin {
 export interface RunOrigin {
   recipe?: StudioRun["recipe"];
   branch?: BranchOrigin | undefined;
+}
+
+/** What a person wants to know about a run. The engine says "stopped" earlier, while it is closing. */
+export function statusOf(run: StudioRun): "running" | "paused" | "stopped" {
+  return run.status === "running" && run.engine.getStatus() === "paused" ? "paused" : run.status;
 }
 
 export class MultiWorldRegistry {
@@ -106,12 +112,12 @@ export class MultiWorldRegistry {
     return (worldId === undefined ? running[0] : running.at(-1)) ?? runs.at(-1) ?? null;
   }
 
-  /** Each world once, as `resolve` would find it. Running ones first. */
-  listWorlds(): Array<{ worldId: string; status: "running" | "stopped" }> {
+  /** Each world once, as `resolve` would find it. Those that are over come last. */
+  listWorlds(): Array<{ worldId: string; status: "running" | "paused" | "stopped" }> {
     const ids = new Set([...this.runsById.values()].map(({ worldId }) => worldId));
     return [...ids]
-      .map((worldId) => ({ worldId, status: this.resolve({ worldId })!.status }))
-      .sort((a, b) => Number(b.status === "running") - Number(a.status === "running"));
+      .map((worldId) => ({ worldId, status: statusOf(this.resolve({ worldId })!) }))
+      .sort((a, b) => Number(a.status === "stopped") - Number(b.status === "stopped"));
   }
 
   /** The latest first. */
@@ -123,7 +129,7 @@ export class MultiWorldRegistry {
       return {
         runId: w.runId,
         worldId: w.worldId,
-        status: w.status,
+        status: statusOf(w),
         startedAt: w.startedAt,
         stoppedAt: w.stoppedAt,
         tick: w.tick,
@@ -144,7 +150,7 @@ export class MultiWorldRegistry {
       ready: true,
       worldId: state.worldId,
       runId: state.runId,
-      status: state.status,
+      status: statusOf(state),
       tick: state.engine.getContext().tickCount,
       updatedAt: new Date().toISOString(),
       report,

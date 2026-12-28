@@ -28,6 +28,8 @@
     scenarioStarting: false,
     worlds: [],
     selectedWorldId: "",
+    // About the run with this id: whether to ask before stopping it, and what went wrong
+    control: { runId: null, confirming: false, error: null, sending: false },
     worldRuns: [],
     compare: null,
     selectedCompareRuns: [],
@@ -231,7 +233,8 @@
   });
 
   socket.on("world:status", (data) => {
-    if (state.world && data.worldId === state.world.worldId) state.world.status = data.status;
+    // Several runs can share a world: its branches, for example.
+    if (state.world && data.runId === state.world.runId) state.world.status = data.status;
     loadWorlds();
     render();
   });
@@ -623,6 +626,7 @@
             <div class="sidebar-status">
               <div style="margin-bottom:8px" id="worlds"></div>
               <div id="status"></div>
+              <div id="controls"></div>
             </div>
           </div>
           <div class="main" id="page"></div>
@@ -634,6 +638,7 @@
       document.getElementById("world-selector").addEventListener("change", (event) => selectWorld(event.target.value));
     }
     setPart("status", renderStatus());
+    paintControls();
 
     const typed = typedText();
     const changed = setPart("page", renderPage());
@@ -730,6 +735,59 @@
       <div>World: <span class="status status-${status}">${status}</span></div>
       ${state.world ? `<div>Tick: ${state.world.tick ?? 0}</div>` : ""}
     `;
+  }
+
+  const isLive = () => ["bootstrapping", "running", "paused"].includes(state.world?.status);
+
+  /** Apart from the status, which changes at each tick: a button replaced under the mouse loses the click. */
+  function renderControls() {
+    const control = state.control.runId === state.world?.runId ? state.control : {};
+    const error = control.error ? `<div class="world-controls-error" role="alert">${esc(control.error)}</div>` : "";
+    if (!isLive()) return error;
+    const button = (action, label, style = "") => `<button class="btn btn-sm ${style}" data-control="${action}">${label}</button>`;
+    if (control.confirming) {
+      return `
+        <div class="world-controls-question">Stop this world? It cannot be resumed.</div>
+        <div class="world-controls">${button("stop", "Stop world", "btn-danger")}${button("cancel", "Cancel")}</div>
+      `;
+    }
+    return `
+      <div class="world-controls">
+        ${state.world.status === "paused" ? button("resume", "Resume") : button("pause", "Pause")}
+        ${button("ask", "Stop", "btn-danger")}
+      </div>
+      ${error}
+    `;
+  }
+
+  function paintControls() {
+    const root = document.getElementById("controls");
+    const focused = root.contains(document.activeElement);
+    if (!setPart("controls", renderControls())) return;
+    root.querySelectorAll("[data-control]").forEach((el) => {
+      el.addEventListener("click", () => controlWorld(el.getAttribute("data-control")));
+    });
+    // Someone who uses the keyboard stays here. Enter pressed twice must not stop the world.
+    if (focused) (root.querySelector("[data-control=cancel]") || root.querySelector("button"))?.focus();
+  }
+
+  async function controlWorld(action) {
+    const { runId } = state.world;
+    if (state.control.sending) return;
+    const sending = action !== "ask" && action !== "cancel";
+    const control = state.control = { runId, confirming: action === "ask", error: null, sending };
+    render();
+    if (!sending) return;
+    try {
+      const res = await authFetch(`/api/world/${action}?runId=${encodeURIComponent(runId)}`, { method: "POST" });
+      const answer = await res.json();
+      if (!res.ok) control.error = answer.error;
+      if (answer.status && state.world?.runId === runId) state.world.status = answer.status;
+    } catch (err) {
+      control.error = `Studio did not answer: ${err.message}`;
+    }
+    control.sending = false;
+    render();
   }
 
   function navItem(page, label, disabled) {
@@ -1532,7 +1590,7 @@
     if (!data) return '<div class="section-title">Scenarios</div><div>Loading...</div>';
 
     const presets = data.presets || [];
-    const isRunning = state.world?.status === "running" || state.world?.status === "bootstrapping";
+    const isRunning = isLive();
 
     return `
       <div class="section-title">Scenarios</div>
@@ -1551,7 +1609,9 @@
 
       ${isRunning ? `
         <div class="card" style="border-color:var(--green)">
-          <div style="font-size:13px;color:var(--green)">A simulation is currently running. Wait for it to finish or stop it before starting a new one.</div>
+          <div style="font-size:13px;color:var(--green)">${state.world.status === "paused"
+            ? "A simulation is paused. Stop it from the side bar, or resume it and let it finish, before starting a new one."
+            : "A simulation is running. Wait for it to finish, or stop it from the side bar, before starting a new one."}</div>
         </div>
       ` : ""}
 

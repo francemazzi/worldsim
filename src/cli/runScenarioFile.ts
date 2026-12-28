@@ -1,3 +1,4 @@
+import type { WorldEngine } from "../engine/WorldEngine.js";
 import { compileScenarioFile } from "../scenario/compileScenario.js";
 import { createScenario, type CreateScenarioOptions, type ScenarioResult } from "../scenario/createScenario.js";
 import { studioPlugin } from "../studio/StudioPlugin.js";
@@ -20,21 +21,41 @@ export async function runScenarioFile(path: string, options: RunScenarioFileOpti
   console.log(`\n  ${plan.name}`);
   console.log(`  ${plan.agents.length} agents | ${plan.maxTicks} ticks | ${plan.interventions.length} interventions`);
   console.log(`  Model: ${llm.model}`);
+  let over: Promise<void> | undefined;
   if (studio) {
-    result.engine.use(studioPlugin({
+    const dashboard = studioPlugin({
       engine: result.engine,
       ...studio,
       memoryStore: result.memoryStore,
       graphStore: result.graphStore,
       reportGetter: () => result.getReport(),
-    }));
+    });
+    over = new Promise((resolve) => {
+      result.engine.use({ ...dashboard, onWorldStop: async (context, events) => {
+        await dashboard.onWorldStop?.(context, events);
+        resolve();
+      } });
+    });
     console.log(`  Studio dashboard: ${dashboardUrl(studio.host, studio.port)}\n`);
   }
 
-  await result.engine.start();
+  await untilOver(result.engine, over);
   const report = result.getReport();
   if (report) console.log(summary(report));
   return result;
+}
+
+/** `start()` also resolves when someone pauses the world from Studio. */
+async function untilOver(engine: WorldEngine, over: Promise<void> | undefined): Promise<void> {
+  let failure: string | undefined;
+  engine.on("event", ({ type, payload }) => {
+    if (type === "world:failed") failure = (payload as { error: string }).error;
+  });
+  await engine.start();
+  if (engine.getStatus() !== "paused") return;
+  await over;
+  await engine.stop(); // Waits for the rest of the closing.
+  if (failure !== undefined) throw new Error(failure);
 }
 
 function summary(report: SimulationReport): string {

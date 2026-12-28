@@ -13,8 +13,8 @@ export interface ServerToClientEvents {
   /** Studio only: everything a world logged in one frame, in place of one message for each event. */
   "world:update": (data: WorldUpdate) => void;
 
-  /** Emitted when the world status changes (running, paused, stopped). */
-  "world:status": (data: { worldId?: string; status: WorldStatus }) => void;
+  /** Emitted when the world status changes (running, paused, stopped). `runId` comes from Studio. */
+  "world:status": (data: { worldId?: string; runId?: string; status: WorldStatus }) => void;
 
   /** Emitted when any agent performs an action (speak, observe, interact, tool_call, finish). */
   "agent:action": (data: AgentActionEvent) => void;

@@ -16,6 +16,7 @@ import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
 import { journalOf, registerExplainApi } from "./api/explainApi.js";
 import { registerBranchApi, type BranchRequest } from "./api/branchApi.js";
+import { registerWorldApi, type WorldAction } from "./api/worldApi.js";
 import { createScenario } from "../scenario/createScenario.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
@@ -26,6 +27,7 @@ import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess
 import type { WorldEngine } from "../engine/WorldEngine.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
 import type { ReplayConfig } from "../types/ReplayTypes.js";
+import type { WorldStatus } from "../types/WorldTypes.js";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
@@ -141,7 +143,7 @@ export class StudioServer {
 
   private addRun(engine: WorldEngine, stores: StoreRefs, reportGetter?: () => SimulationReport | null, origin?: RunOrigin): StudioRun {
     const run = this.worldRegistry.registerRun(engine, stores, reportGetter, origin);
-    this.io.emit("world:status", { worldId: run.worldId, status: "running" });
+    this.sendStatus(run, "running");
     this.live.set(run, new LiveUpdates(run, (update) => this.io.emit("world:update", update)));
     return run;
   }
@@ -149,7 +151,34 @@ export class StudioServer {
   private stop(run: StudioRun, error?: string): void {
     this.worldRegistry.stopRun(run, error);
     this.live.get(run)?.flush();
-    this.io.emit("world:status", { worldId: run.worldId, status: "stopped" });
+    this.sendStatus(run, "stopped");
+  }
+
+  private sendStatus({ worldId, runId }: StudioRun, status: WorldStatus): void {
+    this.io.emit("world:status", { worldId, runId, status });
+  }
+
+  /** Not awaited: a tick can take minutes, and the engine changes its status at once. */
+  private control(run: StudioRun, action: WorldAction): WorldStatus {
+    const { engine } = run;
+    if (action === "pause") void engine.pause();
+    else this.follow(run, engine[action]());
+    const status = engine.getStatus();
+    this.sendStatus(run, status);
+    return status;
+  }
+
+  /** Records how a run ends. What the engine returns also resolves at a pause, which is not an end. */
+  private follow(run: StudioRun, going: Promise<void>): void {
+    going.then(() => {
+      if (run.status === "running" && run.engine.getStatus() === "stopped") this.stop(run);
+    }, (err: unknown) => {
+      // Started and resumed in the same tick, it is followed twice.
+      if (run.error !== undefined) return;
+      const error = run.withoutSecrets(err instanceof Error ? err.message : String(err));
+      console.error("[Studio] Scenario error:", error);
+      this.stop(run, error);
+    });
   }
 
   async start(): Promise<void> {
@@ -178,6 +207,7 @@ export class StudioServer {
     registerAgentsApi(this.router, run);
     registerEventsApi(this.router, run);
     registerPerceptionApi(this.router, run);
+    registerWorldApi(this.router, run, (of, action) => this.control(of, action));
     registerExplainApi(this.router, run, this.diagnostics);
     registerMemoryApi(this.router, run);
     registerGraphApi(this.router, run);
@@ -208,11 +238,7 @@ export class StudioServer {
     const run = this.addRun(engine, { memoryStore, graphStore }, getReport, { recipe, branch });
 
     // Not awaited: the answer says that it started.
-    engine.start().then(() => this.stop(run), (err: unknown) => {
-      const error = run.withoutSecrets(err instanceof Error ? err.message : String(err));
-      console.error("[Studio] Scenario error:", error);
-      this.stop(run, error);
-    });
+    this.follow(run, engine.start());
     return run;
   }
 
