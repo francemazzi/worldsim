@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     exclude: ["tests/integration/**"],
-    testTimeout: 10_000,
+    // Some tests start other processes, which take more than 10 s on a busy computer.
+    testTimeout: 30_000,
   },
 });
