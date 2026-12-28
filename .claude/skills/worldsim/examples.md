@@ -2,7 +2,9 @@
 
 Runnable snippets the agent can copy/paste and adapt.
 
-## 1. Production-grade WorldEngine for thousands of agents
+## 1. WorldEngine for a larger world
+
+A starting point, not a tested configuration: no run of this size with a real model has been published. Try it with a few agents and ticks first, and check the token usage in the report.
 
 ```typescript
 import {
@@ -12,12 +14,12 @@ import {
 } from "worldsim";
 
 const world = new WorldEngine({
-  worldId: "city-shard-01",
-  maxTicks: 500,
+  worldId: "city",
+  maxTicks: 30,
   tickIntervalMs: 500,
 
   maxConcurrentAgents: 10,
-  defaultActiveTickRatio: 0.01,
+  defaultActiveTickRatio: 0.2,
   controlSamplingRate: 0.2,
   enableResponseCache: true,
   responseCacheTtl: 5,
@@ -47,10 +49,11 @@ const world = new WorldEngine({
 });
 ```
 
-For 10k citizens + a few important agents:
+For many citizens + a few important agents:
 
 ```typescript
-for (let i = 0; i < 10_000; i++) {
+const citizens = 20; // Raise it step by step: worlds of 1,000 agents have run only with a mock model
+for (let i = 0; i < citizens; i++) {
   world.addAgent({
     id: `citizen-${i}`,
     role: "person",

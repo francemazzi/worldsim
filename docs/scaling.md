@@ -1,6 +1,18 @@
-# Scaling to Production
+# Scaling
 
-This document covers the knobs and strategies available in `worldsim` to scale simulations from a handful of agents to thousands, while keeping LLM costs and latency under control.
+How to run larger worlds while keeping model cost and latency under control, and how far this has been measured.
+
+**What the evidence covers:**
+
+- **With a real model:** the benchmark has 6 agents for 3 ticks, one run per row. The largest published runs are those of the [rumour study](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#study-28-december-2026), with 12 agents for 10 ticks, which did not measure speed. Both used small local models.
+- **With a mock model:** 1,000 agents for 20 ticks, and 5,000 for 10 ticks. This measures the engine, not the answers, the time or the cost of a real model.
+- **Above 5,000 agents:** not measured.
+
+**Known limits:**
+
+- A tick waits for all its agents, so slow model calls make slow ticks. With a real model, the calls take most of the time.
+- A world runs in one Node.js process. [Federation](./federation.md) connects separate worlds: it does not split one world over several machines.
+- The settings below reduce or limit model calls. Their effect on a large world with a real model has not been measured.
 
 ---
 
@@ -186,7 +198,7 @@ engine.addAgent({
 });
 ```
 
-The scheduler uses deterministic hashing so the same agent on the same tick always gets the same activation decision, making simulations reproducible.
+The scheduler uses deterministic hashing so the same agent on the same tick always gets the same decision from `activeTickRatio`. A new run can still differ, because the answers of the model can. To repeat a run, [record it](./guide/run-journal.md#repeating-a-run).
 
 ---
 
@@ -391,7 +403,7 @@ Agents with the same `baseURL`, `apiKey` and `model` share one adapter.
 
 ## Control sampling
 
-At scale, having a `ControlAgent` evaluate every action is expensive. Use `controlSamplingRate` to reduce governance LLM calls:
+Having a `ControlAgent` evaluate every action costs tokens. In `observe` mode, `controlSamplingRate` evaluates only a part of them:
 
 ```ts
 const engine = new WorldEngine({
@@ -400,7 +412,9 @@ const engine = new WorldEngine({
 });
 ```
 
-Set to `0.1`-`0.3` at scale to reduce ControlAgent LLM calls by 70-90%. Only non-safe actions are subject to sampling; the exact selection is randomized per tick.
+- Only actions that can affect others are sampled. The choice depends on the action IDs, so it changes from tick to tick.
+- Each control agent reads up to 20 actions per request. Sampling shortens what it reads, but saves requests only when a tick has more than 20 actions to evaluate.
+- Violations among the actions left out are not seen. With `governance: { mode: "enforce" }` sampling does not apply.
 
 ---
 
