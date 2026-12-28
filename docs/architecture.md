@@ -66,6 +66,7 @@ Each tick in [`TickOrchestrator.executeTick()`](../src/engine/internal/TickOrche
 - Each `tick()` runs a multi-step loop: recall memories, build context, call the LLM, execute tool calls, persist new memories, update relationships, and produce `AgentAction` results.
 - Tools are injected by the bootstrapper from the `PluginRegistry`. Agents can be given access to all tools or a specific subset via `toolNames` in their config.
 - Supports a "light" LLM tier (`llmTier: "light"`) for cheaper agents that use a secondary model.
+- With a `policy`, a function decides in place of the model. The rest of the turn is the same. See [rules for the crowd](./scaling.md#rules-for-the-crowd).
 
 #### What agents think of each other
 

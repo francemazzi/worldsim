@@ -1,3 +1,4 @@
+import type { PromotionLimits } from "./PolicyTypes.js";
 import type { ReplayConfig } from "./ReplayTypes.js";
 import type { ToolsConfig } from "./ToolTypes.js";
 import type { GovernanceConfig } from "./GovernanceTypes.js";
@@ -132,6 +133,8 @@ export interface WorldConfig {
    * Ignored in `enforce` mode, where every action needs a verdict.
    */
   controlSamplingRate?: number | undefined;
+  /** How many agents may use a stronger model for a while. Needed when an agent has a `promotion`. */
+  promotions?: PromotionLimits | undefined;
   /** Writes everything that happens in the run to files. Default: no journal. */
   journal?: JournalConfig | undefined;
   /**

@@ -1,3 +1,5 @@
+import { PromotionBudget } from "../PromotionBudget.js";
+import { assertLimit } from "../../scheduling/assertLimit.js";
 import { RecordedEmbeddings } from "../../journal/RecordedEmbeddings.js";
 import { RunReplay } from "../../journal/RunReplay.js";
 import type { ReplayConfig } from "../../types/ReplayTypes.js";
@@ -114,14 +116,16 @@ export class WorldBootstrapper {
     if (replay) await toolRunner.remember(this.runtime.context.worldId, replay.unfinished);
     const tools: AgentTool[] = [];
 
+    const promotionBudget = this.preparePromotions();
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
-      const rawLlm = this.runtime.llmPool.getAdapter(agentConfig);
-      const agentLlm = new TrackingLLMAdapter(
-        rawLlm,
-        agentConfig.id,
+      const modelOf = (config: AgentConfig): TrackingLLMAdapter => new TrackingLLMAdapter(
+        this.runtime.llmPool.getAdapter(config),
+        config.id,
         this.runtime.tokenBudgetTracker,
-        { ...this.runtime.llmPool.getDefaults(agentConfig), budget: agentConfig.tokenBudget, journal, replay },
+        { ...this.runtime.llmPool.getDefaults(config), budget: config.tokenBudget, journal, replay },
       );
+      const agentLlm = modelOf(agentConfig);
+      const { promotion } = agentConfig;
 
       const interaction = this.runtime.config.interaction;
       const perceptionEnabled = this.runtime.perceptionEnabled;
@@ -147,6 +151,10 @@ export class WorldBootstrapper {
         controlChannel: this.runtime.controlChannel,
         actionGate,
         toolRunner,
+        ...(promotion ? {
+          promotedLlm: modelOf({ ...agentConfig, llmTier: "full", llm: promotion.llm }),
+          promotionBudget,
+        } : {}),
         exclusive: (agentId, work) => this.runtime.turnStage.exclusive(agentId, work),
         recordTurn: journal && ((turn) => journal.record("turn", { subject: agentConfig.id, facts: { ...turn } })),
         logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
@@ -362,6 +370,22 @@ export class WorldBootstrapper {
       shared,
     );
     this.runtime.perceptionEngine.addFilter(filter);
+  }
+
+  private preparePromotions(): PromotionBudget | undefined {
+    const { promotions } = this.runtime.config;
+    for (const { id, role, policy, promotion } of this.runtime.pendingAgentConfigs) {
+      if (role !== "person" && (policy || promotion)) {
+        throw new Error(`Agent "${id}": only persons can have a policy or a promotion.`);
+      }
+      if (!promotion) continue;
+      assertLimit(`Agent "${id}": promotion.ticks`, promotion.ticks);
+      if (promotion.maxTimes !== undefined) assertLimit(`Agent "${id}": promotion.maxTimes`, promotion.maxTimes);
+      if (!promotions) {
+        throw new Error(`Agent "${id}" can be promoted: set WorldConfig.promotions.maxAtOnce, which limits what promotions can cost.`);
+      }
+    }
+    return promotions && new PromotionBudget(promotions);
   }
 
   private validatePerceptionRequirements(): void {

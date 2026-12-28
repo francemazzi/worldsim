@@ -46,6 +46,7 @@ import type {
   AgentControlDeps,
   AgentDiagnosticsDeps,
   AgentGovernanceDeps,
+  AgentPromotionDeps,
 } from "./internal/AgentDeps.js";
 
 export type {
@@ -70,6 +71,7 @@ export type AgentStoreOptions = AgentStorageDeps &
   AgentTimelineDeps &
   AgentControlDeps &
   AgentGovernanceDeps &
+  AgentPromotionDeps &
   AgentDiagnosticsDeps;
 
 export interface TickContext {
@@ -241,7 +243,7 @@ export abstract class BaseAgent {
 
     // Check token budget
     if (this.tokenBudgetTracker) {
-      const result = this.tokenBudgetTracker.canProceed(this.id, this.config.tokenBudget);
+      const result = this.tokenBudgetTracker.canProceed(this.id, this.tokenBudget());
       if (!result.allowed) {
         this.applyBudgetPolicy(result, currentTick);
         return true;
@@ -249,6 +251,11 @@ export abstract class BaseAgent {
     }
 
     return false;
+  }
+
+  /** The budget its next decision must respect. */
+  protected tokenBudget(): AgentConfig["tokenBudget"] {
+    return this.config.tokenBudget;
   }
 
   private applyBudgetPolicy(result: TokenBudgetResult, tick: number): void {

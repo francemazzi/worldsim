@@ -1,5 +1,7 @@
 import type { ToolRunner } from "../../tools/ToolRunner.js";
 import type { ActionGate } from "./ActionGate.js";
+import type { LLMAdapter } from "../../llm/LLMAdapter.js";
+import type { PromotionBudget } from "../../engine/PromotionBudget.js";
 import type { MemoryStore } from "../../types/MemoryTypes.js";
 import type { GraphStore } from "../../types/GraphTypes.js";
 import type { VectorStore, EmbeddingAdapter } from "../../types/VectorTypes.js";
@@ -112,6 +114,13 @@ export interface AgentGovernanceDeps {
   toolRunner?: ToolRunner | undefined;
 }
 
+/** Present when the agent can be promoted. */
+export interface AgentPromotionDeps {
+  /** The stronger model. */
+  promotedLlm?: LLMAdapter | undefined;
+  promotionBudget?: PromotionBudget | undefined;
+}
+
 /** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */
 export interface AgentDiagnosticsDeps {
   /** Runs what changes the world for others when no other agent is acting. Default: at once. */
@@ -142,6 +151,11 @@ export interface AgentDiagnostics {
   "budget:exhausted": { reason: string };
   "action:invalid": AgentDiagnostic;
   "action:repaired": AgentDiagnostic;
+  /** It has a stronger model from this tick, and is back in `untilTick`. */
+  "agent:promoted": { reason: string; untilTick: number };
+  /** It asked for a stronger model and there is no room. Logged once until it stops asking. */
+  "agent:promotion-refused": { reason: string; refusedBecause: string };
+  "agent:promotion-ended": { reason: "time" | "budget" };
   /** Actions that were not saved in the memory or persistence store. */
   "memory:write-failed": MemoryWriteDiagnostic;
   /** Actions that are saved but cannot be found by semantic search. */

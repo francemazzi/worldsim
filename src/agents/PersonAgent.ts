@@ -9,6 +9,7 @@ import {
 import type { ParsedAction } from "./internal/ActionParser.js";
 import { cloneValue } from "./internal/cloneState.js";
 import type { ActionGate } from "./internal/ActionGate.js";
+import { DecidedAnswer } from "./internal/DecidedAnswer.js";
 import { MessageRouter } from "./internal/MessageRouter.js";
 import { TickContextLoader } from "./internal/TickContextLoader.js";
 import type { AgentTurn } from "../graph/AgentGraph.js";
@@ -41,6 +42,8 @@ import type { AgentConfig, AgentAction, AgentMessage, AgentInternalState } from 
 import type { WorldContext } from "../types/WorldTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
+import type { AgentPolicy, TurnView } from "../types/PolicyTypes.js";
+import type { PromotionBudget } from "../engine/PromotionBudget.js";
 import type { ActionProposal } from "../types/GovernanceTypes.js";
 import type { Relationship } from "../types/GraphTypes.js";
 import type { TimelineMetadata } from "../types/TimelineTypes.js";
@@ -82,7 +85,14 @@ export class PersonAgent extends BaseAgent {
   private readonly exclusive: <T>(work: () => Promise<T>) => Promise<T>;
   private readMessages: Message[] = [];
   /** Rejected actions the agent has not been told about for a whole tick yet. */
-  private rejections: { tick: number; text: string }[] = [];
+  private rejections: { tick: number; text: string; action: string; reason: string }[] = [];
+  private toolResults: unknown[] = [];
+  private readonly promotedLlm?: LLMAdapter | undefined;
+  private readonly promotionBudget?: PromotionBudget | undefined;
+  /** The tick in which it is back from its promotion. */
+  private promotedUntil: number | undefined;
+  private timesPromoted = 0;
+  private lastRefusal: string | undefined;
 
   constructor(
     config: AgentConfig,
@@ -120,6 +130,8 @@ export class PersonAgent extends BaseAgent {
     this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
     this.actionGate = options?.actionGate;
     this.toolRunner = options?.toolRunner;
+    this.promotedLlm = options?.promotedLlm;
+    this.promotionBudget = options?.promotionBudget;
     const { exclusive } = options ?? {};
     this.exclusive = exclusive ? (work) => exclusive(this.id, work) : (work) => work();
     // Without perception an agent that skips a turn may never hear what is said during it.
@@ -163,6 +175,7 @@ export class PersonAgent extends BaseAgent {
   }
 
   async tick(ctx: WorldContext, rules: RulesContext): Promise<AgentAction[]> {
+    this.endPromotion(ctx.tickCount);
     if (this.shouldSkipTick(ctx.tickCount)) return [];
 
     // Idle agent optimization: skip LLM call if no stimulus
@@ -171,12 +184,12 @@ export class PersonAgent extends BaseAgent {
     }
 
     // Cheap facts first. Memories and tools are only for the agents that will decide something.
-    const degraded = this.isDegraded() || this.config.llmTier === "light";
+    let degraded = this.thinksWithLess();
     const wanted = this.isWanted(ctx.tickCount) || rules !== this.knownRules;
     const mayAttend = this.mayAttend(ctx.tickCount);
     if (!wanted && !mayAttend) return this.passTick("perceive", "quiet", undefined, ctx);
 
-    const relationships = await this.contextLoader.loadRelationships(degraded);
+    let relationships = await this.contextLoader.loadRelationships(degraded);
     let attended: RankedPercept[] | undefined;
     if (mayAttend) {
       const known = new Set(this.recentPerceivedStimulusIds);
@@ -185,10 +198,23 @@ export class PersonAgent extends BaseAgent {
       if (!wanted && !isNews) return this.passTick("perceive", "quiet", undefined, ctx);
     }
 
-    const tickContext = await this.contextLoader.load(
-      degraded, this.describeCurrentSituation(), ctx.worldId, relationships,
-    );
+    if (this.mayBePromoted()) {
+      attended ??= await this.computeAttendedPercepts(ctx.tickCount, relationships);
+      const promoted = await this.considerPromotion(this.viewTurn(
+        ctx.tickCount, this.bus.getMessages(this.id, ctx.tickCount), attended, relationships,
+      ));
+      if (promoted && degraded !== this.thinksWithLess()) {
+        degraded = this.thinksWithLess();
+        relationships = await this.contextLoader.loadRelationships(degraded);
+      }
+    }
+
+    // Memories are only for a model.
+    const tickContext = this.policy
+      ? { memories: [], relationships }
+      : await this.contextLoader.load(degraded, this.describeCurrentSituation(), ctx.worldId, relationships);
     const actions: AgentAction[] = [];
+    let passed: AgentAction[] = [];
     let toldAboutRejections = false;
 
     for (let i = 0; i < this.iterationsPerTick; i++) {
@@ -196,7 +222,7 @@ export class PersonAgent extends BaseAgent {
 
       // Check token budget before each iteration
       if (this.tokenBudgetTracker && i > 0) {
-        const budgetResult = this.tokenBudgetTracker.canProceed(this.id, this.config.tokenBudget);
+        const budgetResult = this.tokenBudgetTracker.canProceed(this.id, this.tokenBudget());
         if (!budgetResult.allowed) break;
       }
 
@@ -210,7 +236,7 @@ export class PersonAgent extends BaseAgent {
       }
 
       const incomingMessages = this.bus.getMessages(this.id, ctx.tickCount);
-      let turn: Turn;
+      let turn: Turn | undefined;
       try {
         attended ??= await this.computeAttendedPercepts(ctx.tickCount, relationships);
         const messages = incomingMessages.filter((message) => !this.isAlsoPercept(message));
@@ -229,7 +255,7 @@ export class PersonAgent extends BaseAgent {
         }
         turn = await this.singleIteration(ctx, rules, incomingMessages, i, tickContext, attended);
         attended = undefined;
-        this.nextInitiativeTick = ctx.tickCount + this.initiativeInterval;
+        this.nextInitiativeTick = ctx.tickCount + (this.policy ? this.config.initiativeInterval ?? 1 : this.initiativeInterval);
         this.knownRules = rules;
       } catch (error) {
         if (!(error instanceof TokenBudgetExceededError)) throw error;
@@ -240,6 +266,10 @@ export class PersonAgent extends BaseAgent {
       toldAboutRejections = true;
       this.bus.markRead(this.id, incomingMessages);
       this.readMessages.push(...incomingMessages);
+      if (!turn) {
+        passed = await this.passTick("perceive", "quiet", undefined, ctx);
+        break;
+      }
       actions.push(...await this.commit(turn, incomingMessages, i, ctx));
 
       // Advance conversation turn if applicable
@@ -265,7 +295,86 @@ export class PersonAgent extends BaseAgent {
 
     // Note: decay/prune is now handled in batch by TickOrchestrator post-tick phase
 
-    return actions;
+    return [...actions, ...passed];
+  }
+
+  /** What decides in place of the model, unless the agent has been promoted. */
+  private get policy(): AgentPolicy | undefined {
+    return this.promotedUntil === undefined ? this.config.policy : undefined;
+  }
+
+  private thinksWithLess(): boolean {
+    return this.isDegraded() || (this.config.llmTier === "light" && this.promotedUntil === undefined);
+  }
+
+  /** Rules cost no tokens, so an agent that follows them goes on when its budget is over. */
+  protected override tokenBudget(): AgentConfig["tokenBudget"] {
+    return this.policy ? undefined : this.config.tokenBudget;
+  }
+
+  private mayBePromoted(): boolean {
+    const { promotion } = this.config;
+    return promotion !== undefined && this.promotedUntil === undefined
+      && this.timesPromoted < (promotion.maxTimes ?? 1) && this.hasTokens();
+  }
+
+  private hasTokens(): boolean {
+    return this.tokenBudgetTracker?.canProceed(this.id, this.config.tokenBudget).allowed ?? true;
+  }
+
+  /** The agents that ask in the same tick are served in the order in which they act. */
+  private async considerPromotion(view: TurnView): Promise<boolean> {
+    const { when, ticks } = this.config.promotion!;
+    const reason = when(view);
+    if (reason === undefined) {
+      this.lastRefusal = undefined;
+      return false;
+    }
+    return this.exclusive(async () => {
+      const untilTick = view.tick + ticks;
+      const refusedBecause = this.promotionBudget?.take(this.id, view.tick, untilTick);
+      if (refusedBecause !== undefined) {
+        if (this.lastRefusal !== refusedBecause) this.logDiagnostic?.("agent:promotion-refused", { reason, refusedBecause });
+        this.lastRefusal = refusedBecause;
+        return false;
+      }
+      this.promotedUntil = untilTick;
+      this.timesPromoted++;
+      this.lastRefusal = undefined;
+      this.logDiagnostic?.("agent:promoted", { reason, untilTick });
+      return true;
+    });
+  }
+
+  private endPromotion(tick: number): void {
+    if (this.promotedUntil === undefined) return;
+    const budgetIsOver = this.config.policy !== undefined && !this.hasTokens();
+    if (tick < this.promotedUntil && !budgetIsOver) return;
+    this.logDiagnostic?.("agent:promotion-ended", { reason: tick < this.promotedUntil ? "budget" : "time" });
+    this.promotedUntil = undefined;
+    this.nextInitiativeTick = tick;
+    this.promotionBudget?.giveBack(this.id);
+  }
+
+  private viewTurn(
+    tick: number,
+    messages: Message[],
+    attended: RankedPercept[],
+    relationships: Relationship[],
+  ): TurnView {
+    return cloneValue({
+      agentId: this.id,
+      tick,
+      profile: this.config.profile,
+      location: this.locationIndex?.getLocation(this.id),
+      state: this.internalState,
+      messages: messages.filter((message) => !this.isAlsoPercept(message)),
+      percepts: attended.map(({ percept }) => withoutUnintelligibleContent(percept)),
+      relationships,
+      needs: this.needsTracker?.get(this.id),
+      toolResults: this.toolResults,
+      rejections: this.rejections.map(({ action, reason }) => ({ action, reason })),
+    });
   }
 
   /**
@@ -336,7 +445,7 @@ export class PersonAgent extends BaseAgent {
   }
 
   private rememberRejection(tick: number, what: string, payload: unknown, reason = "nessuna decisione"): void {
-    this.rejections.push({ tick, text: `- ${what} ${excerpt(JSON.stringify(payload) ?? "")}. Motivo: ${reason}` });
+    this.rejections.push({ tick, action: what, reason, text: `- ${what} ${excerpt(JSON.stringify(payload) ?? "")}. Motivo: ${reason}` });
   }
 
   /** Asks the gate about the tool calls of one round, before any of them runs. */
@@ -411,8 +520,7 @@ export class PersonAgent extends BaseAgent {
   }
 
   private async gatherTickContext(worldId: string | undefined): Promise<TickContext> {
-    const degraded = this.isDegraded() || this.config.llmTier === "light";
-    return this.contextLoader.load(degraded, this.describeCurrentSituation(), worldId);
+    return this.contextLoader.load(this.thinksWithLess(), this.describeCurrentSituation(), worldId);
   }
 
   /** Must the agent think, whatever it perceives? */
@@ -550,8 +658,9 @@ export class PersonAgent extends BaseAgent {
   }
 
   /**
-   * Asks the model for one turn. Returns no action when the response is not
-   * valid, and two when the agent used tools and then spoke or acted.
+   * Asks the model, or the policy, for one turn. Returns no action when the response is not
+   * valid, two when the agent used tools and then spoke or acted, and nothing at all when the
+   * policy has nothing to do.
    */
   private async singleIteration(
     ctx: WorldContext,
@@ -560,7 +669,29 @@ export class PersonAgent extends BaseAgent {
     iterationIndex: number,
     tickContext: TickContext,
     rankedPercepts: RankedPercept[],
-  ): Promise<Turn> {
+  ): Promise<Turn | undefined> {
+    const { policy } = this;
+    if (!policy) {
+      const messages = this.buildTurnMessages(ctx, rules, incomingMessages, iterationIndex, tickContext, rankedPercepts);
+      const llm = this.promotedUntil === undefined ? this.llm : this.promotedLlm ?? this.llm;
+      return this.takeTurn(ctx, llm, messages, 3, this.responseRepairAttempts, incomingMessages, iterationIndex, rankedPercepts);
+    }
+    const decision = policy(this.viewTurn(ctx.tickCount, incomingMessages, rankedPercepts, tickContext.relationships));
+    this.toolResults = [];
+    if (!decision) return undefined;
+    const answer = new DecidedAnswer(decision);
+    const turn = await this.takeTurn(ctx, answer, [], answer.rounds, 0, incomingMessages, iterationIndex, rankedPercepts);
+    return decision.stateUpdate && !decision.actionType ? { ...turn, stateDelta: decision.stateUpdate } : turn;
+  }
+
+  private buildTurnMessages(
+    ctx: WorldContext,
+    rules: RulesContext,
+    incomingMessages: Message[],
+    iterationIndex: number,
+    tickContext: TickContext,
+    rankedPercepts: RankedPercept[],
+  ): AgentMessage[] {
     const perceptionActive = this.perceives();
 
     const dominantTopic = perceptionActive
@@ -715,7 +846,19 @@ REGOLE DI RISPOSTA:
   }${metadataSchema}
 }`,
     });
+    return messages;
+  }
 
+  private async takeTurn(
+    ctx: WorldContext,
+    llm: LLMAdapter,
+    messages: AgentMessage[],
+    maxIterations: number,
+    repairAttempts: number,
+    incomingMessages: Message[],
+    iterationIndex: number,
+    rankedPercepts: RankedPercept[],
+  ): Promise<Turn> {
     const agentCtx: WorldContext = {
       ...ctx,
       metadata: { ...ctx.metadata, currentAgentId: this.id },
@@ -725,9 +868,9 @@ REGOLE DI RISPOSTA:
     const warnings: NonNullable<AgentAction["governance"]>[] = [];
     const result = await runAgentTurn({
       messages,
-      llm: this.llm,
+      llm,
       tools: this.externalTools,
-      maxIterations: 3,
+      maxIterations,
       worldContext: agentCtx,
       runTool: this.toolRunner && ((tool, input, toolCtx) => this.toolRunner!.run(tool, input, toolCtx)),
       reviewToolCalls: this.actionGate && this.reviewToolCalls(
@@ -739,6 +882,7 @@ REGOLE DI RISPOSTA:
     });
 
     const toolResults = result.toolResults;
+    this.toolResults = toolResults;
     for (const reason of result.invalidToolCalls) {
       this.logDiagnostic?.("action:invalid", { reason, response: "", repairAttempts: 0 });
     }
@@ -746,7 +890,7 @@ REGOLE DI RISPOSTA:
     // The last message is not an answer when the tool loop reached its limit.
     const lastMsg = result.messages.at(-1);
     const parsed = lastMsg?.role === "assistant"
-      ? await this.parseResponse(result.messages, lastMsg.content)
+      ? await this.parseResponse(llm, result.messages, lastMsg.content, repairAttempts)
       : undefined;
     if (!parsed && toolResults.length === 0) return { actions: [], perceivedIds };
 
@@ -780,11 +924,13 @@ REGOLE DI RISPOSTA:
 
   /**
    * Parses the model's answer. When it is not a valid action it asks again, up
-   * to `responseRepairAttempts` times. Returns undefined if no answer is valid.
+   * to `maxRepairs` times. Returns undefined if no answer is valid.
    */
   private async parseResponse(
+    llm: LLMAdapter,
     conversation: AgentMessage[],
     response: string,
+    maxRepairs: number,
   ): Promise<ParsedAction | undefined> {
     const first = parseAgentAction(response);
     if (first.valid) return first;
@@ -792,7 +938,7 @@ REGOLE DI RISPOSTA:
     let reason = first.reason;
     const messages = [...conversation];
     let repairAttempts = 0;
-    while (repairAttempts < this.responseRepairAttempts) {
+    while (repairAttempts < maxRepairs) {
       repairAttempts++;
       messages.push({
         role: "user",
@@ -800,7 +946,7 @@ REGOLE DI RISPOSTA:
       });
       let retry: LLMResponse;
       try {
-        retry = await this.llm.chat(messages);
+        retry = await llm.chat(messages);
       } catch (error) {
         if (!(error instanceof TokenBudgetExceededError)) throw error;
         reason = `${reason}. ${error.message}`;

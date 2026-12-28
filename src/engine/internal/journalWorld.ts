@@ -21,8 +21,8 @@ export function describeRun({ config, context, runId, pendingAgentConfigs, plugi
   const { secrets, content } = journal;
   const describe = (value: unknown): Record<string, unknown> => describeConfig(value, secrets) as Record<string, unknown>;
   const described = pendingAgentConfigs.map((agent) => ({ ...describe(agent), id: agent.id, role: agent.role }));
-  const modelOf = ({ llm, llmTier }: AgentConfig): string =>
-    llm?.model ?? (llmTier === "light" ? config.lightLlm?.model : undefined) ?? config.llm.model;
+  const modelOf = ({ llm, llmTier, policy }: AgentConfig): string =>
+    policy ? "none" : llm?.model ?? (llmTier === "light" ? config.lightLlm?.model : undefined) ?? config.llm.model;
   return {
     formatVersion: JOURNAL_FORMAT_VERSION,
     runId,
