@@ -1,8 +1,6 @@
 import type { AgentAction } from "../types/AgentTypes.js";
 import type { Conversation } from "../types/ConversationTypes.js";
-import {
-  compareTimelineMetadata,
-} from "../engine/IntraTickTimeline.js";
+import { compareTimelineMetadata, getTimelineOffset } from "../engine/IntraTickTimeline.js";
 import type { TimelineMetadata } from "../types/TimelineTypes.js";
 import type {
   ConversationStats,
@@ -14,8 +12,8 @@ import type {
 } from "../types/ReportTypes.js";
 
 export interface DialogueAnalyzerInput {
-  /** All agent actions collected during the run. */
-  rawActions: AgentAction[];
+  /** What was said during the run, in any order. See `speechOf`. */
+  speeches: readonly Speech[];
   /** Conversations tracked by the ConversationManager (active + ended). */
   conversations?: Conversation[] | undefined;
   /** Agent ids in the world (used to stabilize output ordering). */
@@ -26,13 +24,41 @@ export interface DialogueAnalyzerInput {
 
 const DEFAULT_REPLY_WINDOW = 3;
 
-/** Builds the full dialogue analysis from rawActions and conversations. */
+/** What the analysis needs to know of a `speak` action. The text is not kept. */
+export interface Speech {
+  from: string;
+  target?: string | undefined;
+  tick: number;
+  chars: number;
+  words: number;
+  /** Order within the tick. */
+  timing: TimelineMetadata;
+}
+
+export function speechOf(action: AgentAction): Speech {
+  const content = contentOf(action);
+  const { tickSequence, emittedAt } = action.metadata ?? {};
+  return {
+    from: action.agentId,
+    target: extractTarget(action.payload),
+    tick: action.tick,
+    chars: content.length,
+    words: countWords(content),
+    timing: {
+      actionAtOffsetMs: getTimelineOffset(action.metadata),
+      ...(tickSequence !== undefined ? { tickSequence } : {}),
+      ...(emittedAt !== undefined ? { emittedAt } : {}),
+    },
+  };
+}
+
+/** Builds the full dialogue analysis from what was said and the conversations. */
 export function analyzeDialogue(input: DialogueAnalyzerInput): DialogueAnalysis {
   const replyWindow = input.replyWindow ?? DEFAULT_REPLY_WINDOW;
   const conversations = input.conversations ?? [];
   const agentIds = input.agentIds;
 
-  const speakEvents = collectSpeakEvents(input.rawActions, conversations);
+  const speakEvents = collectSpeakEvents(input.speeches, conversations);
   const speakMatrix = buildSpeakMatrix(speakEvents, agentIds);
   const voiceByAgent = computeVoiceShare(speakEvents, agentIds);
   const voiceGini = gini(voiceByAgent.map((v) => v.speaks));
@@ -50,72 +76,26 @@ export function analyzeDialogue(input: DialogueAnalyzerInput): DialogueAnalysis 
   };
 }
 
+/** One for each recipient of a speech. */
 interface SpeakEvent {
+  speech: Speech;
   from: string;
   to: string;
   tick: number;
-  content: string;
   directed: boolean;
-  metadata?: TimelineMetadata | undefined;
 }
 
-function collectSpeakEvents(
-  actions: AgentAction[],
-  conversations: Conversation[],
-): SpeakEvent[] {
-  const events: SpeakEvent[] = [];
-  const convByParticipantAtTick = indexConversations(conversations);
-  for (const a of actions) {
-    if (a.actionType !== "speak") continue;
-    const content = extractContent(a.payload);
-    const target = extractTarget(a.payload);
-    if (target && target !== "*") {
-      events.push({
-        from: a.agentId,
-        to: target,
-        tick: a.tick,
-        content,
-        directed: true,
-        ...(a.metadata ? { metadata: a.metadata } : {}),
-      });
-      continue;
-    }
-    const conv = findConversationForSpeakerAtTick(a.agentId, a.tick, convByParticipantAtTick);
-    if (conv) {
-      const others = conv.participantIds.filter((p) => p !== a.agentId);
-      if (others.length === 1) {
-        events.push({
-          from: a.agentId,
-          to: others[0]!,
-          tick: a.tick,
-          content,
-          directed: true,
-          ...(a.metadata ? { metadata: a.metadata } : {}),
-        });
-        continue;
-      }
-      for (const o of others) {
-        events.push({
-          from: a.agentId,
-          to: o,
-          tick: a.tick,
-          content,
-          directed: true,
-          ...(a.metadata ? { metadata: a.metadata } : {}),
-        });
-      }
-      continue;
-    }
-    events.push({
-      from: a.agentId,
-      to: "*",
-      tick: a.tick,
-      content,
-      directed: false,
-      ...(a.metadata ? { metadata: a.metadata } : {}),
-    });
-  }
-  return events;
+function collectSpeakEvents(speeches: readonly Speech[], conversations: Conversation[]): SpeakEvent[] {
+  const byAgent = indexConversations(conversations);
+  return speeches.flatMap((speech): SpeakEvent[] => {
+    const { from, target, tick } = speech;
+    const others = target && target !== "*"
+      ? [target]
+      : findConversationForSpeakerAtTick(from, tick, byAgent)?.participantIds.filter((id) => id !== from);
+    return others
+      ? others.map((to) => ({ speech, from, to, tick, directed: true }))
+      : [{ speech, from, to: "*", tick, directed: false }];
+  });
 }
 
 function indexConversations(conversations: Conversation[]): Map<string, Conversation[]> {
@@ -146,7 +126,7 @@ function findConversationForSpeakerAtTick(
   return undefined;
 }
 
-function extractContent(payload: unknown): string {
+export function contentOf({ payload }: AgentAction): string {
   if (typeof payload === "string") return payload;
   if (payload && typeof payload === "object") {
     const rec = payload as Record<string, unknown>;
@@ -186,23 +166,9 @@ function buildSpeakMatrix(events: SpeakEvent[], agentIds: string[]): SpeakEdge[]
 function computeVoiceShare(events: SpeakEvent[], agentIds: string[]): VoiceShare[] {
   const speaks = new Map<string, number>();
   const words = new Map<string, number>();
-  for (const e of events) {
-    if (!e.directed || e.to !== "*") {
-      // Directed messages: count once per speak (not per recipient).
-    }
-  }
-  // Re-count speaks: if directed multi-recipient, we exploded above. Use a
-  // set of (from, tick, content) to dedupe.
-  const seen = new Set<string>();
-  for (const e of events) {
-    const key = eventKey(e);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    speaks.set(e.from, (speaks.get(e.from) ?? 0) + 1);
-    words.set(
-      e.from,
-      (words.get(e.from) ?? 0) + countWords(e.content),
-    );
+  for (const { from, words: count } of new Set(events.map((e) => e.speech))) {
+    speaks.set(from, (speaks.get(from) ?? 0) + 1);
+    words.set(from, (words.get(from) ?? 0) + count);
   }
   return agentIds.map((id) => ({
     agentId: id,
@@ -221,14 +187,10 @@ function computeMessageLengthStats(
   agentIds: string[],
 ): MessageLengthStat[] {
   const perAgent = new Map<string, number[]>();
-  const seen = new Set<string>();
-  for (const e of events) {
-    const key = eventKey(e);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const list = perAgent.get(e.from) ?? [];
-    list.push(e.content.length);
-    perAgent.set(e.from, list);
+  for (const { from, chars } of new Set(events.map((e) => e.speech))) {
+    const list = perAgent.get(from);
+    if (list) list.push(chars);
+    else perAgent.set(from, [chars]);
   }
   return agentIds.map((id) => {
     const lens = perAgent.get(id) ?? [];
@@ -271,26 +233,22 @@ function computeResponseRate(
   const sortedByTick = [...events].sort(compareSpeakEvents);
   const speaksOut = new Map<string, number>();
   const repliesReceived = new Map<string, number>();
-  const seenOut = new Set<string>();
+  const seenOut = new Set<Speech>();
+  /** Tick of the next directed message from one agent to another. */
+  const nextTick = new Map<string, number>();
 
-  for (let i = 0; i < sortedByTick.length; i++) {
-    const e = sortedByTick[i]!;
+  // Backwards, so that the next message of every pair is known.
+  for (const e of sortedByTick.reverse()) {
     if (!e.directed || e.to === "*") continue;
-    // Dedup directed speaks per (from, tick, content) across multiple recipients.
-    const key = eventKey(e);
-    if (!seenOut.has(key)) {
-      seenOut.add(key);
+    if (!seenOut.has(e.speech)) {
+      seenOut.add(e.speech);
       speaksOut.set(e.from, (speaksOut.get(e.from) ?? 0) + 1);
     }
-    // Check for a reply from `to` back to `from` within the window.
-    for (let j = i + 1; j < sortedByTick.length; j++) {
-      const r = sortedByTick[j]!;
-      if (r.tick - e.tick > window) break;
-      if (r.from === e.to && r.directed && r.to === e.from) {
-        repliesReceived.set(e.from, (repliesReceived.get(e.from) ?? 0) + 1);
-        break;
-      }
+    const answeredAt = nextTick.get(pairKey(e.to, e.from));
+    if (answeredAt !== undefined && answeredAt - e.tick <= window) {
+      repliesReceived.set(e.from, (repliesReceived.get(e.from) ?? 0) + 1);
     }
+    nextTick.set(pairKey(e.from, e.to), e.tick);
   }
 
   return agentIds.map((id) => {
@@ -309,16 +267,14 @@ function compareSpeakEvents(a: SpeakEvent, b: SpeakEvent): number {
   const tickDiff = a.tick - b.tick;
   if (tickDiff !== 0) return tickDiff;
 
-  const temporal = compareTimelineMetadata(a.metadata, b.metadata);
+  const temporal = compareTimelineMetadata(a.speech.timing, b.speech.timing);
   if (temporal !== 0) return temporal;
 
-  return a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.content.localeCompare(b.content);
+  return a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
 }
 
-function eventKey(event: SpeakEvent): string {
-  const sequence = event.metadata?.tickSequence ?? "";
-  const offset = event.metadata?.actionAtOffsetMs ?? event.metadata?.simulatedAtOffsetMs ?? "";
-  return `${event.from}|${event.tick}|${offset}|${sequence}|${event.content}`;
+function pairKey(from: string, to: string): string {
+  return JSON.stringify([from, to]);
 }
 
 function gini(values: number[]): number {

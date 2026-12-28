@@ -4,6 +4,7 @@ import type { TopicTracker } from "../perception/TopicTracker.js";
 import type { AgentAction } from "../types/AgentTypes.js";
 import type { PerceptionMetrics, TickTotals } from "../types/ReportTypes.js";
 import type { Stimulus } from "../types/StimulusTypes.js";
+import { contentOf, speechOf, type Speech } from "./DialogueAnalyzer.js";
 
 interface TopicTotals {
   label?: string | undefined;
@@ -17,6 +18,8 @@ interface TopicTotals {
  */
 export class RunTotals {
   private readonly ticks = new Map<number, TickTotals>();
+  readonly speeches: Speech[] = [];
+  readonly questionsByAgent = new Map<string, number>();
   private readonly counted = new WeakSet<Stimulus>();
   private readonly answered = new WeakSet<Stimulus>();
   private readonly byKind: Record<string, number> = {};
@@ -30,6 +33,13 @@ export class RunTotals {
     totals.proposed++;
     if (hasFailed(action)) totals.failed++;
     else totals.applied++;
+    if (action.actionType === "tool_call") totals.toolCalls++;
+    if (action.actionType !== "speak") return;
+    totals.speaks++;
+    this.speeches.push(speechOf(action));
+    if (contentOf(action).includes("?")) {
+      this.questionsByAgent.set(action.agentId, (this.questionsByAgent.get(action.agentId) ?? 0) + 1);
+    }
   }
 
   countRejection(tick: number): void {
@@ -89,10 +99,6 @@ export class RunTotals {
     return [...this.ticks.values()].sort((a, b) => a.tick - b.tick).map((totals) => ({ ...totals }));
   }
 
-  violationsByTick(): Map<number, number> {
-    return new Map([...this.ticks.values()].filter((t) => t.violations > 0).map((t) => [t.tick, t.violations]));
-  }
-
   sum(key: Exclude<keyof TickTotals, "tick">): number {
     let total = 0;
     for (const totals of this.ticks.values()) total += totals[key];
@@ -128,7 +134,7 @@ export class RunTotals {
   private at(tick: number): TickTotals {
     let totals = this.ticks.get(tick);
     if (!totals) {
-      totals = { tick, proposed: 0, rejected: 0, applied: 0, failed: 0, violations: 0, stimuli: 0 };
+      totals = { tick, proposed: 0, rejected: 0, applied: 0, failed: 0, speaks: 0, toolCalls: 0, violations: 0, stimuli: 0 };
       this.ticks.set(tick, totals);
     }
     return totals;

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { analyzeArchetypes } from "../../src/analysis/ArchetypeAnalyzer.js";
+import { totalsOf } from "../helpers/reportFixture.js";
 import type { AgentAction } from "../../src/types/AgentTypes.js";
 import type { AgentReport } from "../../src/types/ReportTypes.js";
 import type { Relationship } from "../../src/types/GraphTypes.js";
@@ -42,9 +43,8 @@ describe("analyzeArchetypes", () => {
     const agents = [makeAgent("a", { tool: 8, mood: "sereno" })];
     const res = analyzeArchetypes({
       agents,
-      rawActions: [],
+      questionsByAgent: new Map(),
       graphSnapshotsByTick: [],
-      violationsByTick: new Map(),
       totalTicks: 10,
     });
     expect(res.perAgent).toHaveLength(1);
@@ -62,9 +62,8 @@ describe("analyzeArchetypes", () => {
     ];
     const res = analyzeArchetypes({
       agents,
-      rawActions,
+      questionsByAgent: totalsOf(rawActions).questionsByAgent,
       graphSnapshotsByTick: [],
-      violationsByTick: new Map(),
       totalTicks: 10,
     });
     expect(res.perAgent[0]!.archetype).toBe("skeptic");
@@ -82,9 +81,8 @@ describe("analyzeArchetypes", () => {
     ];
     const res = analyzeArchetypes({
       agents,
-      rawActions: [],
+      questionsByAgent: new Map(),
       graphSnapshotsByTick: [],
-      violationsByTick: new Map(),
       totalTicks: 40,
     });
     expect(res.perAgent[0]!.archetype).toBe("apathetic");
@@ -98,9 +96,8 @@ describe("analyzeArchetypes", () => {
     const rels: Relationship[] = [];
     const res = analyzeArchetypes({
       agents,
-      rawActions: [],
+      questionsByAgent: new Map(),
       graphSnapshotsByTick: [{ tick: 1, relationships: rels }],
-      violationsByTick: new Map(),
       totalTicks: 2,
     });
     expect(res.moodVarianceByTick.length).toBeGreaterThan(0);

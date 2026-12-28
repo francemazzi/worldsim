@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { analyzeShock } from "../../src/analysis/ShockAnalyzer.js";
+import { totalsOf } from "../helpers/reportFixture.js";
 import type { AgentAction } from "../../src/types/AgentTypes.js";
 import type { AgentReport } from "../../src/types/ReportTypes.js";
 
@@ -43,9 +44,8 @@ describe("analyzeShock", () => {
 
     const res = analyzeShock({
       triggerTick: trigger,
-      rawActions: actions,
+      byTick: totalsOf(actions, new Map([[trigger + 1, 2]])).byTick(),
       agents,
-      violationsByTick: new Map([[trigger + 1, 2]]),
       totalTicks: total,
       windowTicks: 3,
     })!;
@@ -64,9 +64,8 @@ describe("analyzeShock", () => {
     const agents = [agent("a", total, "calmo", "triste", trigger)];
     const res = analyzeShock({
       triggerTick: trigger,
-      rawActions: [],
+      byTick: [],
       agents,
-      violationsByTick: new Map(),
       totalTicks: total,
       windowTicks: 2,
     })!;

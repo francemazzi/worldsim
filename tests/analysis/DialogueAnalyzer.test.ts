@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeDialogue } from "../../src/analysis/DialogueAnalyzer.js";
+import { analyzeDialogue, speechOf } from "../../src/analysis/DialogueAnalyzer.js";
 import type { AgentAction } from "../../src/types/AgentTypes.js";
 import type { Conversation } from "../../src/types/ConversationTypes.js";
 
@@ -35,7 +35,7 @@ const agents = ["a", "b", "c"];
 
 describe("analyzeDialogue", () => {
   it("returns empty structure when no speak actions exist", () => {
-    const res = analyzeDialogue({ rawActions: [], agentIds: agents });
+    const res = analyzeDialogue({ speeches: [], agentIds: agents });
     expect(res.speakMatrix).toEqual([]);
     expect(res.voiceGini).toBe(0);
     expect(res.voiceByAgent.every((v) => v.speaks === 0)).toBe(true);
@@ -48,7 +48,7 @@ describe("analyzeDialogue", () => {
       speak("a", 2, "again", "b"),
       speak("b", 3, "reply", "a"),
     ];
-    const res = analyzeDialogue({ rawActions: actions, agentIds: agents });
+    const res = analyzeDialogue({ speeches: actions.filter((a) => a.actionType === "speak").map(speechOf), agentIds: agents });
     const ab = res.speakMatrix.find((e) => e.from === "a" && e.to === "b");
     const ba = res.speakMatrix.find((e) => e.from === "b" && e.to === "a");
     expect(ab?.count).toBe(2);
@@ -71,7 +71,7 @@ describe("analyzeDialogue", () => {
         status: "active",
       },
     ];
-    const res = analyzeDialogue({ rawActions: actions, conversations, agentIds: agents });
+    const res = analyzeDialogue({ speeches: actions.filter((a) => a.actionType === "speak").map(speechOf), conversations, agentIds: agents });
     const ab = res.speakMatrix.find((e) => e.from === "a" && e.to === "b");
     const ba = res.speakMatrix.find((e) => e.from === "b" && e.to === "a");
     expect(ab?.count).toBe(1);
@@ -85,7 +85,7 @@ describe("analyzeDialogue", () => {
       speak("a", 3, "x", "b"),
       speak("b", 4, "x", "a"),
     ];
-    const res = analyzeDialogue({ rawActions: actions, agentIds: agents });
+    const res = analyzeDialogue({ speeches: actions.filter((a) => a.actionType === "speak").map(speechOf), agentIds: agents });
     expect(res.voiceGini).toBeGreaterThan(0);
     const aShare = res.voiceByAgent.find((v) => v.agentId === "a")!;
     expect(aShare.speaks).toBe(3);
@@ -97,7 +97,7 @@ describe("analyzeDialogue", () => {
       speak("b", 2, "hi", "a"),
       speak("a", 10, "solo", "c"),
     ];
-    const res = analyzeDialogue({ rawActions: actions, agentIds: agents, replyWindow: 3 });
+    const res = analyzeDialogue({ speeches: actions.filter((a) => a.actionType === "speak").map(speechOf), agentIds: agents, replyWindow: 3 });
     const a = res.responseRate.find((r) => r.agentId === "a")!;
     expect(a.speaksOut).toBe(2);
     expect(a.repliesReceived).toBe(1);
@@ -110,7 +110,7 @@ describe("analyzeDialogue", () => {
       timedSpeak("a", 1, 1000, "same tick prompt", "b"),
     ];
 
-    const res = analyzeDialogue({ rawActions: actions, agentIds: agents, replyWindow: 0 });
+    const res = analyzeDialogue({ speeches: actions.filter((a) => a.actionType === "speak").map(speechOf), agentIds: agents, replyWindow: 0 });
 
     const a = res.responseRate.find((r) => r.agentId === "a")!;
     expect(a.speaksOut).toBe(1);

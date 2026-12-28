@@ -168,6 +168,9 @@ export interface TickTotals {
   applied: number;
   /** Tool calls that were allowed, and whose tools all gave an error. */
   failed: number;
+  /** Of the actions that were not rejected. */
+  speaks: number;
+  toolCalls: number;
   /** Events `action:blocked`, `action:warned` and `rule:violation`. */
   violations: number;
   /** Stimuli published, whoever perceived them. */
@@ -482,7 +485,7 @@ export interface SimulationReport {
   agents: AgentReport[];
   relationships: RelationshipEvolution[];
   metrics: SimulationMetrics;
-  /** Raw actions for further analysis. */
+  /** Every action that was not rejected. Empty when the report plugin has an `actionLog`. */
   rawActions: AgentAction[];
   /** Network / graph analysis (optional, populated when relationships exist). */
   network?: NetworkAnalysis | undefined;
