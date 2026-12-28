@@ -4,6 +4,8 @@ import type { LLMResponse } from "../../src/llm/LLMAdapter.js";
 import { LocationIndex } from "../../src/location/LocationIndex.js";
 import { PerceptionEngine } from "../../src/perception/PerceptionEngine.js";
 import { createStimulusId, StimulusBus } from "../../src/perception/StimulusBus.js";
+import { MultiWorldRegistry } from "../../src/studio/MultiWorldRegistry.js";
+import { withRun } from "../../src/studio/withRun.js";
 import { registerPerceptionApi } from "../../src/studio/api/perceptionApi.js";
 import type { AgentMessage } from "../../src/types/AgentTypes.js";
 import type { WorldSimPlugin } from "../../src/types/PluginTypes.js";
@@ -154,7 +156,9 @@ function perceptsInStudio(engine: WorldEngine, agentId: string, tick: number): u
   type Handler = (req: unknown, res: unknown, params: object, query: object) => Promise<void>;
   const routes = new Map<string, Handler>();
   const router = { get: (path: string, handler: Handler) => routes.set(path, handler) };
-  registerPerceptionApi(router as unknown as Parameters<typeof registerPerceptionApi>[0], () => engine);
+  const runs = new MultiWorldRegistry();
+  runs.registerRun(engine);
+  registerPerceptionApi(router as unknown as Parameters<typeof registerPerceptionApi>[0], withRun(runs));
   let body = "";
   const response = {
     writeHead: () => response,

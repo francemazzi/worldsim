@@ -97,6 +97,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Studio reads memories, relationships, conversations and reports from the run that was asked
+  for. An unknown `worldId` or `runId` is a 404 instead of the data of another world, also when
+  deleting ([#59](https://github.com/francemazzi/worldsim/issues/59)).
 - The totals of the report no longer lose what the event log and the stimulus window had
   dropped, and partial reports no longer repeat violations in the timeline
   ([#52](https://github.com/francemazzi/worldsim/issues/52)).

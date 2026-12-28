@@ -1,20 +1,11 @@
 import { averageLatencyMs } from "../../llm/usage.js";
 import type { StudioRouter } from "../StudioRouter.js";
 import { json } from "../StudioRouter.js";
-import type { WorldEngine } from "../../engine/WorldEngine.js";
+import type { WithRun } from "../withRun.js";
 import { compareTimelineMetadata } from "../../engine/IntraTickTimeline.js";
 
-export function registerEventsApi(
-  router: StudioRouter,
-  getEngine: (worldId?: string) => WorldEngine | null,
-): void {
-  router.get("/api/events", async (_req, res, _params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
-
+export function registerEventsApi(router: StudioRouter, withRun: WithRun): void {
+  router.get("/api/events", withRun(async ({ engine }, _req, res, _params, query) => {
     const limit = Math.min(parseInt(query.limit ?? "200", 10), 1000);
     const offset = parseInt(query.offset ?? "0", 10);
     const typeFilter = query.type ?? null;
@@ -43,15 +34,9 @@ export function registerEventsApi(
     const paged = events.slice(offset, offset + limit);
 
     json(res, { events: paged, total, limit, offset });
-  });
+  }));
 
-  router.get("/api/world", async (_req, res, _params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
-
+  router.get("/api/world", withRun(async ({ engine }, _req, res) => {
     const ctx = engine.getContext();
     const statuses = engine.getAgentStatuses();
     const agentCount = Object.keys(statuses).length;
@@ -71,14 +56,9 @@ export function registerEventsApi(
         responseCacheTtl: engine.getConfig().responseCacheTtl ?? 5,
       },
     });
-  });
+  }));
 
-  router.get("/api/tuning/agents", async (_req, res, _params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
+  router.get("/api/tuning/agents", withRun(async ({ engine }, _req, res) => {
     const alerts = engine.getConfig().observability?.alerts;
     const agents = Object.keys(engine.getAgentStatuses()).map((agentId) => {
       const usage = engine.getTokenUsage(agentId);
@@ -104,5 +84,5 @@ export function registerEventsApi(
       };
     });
     json(res, { agents });
-  });
+  }));
 }

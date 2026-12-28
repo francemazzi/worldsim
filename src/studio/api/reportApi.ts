@@ -2,6 +2,7 @@ import type { StudioRouter } from "../StudioRouter.js";
 import { json, readBody } from "../StudioRouter.js";
 import type { SimulationReport, TopicInsight } from "../../types/ReportTypes.js";
 import type { MultiWorldRegistry } from "../MultiWorldRegistry.js";
+import { findRun } from "../withRun.js";
 import { OpenAICompatAdapter } from "../../llm/OpenAICompatAdapter.js";
 import { resolveLlmEnv } from "../../llm/resolveLlmEnv.js";
 import { generateNarrative } from "../../analysis/narrative.js";
@@ -13,11 +14,13 @@ import {
 
 export function registerReportApi(
   router: StudioRouter,
-  getReport: () => SimulationReport | null,
-  registry?: MultiWorldRegistry,
+  registry: MultiWorldRegistry,
 ): void {
-  router.get("/api/report", async (_req, res) => {
-    const report = getReport();
+  router.get("/api/report", async (_req, res, _params, query) => {
+    const named = query.worldId !== undefined || query.runId !== undefined;
+    const run = named ? findRun(registry, query, res) : registry.resolve({});
+    if (named && !run) return;
+    const report = run && registry.getRunReport(run.runId);
     if (!report) {
       json(res, { ready: false, message: "Simulation still running or no report available." }, 202);
       return;
@@ -26,49 +29,28 @@ export function registerReportApi(
   });
 
   router.get("/api/worlds", async (_req, res) => {
-    if (!registry) {
-      json(res, { worlds: [] });
-      return;
-    }
     json(res, { worlds: registry.listWorlds(), runs: registry.listRuns() });
   });
 
   router.get("/api/worlds/:worldId/report/live", async (_req, res, params) => {
-    if (!registry) {
-      json(res, { error: "Multi-world mode not enabled" }, 400);
-      return;
-    }
     const worldId = params.worldId;
     if (!worldId) {
       json(res, { error: "Missing world id" }, 400);
       return;
     }
-    const live = registry.getLiveReport(worldId);
-    if (!live) {
-      json(res, { ready: false, message: `World '${worldId}' is not active.` }, 404);
-      return;
-    }
-    json(res, live);
+    if (findRun(registry, { worldId }, res)) json(res, registry.getLiveReport(worldId));
   });
 
   router.get("/api/worlds/:worldId/reports", async (_req, res, params) => {
-    if (!registry) {
-      json(res, { error: "Multi-world mode not enabled" }, 400);
-      return;
-    }
     const worldId = params.worldId;
     if (!worldId) {
       json(res, { error: "Missing world id" }, 400);
       return;
     }
-    json(res, { runs: registry.listRuns(worldId) });
+    if (findRun(registry, { worldId }, res)) json(res, { runs: registry.listRuns(worldId) });
   });
 
   router.get("/api/reports/compare", async (_req, res, _params, query) => {
-    if (!registry) {
-      json(res, { error: "Multi-world mode not enabled" }, 400);
-      return;
-    }
     const runIds = extractRunIds(query.runId);
     if (runIds.length !== 2) {
       json(res, { error: "Provide exactly 2 runId query values" }, 400);
@@ -83,10 +65,6 @@ export function registerReportApi(
   });
 
   router.get("/api/reports/:runId", async (_req, res, params) => {
-    if (!registry) {
-      json(res, { error: "Multi-world mode not enabled" }, 400);
-      return;
-    }
     const runId = params.runId;
     if (!runId) {
       json(res, { error: "Missing run id" }, 400);
@@ -102,10 +80,6 @@ export function registerReportApi(
   });
 
   router.post("/api/reports/:runId/topics", async (req, res, params) => {
-    if (!registry) {
-      json(res, { error: "Multi-world mode not enabled" }, 400);
-      return;
-    }
     const runId = params.runId;
     if (!runId) {
       json(res, { error: "Missing run id" }, 400);
@@ -130,10 +104,6 @@ export function registerReportApi(
   });
 
   router.post("/api/reports/:runId/narrative", async (req, res, params) => {
-    if (!registry) {
-      json(res, { error: "Multi-world mode not enabled" }, 400);
-      return;
-    }
     const runId = params.runId;
     if (!runId) {
       json(res, { error: "Missing run id" }, 400);
@@ -168,11 +138,6 @@ export function registerReportApi(
   });
 
   router.get("/api/reports/:runId/export.csv", async (_req, res, params, query) => {
-    if (!registry) {
-      res.writeHead(400, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "Multi-world mode not enabled" }));
-      return;
-    }
     const runId = params.runId;
     const dataset = query.dataset;
     if (!runId) {

@@ -20,7 +20,7 @@ export interface ScenarioPreset {
 export function registerScenarioApi(
   router: StudioRouter,
   getPresets: () => ScenarioPreset[],
-  onStartScenario: (plan: ScenarioPlan, llmConfig: LLMConfig) => Promise<{ started: boolean; error?: string }>,
+  onStartScenario: (plan: ScenarioPlan, llmConfig: LLMConfig) => Promise<{ started: boolean; error?: string; worldId?: string; runId?: string }>,
 ): void {
   router.get("/api/scenarios", async (_req, res) => {
     const presets = getPresets();

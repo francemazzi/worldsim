@@ -1,6 +1,6 @@
 import type { StudioRouter } from "../StudioRouter.js";
 import { json } from "../StudioRouter.js";
-import type { WorldEngine } from "../../engine/WorldEngine.js";
+import type { WithRun } from "../withRun.js";
 
 /**
  * Read-only API for the realistic-simulation primitives. Surfaces topics,
@@ -8,16 +8,8 @@ import type { WorldEngine } from "../../engine/WorldEngine.js";
  * agent actually heard* — the most powerful debugging signal when running
  * in `interaction.mode = "perception"`.
  */
-export function registerPerceptionApi(
-  router: StudioRouter,
-  getEngine: (worldId?: string) => WorldEngine | null,
-): void {
-  router.get("/api/perception/status", async (_req, res, _params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
+export function registerPerceptionApi(router: StudioRouter, withRun: WithRun): void {
+  router.get("/api/perception/status", withRun(async ({ engine }, _req, res) => {
     const cfg = engine.getConfig().interaction ?? {};
     json(res, {
       enabled: cfg.mode === "perception",
@@ -27,14 +19,9 @@ export function registerPerceptionApi(
       topicWindowTicks: cfg.topicWindowTicks ?? 5,
       currentTick: engine.getContext().tickCount,
     });
-  });
+  }));
 
-  router.get("/api/perception/stimuli", async (_req, res, _params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
+  router.get("/api/perception/stimuli", withRun(async ({ engine }, _req, res, _params, query) => {
     const tick = query.tick ? Number(query.tick) : engine.getContext().tickCount;
     const stimuli = engine.getStimulusBus().getForTick(tick);
     json(res, {
@@ -50,14 +37,9 @@ export function registerPerceptionApi(
         payload: s.payload,
       })),
     });
-  });
+  }));
 
-  router.get("/api/perception/topics", async (_req, res, _params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
+  router.get("/api/perception/topics", withRun(async ({ engine }, _req, res, _params, query) => {
     const tick = query.tick ? Number(query.tick) : engine.getContext().tickCount;
     const tracker = engine.getTopicTracker();
     const topics = tracker.openTopicsAt(tick).map((t) => ({
@@ -70,14 +52,9 @@ export function registerPerceptionApi(
       stimulusCount: t.stimulusIds.length,
     }));
     json(res, { tick, topics });
-  });
+  }));
 
-  router.get("/api/perception/percepts/:agentId", async (_req, res, params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
+  router.get("/api/perception/percepts/:agentId", withRun(async ({ engine }, _req, res, params, query) => {
     const agentId = params.agentId;
     if (!agentId) {
       json(res, { error: "Missing agent id" }, 400);
@@ -102,14 +79,9 @@ export function registerPerceptionApi(
         payload: p.stimulus.payload,
       })),
     });
-  });
+  }));
 
-  router.get("/api/perception/needs/:agentId", async (_req, res, params, query) => {
-    const engine = getEngine(query.worldId);
-    if (!engine) {
-      json(res, { error: "No engine connected" }, 503);
-      return;
-    }
+  router.get("/api/perception/needs/:agentId", withRun(async ({ engine }, _req, res, params) => {
     const agentId = params.agentId;
     if (!agentId) {
       json(res, { error: "Missing agent id" }, 400);
@@ -131,5 +103,5 @@ export function registerPerceptionApi(
         active: n.value >= (n.activationThreshold ?? 0.5),
       })),
     });
-  });
+  }));
 }
