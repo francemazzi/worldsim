@@ -20,6 +20,10 @@ export interface JournalConfig {
  * - `model:call`: a request to a model and its answer or error, also when it comes from the cache
  * - `tool:definition`: what models are told about a tool, before its first use
  * - `tool:call`: a tool with its input and its result or error
+ * - `mcp:tools`: the tools that an MCP server offered to an agent
+ * - `embedding`: a text and its vector, as base64 of numbers of 4 bytes
+ * - `arrival`: a message from another world, in the tick in which it came in
+ * - `intervention`: an intervention when it is applied, with its rules read from their files
  * - `world:order`: who changed the world first, each time that several agents were about to
  * - `message`: a message for one recipient, or `*`
  * - `stimulus`: something that could be perceived, and who perceived it
@@ -29,7 +33,7 @@ export interface JournalConfig {
  */
 export type JournalEntryType =
   | "run:start" | "run:end" | "tick:start" | "tick:end" | "rules" | "model:call"
-  | "tool:definition" | "tool:call" | "world:order"
+  | "tool:definition" | "tool:call" | "mcp:tools" | "embedding" | "arrival" | "intervention" | "world:order"
   | "message" | "stimulus" | "event" | "agent:state" | "entity:state" | "relationships";
 
 export interface JournalEntry {
@@ -60,6 +64,8 @@ export interface JournalManifest {
   engineVersion: string;
   nodeVersion: string;
   startedAt: string;
+  /** The run that this one repeats, up to a tick. */
+  replayOf?: { runId: string; untilTick: number } | undefined;
   content: "full" | "none";
   /** The settings of the world. Credentials are removed, objects with code are replaced by their name. */
   config: Record<string, unknown>;

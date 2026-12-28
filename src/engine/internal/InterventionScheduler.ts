@@ -61,6 +61,11 @@ export class InterventionScheduler {
 
   /** Applies what is due. Ends the run with an error if something cannot be applied. */
   async applyDue(tick: number): Promise<void> {
+    // One declared from outside while the recorded run was going on is not in the program.
+    for (const recorded of this.runtime.replay?.interventions() ?? []) {
+      if (!this.ids.has(recorded.id)) this.pending.set(recorded.id, recorded);
+      this.ids.add(recorded.id);
+    }
     for (;;) {
       const next = this.inOrder().find((intervention) => intervention.atTick <= tick);
       if (!next) break;
@@ -133,6 +138,7 @@ export class InterventionScheduler {
         )
       : undefined;
 
+    this.runtime.journal?.record("intervention", { facts: { interventionId: intervention.id }, content: { intervention } });
     const record: InterventionRecord = {
       interventionId: intervention.id,
       tick,

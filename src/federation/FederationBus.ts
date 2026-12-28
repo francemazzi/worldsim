@@ -16,6 +16,7 @@ import type {
 import { format, parse } from "./FederatedAgentId.js";
 import { FederationInboundQueue } from "./FederationInboundQueue.js";
 import { crossWorldEnvelopeSchema, worldNodeSchema } from "./schemas.js";
+import type { RunReplay } from "../journal/RunReplay.js";
 
 const DEFAULT_MAX_INBOUND_QUEUE = 1000;
 /** Envelope ids remembered to recognise duplicates. */
@@ -34,6 +35,10 @@ export interface FederationBusOptions {
   peers?: readonly string[] | undefined;
   /** Envelopes kept while waiting for the next tick. Default: 1000. */
   maxInboundQueue?: number | undefined;
+  /** Called for each envelope let in, before it is delivered. */
+  onArrival?: ((envelope: CrossWorldEnvelope) => void) | undefined;
+  /** While the world repeats a recorded run, envelopes come from there and none is sent. */
+  replay?: (() => RunReplay | undefined) | undefined;
 }
 
 /**
@@ -58,6 +63,7 @@ export class FederationBus {
   private readonly dropped = new Map<string, number>();
   private unsubscribe: Unsubscribe | undefined;
   private started = false;
+  private connected = false;
 
   constructor(private readonly options: FederationBusOptions) {
     const { worldId } = worldNodeSchema.pick({ worldId: true }).parse(options.worldNode);
@@ -86,18 +92,23 @@ export class FederationBus {
       );
     }
 
-    await this.options.transport.registerNode(this.options.worldNode);
+    const replay = this.options.replay?.();
+    if (!replay || replay.goesLive) await this.connect();
 
+    this.options.messageBus.setExternalRouter(
+      this.options.worldNode.worldId,
+      (msg) => this.handleOutbound(msg),
+    );
+  }
+
+  private async connect(): Promise<void> {
+    this.connected = true;
+    await this.options.transport.registerNode(this.options.worldNode);
     this.unsubscribe = await this.options.transport.subscribe(
       this.options.worldNode.worldId,
       async (envelope: CrossWorldEnvelope) => {
         this.receive(envelope);
       },
-    );
-
-    this.options.messageBus.setExternalRouter(
-      this.options.worldNode.worldId,
-      (msg) => this.handleOutbound(msg),
     );
   }
 
@@ -119,6 +130,7 @@ export class FederationBus {
       this.unsubscribe = undefined;
     }
 
+    if (!this.connected) return;
     try {
       await this.options.transport.unregisterNode(
         this.options.worldNode.worldId,
@@ -135,7 +147,9 @@ export class FederationBus {
   async drainInbound(tick: number): Promise<void> {
     this.reportDropped();
 
-    for (const validated of this.inboundQueue.drain()) {
+    const replay = this.options.replay?.();
+    for (const validated of replay?.active ? replay.arrivals() : this.inboundQueue.drain()) {
+      this.options.onArrival?.(validated);
       if (
         validated.toAgentId !== "*"
         && !this.options.hasLocalAgent(validated.toAgentId)
@@ -253,11 +267,13 @@ export class FederationBus {
       return;
     }
 
-    try {
-      await this.options.transport.publish(envelope);
-    } catch (err) {
-      console.warn("[FederationBus] transport.publish threw:", err);
-      return;
+    if (!this.options.replay?.()?.active) {
+      try {
+        await this.options.transport.publish(envelope);
+      } catch (err) {
+        console.warn("[FederationBus] transport.publish threw:", err);
+        return;
+      }
     }
 
     await this.options.pluginRegistry.runHook(

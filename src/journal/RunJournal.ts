@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { JournalConfig, JournalEntry, JournalEntryType, JournalManifest } from "../types/JournalTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 
-export const JOURNAL_FORMAT_VERSION = 1;
+export const JOURNAL_FORMAT_VERSION = 2;
 export const MANIFEST_FILE = "manifest.json";
 export const ENTRIES_FILE = "journal.jsonl";
 
@@ -18,7 +18,10 @@ export interface JournalRecord {
  * numbered and turned into text when they are recorded, so what changes later is not in them.
  */
 export class RunJournal {
-  readonly directory: string;
+  /** Undefined when nothing is written, and entries only go to `observer`. */
+  readonly directory: string | undefined;
+  /** Gets every entry, with its content. */
+  observer: ((entry: JournalEntry) => void) | undefined;
   readonly content: "full" | "none";
   /** Values to remove from every line. */
   readonly secrets = new Set<string>();
@@ -35,17 +38,18 @@ export class RunJournal {
   private readonly known = new Map<string, Map<string, string>>();
   private readonly tools = new Set<string>();
 
-  constructor(config: JournalConfig, runId: string, content: "full" | "none", private readonly currentTick: () => number) {
+  constructor(config: JournalConfig | undefined, runId: string, content: "full" | "none", private readonly currentTick: () => number) {
     // It becomes the name of a folder.
-    if (!/^\w[\w.-]*$/.test(runId)) {
+    if (config && !/^\w[\w.-]*$/.test(runId)) {
       throw new Error(`WorldConfig.runId "${runId}" cannot name the folder of a journal: use letters, digits, ".", "_" and "-".`);
     }
-    this.directory = join(config.directory, runId);
-    this.content = config.content ?? content;
+    this.directory = config && join(config.directory, runId);
+    this.content = config?.content ?? content;
   }
 
   /** Until then entries wait in memory. */
   async open(manifest: JournalManifest): Promise<void> {
+    if (!this.directory) return;
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     try {
       await writeFile(join(this.directory, MANIFEST_FILE), `${this.clean(JSON.stringify(manifest, null, 2))}\n`, { flag: "wx", mode: 0o600 });
@@ -71,8 +75,11 @@ export class RunJournal {
     this.counts.set(group, count + 1);
 
     const parts = Object.keys(content ?? {}).filter((key) => content![key] !== undefined);
+    const known = { seq: ++this.seq, id, type, tick, subject, at: new Date().toISOString(), facts };
+    this.observer?.({ ...known, content });
+    if (!this.directory) return id;
     const entry: JournalEntry = {
-      seq: ++this.seq, id, type, tick, subject, at: new Date().toISOString(), facts,
+      ...known,
       ...(parts.length === 0 ? {} : this.content === "full" ? { content } : { omitted: parts }),
     };
     let line: string;
@@ -160,7 +167,7 @@ export class RunJournal {
     }
   }
 
-  private clean(text: string): string {
+  clean(text: string): string {
     for (const secret of this.secrets) text = text.replaceAll(JSON.stringify(secret).slice(1, -1), "[removed]");
     return text;
   }

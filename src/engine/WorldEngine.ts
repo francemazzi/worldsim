@@ -1,4 +1,4 @@
-import { createWorldScope } from "./worldScope.js";
+import { createWorldScope, DEFAULT_SEED } from "./worldScope.js";
 import { assertLimit } from "../scheduling/assertLimit.js";
 import { randomUUID } from "node:crypto";
 import { WorldClock } from "./WorldClock.js";
@@ -98,9 +98,10 @@ export class WorldEngine {
     }
     const worldId = config.worldId ?? randomUUID();
     const runId = config.runId ?? randomUUID();
-    const { seed = "worldsim" } = config;
+    const { seed = DEFAULT_SEED } = config;
     const scope = createWorldScope(runId, seed);
-    const journal = config.journal
+    // A repeated run is compared with the recording through its journal, also when it is not written.
+    const journal = (config.journal ?? config.replay)
       && new RunJournal(config.journal, runId, config.privacy ? "none" : "full", () => this.runtime.clock.current());
     checkStoreScopes(config, worldId);
     const { external, ledger } = config.tools ?? {};
@@ -159,7 +160,7 @@ export class WorldEngine {
       brainMemory: undefined,
       turnStage: new TurnStage(
         config.maxConcurrentAgents,
-        seed,
+        () => scope.seed,
         journal && ((round, agents) => {
           if (agents.length > 1) journal.record("world:order", { facts: { round, agents } });
         }),
@@ -222,6 +223,8 @@ export class WorldEngine {
         pluginRegistry: this.runtime.pluginRegistry,
         peers: config.federation.peers,
         maxInboundQueue: config.federation.maxInboundQueue,
+        onArrival: journal && ((envelope) => journal.record("arrival", { facts: { from: envelope.fromWorldId, to: envelope.toAgentId }, content: { envelope } })),
+        replay: () => this.runtime.replay,
         getCurrentTick: () => this.runtime.clock.current(),
         hasLocalAgent: (agentId) => this.runtime.agentRegistry.get(agentId) !== undefined,
       });
@@ -612,7 +615,7 @@ export class WorldEngine {
       tick: this.runtime.clock.current(),
       agentId,
       payload,
-      timestamp: new Date(),
+      timestamp: this.runtime.replay?.active ? new Date(this.runtime.scope.startedAt) : new Date(),
       metadata: metadata ?? this.runtime.timeline.nextEvent(),
     };
     this.runtime.eventLog.push(event);

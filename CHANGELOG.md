@@ -9,6 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 This is the work towards 2.0, which changes default behaviour. Read
 [upgrading to 2.0](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md#from-19-to-20).
 
+### Added
+
+- `replay: { from }` repeats a recorded run with no call to models, embeddings, external tools, MCP servers
+  or other worlds. Every prompt, tool result and state is compared with the recording, and a difference
+  ends the run with a `ReplayMismatchError` that says at which tick and for whom. `JournalReader.ticks()`
+  reads the state at each tick without running anything. See
+  [Repeating a run](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#repeating-a-run)
+  ([#55](https://github.com/francemazzi/worldsim/issues/55)).
+
 ### Changed
 
 - **Breaking:** what agents say and do during a tick is noticed in the next one, in every mode, and each
@@ -21,6 +30,7 @@ This is the work towards 2.0, which changes default behaviour. Read
   agent and count instead of the clock, so that a run can be repeated. Give each repetition of an
   experiment its own seed. Plugins can use the new `worldRandom()` and `worldNow()`
   ([#55](https://github.com/francemazzi/worldsim/issues/55)).
+- **Breaking:** the journal has format 2. Journals of 1.9 are read with 1.9.
 - In `enforce` mode `validate` is asked again before the action takes effect when others acted in the
   meantime, so two agents cannot both be allowed to take the last unit.
 

@@ -1,10 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 
+export const DEFAULT_SEED = "worldsim";
+
 /** What IDs, times and draws of one world are derived from. */
 export interface WorldScope {
-  readonly runId: string;
-  readonly seed: string;
+  runId: string;
+  seed: string;
   tick: number;
   /** When the tick started. */
   startedAt: Date;

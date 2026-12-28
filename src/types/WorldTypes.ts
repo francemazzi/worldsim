@@ -1,3 +1,4 @@
+import type { ReplayConfig } from "./ReplayTypes.js";
 import type { ToolsConfig } from "./ToolTypes.js";
 import type { GovernanceConfig } from "./GovernanceTypes.js";
 import type { MemoryStore } from "./MemoryTypes.js";
@@ -133,6 +134,12 @@ export interface WorldConfig {
   controlSamplingRate?: number | undefined;
   /** Writes everything that happens in the run to files. Default: no journal. */
   journal?: JournalConfig | undefined;
+  /**
+   * Repeats a recorded run, to look at it again, to go on after an interruption or to try another
+   * future from the same past. The world must be built in the same way. A difference ends the run
+   * with a `ReplayMismatchError`.
+   */
+  replay?: ReplayConfig | undefined;
   /** How the tools of agents run, above all the ones that reach outside the simulation. */
   tools?: ToolsConfig | undefined;
   /** Whether verdicts are only recorded (`observe`, the default) or decide what happens (`enforce`). */
