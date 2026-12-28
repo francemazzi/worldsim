@@ -22,16 +22,38 @@ One run of 3 ticks per row on 2026-12-26, Apple M4 Max, Node 22, in-memory store
 
 ## Concurrency control
 
-By default, all active agents execute in parallel each tick. Use `maxConcurrentAgents` to cap how many run simultaneously via the `BatchExecutor` semaphore pattern.
+By default, up to 100 active agents execute in parallel each tick. Use `maxConcurrentAgents` to change how many run simultaneously via the `BatchExecutor` semaphore pattern. It takes a whole number from 1, or `Infinity`.
 
 ```ts
 const engine = new WorldEngine({
   llm,
-  maxConcurrentAgents: 20, // At most 20 agent LLM calls in flight
+  maxConcurrentAgents: 20, // At most 20 agents thinking at once
 });
 ```
 
 `BatchExecutor` (in [`../src/engine/BatchExecutor.ts`](../src/engine/BatchExecutor.ts)) uses `executeSettled()` so that a single agent failure never crashes the tick. Failed agents are logged and skipped.
+
+### Provider limits
+
+`maxConcurrentAgents` does not count control agents, summaries and embeddings. To respect the limits of a provider, share one `ProviderQueue` among everything that calls it:
+
+```ts
+import { OpenAIEmbeddingAdapter, ProviderQueue, WorldEngine } from "worldsim";
+
+const queue = new ProviderQueue({
+  maxConcurrentRequests: 8,
+  maxTokensPerMinute: 200_000,
+});
+
+const engine = new WorldEngine({
+  llm: { ...llm, queue },
+  embeddingAdapter: new OpenAIEmbeddingAdapter({ queue }),
+});
+```
+
+- Requests start in order of arrival, and each retry takes a new place. The number of attempts stays the one of `maxRetries`.
+- A request counts in `maxTokensPerMinute` with an estimate, about one token for every 4 characters plus `maxTokens`, until the provider reports its usage. Leave a margin.
+- Agents with an `llm.baseURL` of their own do not use the queue of the world. Give each provider its own queue, and share a queue between worlds that use the same account.
 
 ---
 

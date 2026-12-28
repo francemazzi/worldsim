@@ -43,6 +43,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-043 | An utterance costs the same however many came before | [issue 21](https://github.com/francemazzi/worldsim/issues/21) | — | S | done | 500 listeners and 100 utterances take 50,000 evaluations, with the same recipients as the full scan |
 | RM-044 | A sound costs what its listeners cost | [issue 22](https://github.com/francemazzi/worldsim/issues/22) | RM-043 | S | done | Agents out of reach are not evaluated, and results equal the full scan on generated worlds |
 | RM-045 | One record for a message with many readers | [issue 23](https://github.com/francemazzi/worldsim/issues/23) | RM-043 | S | done | 500 recipients share one immutable record, and each reads what it is admitted to |
+| RM-046 | Limits that belong to the provider | [issue 33](https://github.com/francemazzi/worldsim/issues/33) | — | S | done | Persons, control agents and embeddings together never exceed the limit of a queue |
 
 **Version 2.0** contains, as decided so far:
 

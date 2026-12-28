@@ -1,3 +1,5 @@
+import { assertLimit } from "../scheduling/assertLimit.js";
+
 export type SettledResult<T> =
   | { status: "fulfilled"; value: T; index: number }
   | { status: "rejected"; error: Error; index: number };
@@ -10,6 +12,7 @@ export class BatchExecutor {
   private maxConcurrent: number;
 
   constructor(maxConcurrent: number = 100) {
+    assertLimit("maxConcurrentAgents", maxConcurrent);
     this.maxConcurrent = maxConcurrent;
   }
 

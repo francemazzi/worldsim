@@ -2,6 +2,7 @@ import type { GovernanceConfig } from "./GovernanceTypes.js";
 import type { MemoryStore } from "./MemoryTypes.js";
 import type { GraphStore } from "./GraphTypes.js";
 import type { VectorStore, EmbeddingAdapter } from "./VectorTypes.js";
+import type { ProviderQueue } from "../llm/ProviderQueue.js";
 import type { PersistenceStore } from "./PersistenceTypes.js";
 import type { ConsolidationConfig } from "./ConsolidationTypes.js";
 import type { AssetStore } from "./AssetTypes.js";
@@ -42,6 +43,7 @@ export interface WorldConfig {
   worldId?: string | undefined;
   maxTicks?: number | undefined;
   tickIntervalMs?: number | undefined;
+  /** Agents that think at the same time: a whole number from 1, or `Infinity`. Default: 100. */
   maxConcurrentAgents?: number | undefined;
   /**
    * Default fraction of ticks where agents without a schedule are active (0.0-1.0).
@@ -252,6 +254,12 @@ export interface LLMConfig {
   retryBackoffFactor?: number | undefined;
   /** Optional HTTP headers sent on every LLM request (e.g. OpenRouter HTTP-Referer / X-Title). */
   headers?: Record<string, string> | undefined;
+  /**
+   * Limits what is sent to the provider at once and in a minute. Persons, control
+   * agents and summaries with this configuration share it, and so does everything
+   * else that is given the same queue. Default: no limit.
+   */
+  queue?: ProviderQueue | undefined;
 }
 
 export type WorldStatus =

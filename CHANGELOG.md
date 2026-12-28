@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `ProviderQueue`, set as `llm.queue`, limits concurrent requests and tokens per minute for
+  one provider, shared by persons, control agents, summaries and embeddings
+  ([#33](https://github.com/francemazzi/worldsim/issues/33)).
 - `metrics.perception` in the report counts what was received and, by reason, what was
   not (`dropsByReason`). `missingPositionDrops` separates missing configuration from
   silence, and in perception mode the engine warns at start about agents without a position
@@ -32,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- `maxConcurrentAgents` must be a whole number from 1, or `Infinity`. With 0 the world
+  waited forever ([#33](https://github.com/francemazzi/worldsim/issues/33)).
 - A world has one tick loop. Pausing and resuming during a tick started a second one.
   `pause()` and `stop()` resolve when no tick is running
   ([#40](https://github.com/francemazzi/worldsim/issues/40)).
