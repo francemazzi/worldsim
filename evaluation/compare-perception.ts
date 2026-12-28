@@ -3,7 +3,7 @@
  *
  * Runs the same evaluation scenario twice — once in legacy mode and once
  * with the perception layer enabled — and prints a delta table covering
- * the metrics that move the most (replyRate, causalCoherence, silence,
+ * the metrics that move the most (replyRate, stated links, silence,
  * total speaks, total tokens).
  *
  * Usage:
@@ -87,10 +87,10 @@ function buildDeltaTable(
       delta: lp && pp ? fmtPct(pp.replyRate - lp.replyRate) : "—",
     },
     {
-      metric: "Causal coherence",
-      legacy: lp ? fmtPct(lp.causalCoherence) : "n/a",
-      perception: pp ? fmtPct(pp.causalCoherence) : "n/a",
-      delta: lp && pp ? fmtPct(pp.causalCoherence - lp.causalCoherence) : "—",
+      metric: "Links stated by the model",
+      legacy: String(lp?.links?.explicit ?? "n/a"),
+      perception: String(pp?.links?.explicit ?? "n/a"),
+      delta: lp?.links && pp?.links ? String(pp.links.explicit - lp.links.explicit) : "—",
     },
     {
       metric: "Silence ratio",
@@ -200,7 +200,7 @@ async function main(): Promise<void> {
   console.log(`${"=".repeat(70)}`);
   printTable(buildDeltaTable(legacyReport, perceptionReport));
   console.log(
-    "  Reading the diff: focus on causalCoherence, replyRate and the token/speech deltas.\n" +
+    "  Reading the diff: focus on the stated links, replyRate and the token/speech deltas.\n" +
       "  Perception localizes who can react; total speaks may rise or fall by model and scenario.",
   );
 }

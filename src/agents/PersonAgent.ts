@@ -931,6 +931,7 @@ REGOLE DI RISPOSTA:
       }
       if (metadata.inResponseTo == null) {
         metadata.inResponseTo = topStimulus.id;
+        metadata.inResponseToInferred = true;
       }
     }
     return metadata;

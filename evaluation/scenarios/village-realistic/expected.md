@@ -16,9 +16,9 @@
 
 ## Metriche da osservare nel report
 
-- `metrics.perception.causalCoherence` ≥ 0.5 nelle interazioni
-  bar-bar.
-- `metrics.perception.replyRate` > 0 (almeno un topic con replies).
+- `metrics.perception.links`: i collegamenti dichiarati dal modello
+  (`explicit`) contano separati da quelli dedotti dal motore (`inferred`).
+- `metrics.perception.replyRate` > 0 (almeno un messaggio con una risposta).
 - `metrics.perception.totalTopics` ≥ 1.
 - Lucia e Anna hanno `actions.perceive` >> `actions.speak`.
 

@@ -35,6 +35,8 @@ export interface TimelineMetadata extends Partial<TimelineStamp> {
   topicId?: string | undefined;
   /** Stimulus id this action/message is responding to. */
   inResponseTo?: string | undefined;
+  /** The model did not say what it responds to: the engine put its strongest percept in `inResponseTo`. */
+  inResponseToInferred?: boolean | undefined;
   /** Stimulus id mirrored by a message in perception mode. */
   stimulusId?: string | undefined;
   /** Who the agent says it is addressing. Informative: it does not route the message. */

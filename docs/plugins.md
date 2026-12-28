@@ -22,6 +22,7 @@ interface WorldSimPlugin {
   afterCommit?(action: AgentAction, ctx: WorldContext): Promise<void>;
   onRejected?(action: AgentAction, rejection: ActionRejection, ctx: WorldContext): Promise<void>;
   onAgentActionsBatch?(actions: AgentAction[], ctx: WorldContext): Promise<void>;
+  afterTick?(tick: number, ctx: WorldContext): Promise<void>;
   onRulesLoaded?(rules: RulesContext): Promise<void>;
   onWorldStop?(ctx: WorldContext, events: WorldEvent[]): Promise<void>;
   onAgentStatusChange?(
@@ -52,6 +53,7 @@ All hooks are optional. Implement only the ones you need.
 | `afterCommit` | Once for each action that took effect. React here: change resources or needs, count, send. | No |
 | `onRejected` | Only in `enforce` mode, once for each rejected action, with the verdict and the reason. | No |
 | `onAgentActionsBatch` | Once per tick with all actions. Mutually exclusive with `onAgentAction` for the same plugin. | No |
+| `afterTick` | Once per tick, when actions, needs, relationships and control decisions have all taken effect. Use it to measure the world. | No |
 | `onRulesLoaded` | After all rule files are parsed. Use to inspect or augment rules. | No |
 | `onWorldStop` | When the engine stops. Receives the full event log. | No |
 | `onAgentStatusChange` | On any agent lifecycle transition (start, pause, resume, stop). | No |
@@ -350,7 +352,7 @@ The skill categories and their tools are defined using a resolver pattern. See [
 
 ### ReportGeneratorPlugin
 
-Collects simulation data during the run and produces a `SimulationReport` when the world stops. Tracks action distributions, mood/energy trajectories, status changes, and a timeline of key events.
+Collects simulation data during the run and produces a `SimulationReport` when the world stops. Tracks actions, mood and energy, status changes, and a timeline of key events.
 
 ```ts
 import { reportGeneratorPlugin } from "worldsim";
@@ -361,6 +363,24 @@ engine.use(report.plugin);
 await engine.start();
 const data = report.getReport(); // SimulationReport | null
 ```
+
+What the numbers count:
+
+| Metric | What it counts |
+|--------|----------------|
+| `metrics.actions.proposed` | Every action of an agent: the sum of the next three |
+| `metrics.actions.rejected` | Refused before they took effect. Only in `enforce` mode |
+| `metrics.actions.applied` | Took effect. In `observe` mode also the ones a control agent then blocked |
+| `metrics.actions.failed` | Tool calls that were allowed and whose tools all gave an error |
+| `metrics.ruleViolations` | Events `action:blocked`, `action:warned` and `rule:violation` |
+| `metrics.byTick` | The same counts, and the stimuli, for each tick |
+| `summary.totalActions`, `rawActions`, the actions of each agent | Applied and failed actions, not the rejected ones |
+| `moodTrajectory`, `energyTrajectory`, `averageMoodByTick`, `averageEnergyByTick` | The state at the end of each tick. Tick 0 is the start |
+| `shock.pre`, `shock.post` | Averages of up to `shockWindowTicks` ticks before the trigger, and from the trigger on. With a trigger at tick 1 `pre` and `deltas` are `null` |
+
+The tools that ran in one turn count as one action. An answer the engine cannot read is not an action: it is in the event log as `action:invalid`. The metrics of messages and replies are in [Perception](./perception.md#reports--narrative).
+
+The totals are added up tick by tick. They do not depend on `eventLogMaxSize` or `stimulusRetentionTicks`.
 
 This is a factory function (not a plain object) because it needs a reference to the engine. The plugin is marked `parallel: true` so it does not slow down the tick loop.
 

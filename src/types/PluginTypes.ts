@@ -69,6 +69,11 @@ export interface WorldSimPlugin {
     actions: AgentAction[],
     ctx: WorldContext,
   ) => Promise<void>) | undefined;
+  /**
+   * Once per tick, when everything that happened in it has taken effect: actions, needs,
+   * relationships and the decisions of control agents. This is where a plugin measures the world.
+   */
+  afterTick?: ((tick: number, ctx: WorldContext) => Promise<void>) | undefined;
   /** Runs after the rules are loaded, and again when an intervention changes them. */
   onRulesLoaded?: ((rules: RulesContext) => Promise<void>) | undefined;
   /** Runs after an intervention has taken effect, before the agents of that tick. */

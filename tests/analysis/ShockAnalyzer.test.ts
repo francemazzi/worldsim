@@ -48,13 +48,13 @@ describe("analyzeShock", () => {
       violationsByTick: new Map([[trigger + 1, 2]]),
       totalTicks: total,
       windowTicks: 3,
-    });
+    })!;
 
     expect(res.triggerTick).toBe(trigger);
     expect(res.windowTicks).toBe(3);
-    expect(res.deltas.avgEnergy).toBeLessThan(0);
-    expect(res.deltas.moodChanged).toBe(true);
-    expect(res.deltas.speakRate).toBeLessThan(0);
+    expect(res.deltas!.avgEnergy).toBeLessThan(0);
+    expect(res.deltas!.moodChanged).toBe(true);
+    expect(res.deltas!.speakRate).toBeLessThan(0);
     expect(res.post.violationRate).toBeGreaterThan(0);
   });
 
@@ -69,7 +69,7 @@ describe("analyzeShock", () => {
       violationsByTick: new Map(),
       totalTicks: total,
       windowTicks: 2,
-    });
+    })!;
     expect(res.recoveryTicks).toBeNull();
   });
 });
