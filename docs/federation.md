@@ -53,6 +53,10 @@ leaves world A at tick *N* and is delivered at the *next* tick of world B —
 whatever that happens to be. This is realistic and dramatically simpler than
 synchronising tick clocks.
 
+A world receives letters from the end of its start-up. `InMemoryFederationTransport`
+keeps nothing for a world that is still starting, so a letter sent before then does
+not arrive. With a journal, `planFederationResume` finds it among those in transit.
+
 The exception is Phase 3 *calls*, which temporarily lock both participants
 into a turn-taking sub-loop coordinated by `FederatedConversationManager`.
 

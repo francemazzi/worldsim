@@ -6,6 +6,8 @@ import { entriesOf } from "../replay/helpers.js";
 /** Two worlds that write to each other, with their journals in the folder that `directory` gives. */
 export function letterWorlds(directory: () => string) {
   const runOf = (runId: string) => join(directory(), runId);
+  /** What a world waits for at the start of its next tick. */
+  const gates = new Map<WorldEngine, () => Promise<void>>();
   const PEOPLE: Record<string, string> = { roma: "ada", firenze: "bruno" };
 
   /** One person, who writes a letter to the other world at each tick. */
@@ -22,14 +24,33 @@ export function letterWorlds(directory: () => string) {
     });
     engine.addAgent({ id: PEOPLE[worldId]!, name: PEOPLE[worldId]!, role: "person", initiativeInterval: 1, iterationsPerTick: 1 });
     if (plugin) engine.use(plugin);
+    engine.use({ name: "gate", version: "1", onWorldTick: async () => {
+      const gate = gates.get(engine);
+      gates.delete(engine);
+      await gate?.();
+    } });
     // One tick for each start() or resume(), so that nothing depends on which world is faster.
     engine.on("tick", () => { void engine.pause(); });
     return engine;
   }
 
+  /** Nobody writes before everybody listens: a letter to a world that is still starting would be lost. */
+  async function startTogether(...engines: WorldEngine[]): Promise<void> {
+    let missing = engines.length;
+    let open!: () => void;
+    const allListen = new Promise<void>((resolve) => { open = resolve; });
+    for (const engine of engines) {
+      gates.set(engine, () => {
+        if (--missing === 0) open();
+        return allListen;
+      });
+    }
+    await Promise.all(engines.map((engine) => engine.start()));
+  }
+
   /** They start at the same time and take turns, each up to its own tick. */
   async function run(...worlds: Array<[engine: WorldEngine, ticks: number]>): Promise<void> {
-    await Promise.all(worlds.map(([engine]) => engine.start()));
+    await startTogether(...worlds.map(([engine]) => engine));
     for (let tick = 2; tick <= Math.max(...worlds.map(([, ticks]) => ticks)); tick++) {
       for (const [engine, ticks] of worlds) if (tick <= ticks) await engine.resume();
     }
@@ -44,5 +65,5 @@ export function letterWorlds(directory: () => string) {
   const from = (worldId: string, ticks: number) => Array.from({ length: ticks }, (_, i) => `${worldId} ${i + 1}`);
   const starting = (engines: WorldEngine[]) => Promise.allSettled(engines.map((engine) => engine.start()));
 
-  return { runOf, world, run, letters, textOf, from, starting };
+  return { runOf, world, startTogether, run, letters, textOf, from, starting };
 }
