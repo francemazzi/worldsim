@@ -3,7 +3,7 @@ import { NeedsSatisfierPlugin } from "../../src/plugins/built-in/NeedsSatisfierP
 import { NeedsTracker } from "../../src/needs/NeedsTracker.js";
 import { TopicTracker } from "../../src/perception/TopicTracker.js";
 import { AgentRegistry } from "../../src/agents/AgentRegistry.js";
-import type { AgentAction, AgentState } from "../../src/types/AgentTypes.js";
+import type { AgentAction } from "../../src/types/AgentTypes.js";
 import { ActivityScheduler } from "../../src/scheduling/ActivityScheduler.js";
 import type { BaseAgent } from "../../src/agents/BaseAgent.js";
 
@@ -13,16 +13,6 @@ function makeAction(partial: Partial<AgentAction> & { actionType: AgentAction["a
     tick: 0,
     metadata: undefined,
     ...partial,
-  };
-}
-
-function dummyState(agentId: string): AgentState {
-  return {
-    agentId,
-    status: "running",
-    currentMessages: [],
-    loopCount: 0,
-    ephemeralMemory: {},
   };
 }
 
@@ -59,9 +49,8 @@ describe("NeedsSatisfierPlugin", () => {
     const plugin = new NeedsSatisfierPlugin();
     plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
 
-    await plugin.onAgentAction(
+    await plugin.afterCommit(
       makeAction({ agentId: "alice", actionType: "interact", payload: { content: "Mangio una mela" } }),
-      dummyState("alice"),
     );
     needs.tick("alice");
     const hunger = needs.get("alice")!.needs.find((n) => n.id === "hunger")!;
@@ -72,9 +61,8 @@ describe("NeedsSatisfierPlugin", () => {
     const plugin = new NeedsSatisfierPlugin();
     plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
 
-    await plugin.onAgentAction(
+    await plugin.afterCommit(
       makeAction({ agentId: "alice", actionType: "interact", payload: "I drink some water" }),
-      dummyState("alice"),
     );
     needs.tick("alice");
     const thirst = needs.get("alice")!.needs.find((n) => n.id === "thirst")!;
@@ -88,9 +76,8 @@ describe("NeedsSatisfierPlugin", () => {
     const plugin = new NeedsSatisfierPlugin();
     plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
 
-    await plugin.onAgentAction(
+    await plugin.afterCommit(
       makeAction({ agentId: "alice", actionType: "finish", payload: null }),
-      dummyState("alice"),
     );
     needs.tick("alice");
     const fatigue = needs.get("alice")!.needs.find((n) => n.id === "fatigue")!;
@@ -124,14 +111,13 @@ describe("NeedsSatisfierPlugin", () => {
     plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
 
     const initialSocial = needs.get("alice")!.needs.find((n) => n.id === "social")!.value;
-    await plugin.onAgentAction(
+    await plugin.afterCommit(
       makeAction({
         agentId: "alice",
         actionType: "speak",
         payload: "Salve a tutti",
         metadata: { topicId: sharedTopicId } as never,
       }),
-      dummyState("alice"),
     );
     needs.tick("alice");
     const social = needs.get("alice")!.needs.find((n) => n.id === "social")!.value;
@@ -153,9 +139,8 @@ describe("NeedsSatisfierPlugin", () => {
 
     expect(plugin.getRules()).toHaveLength(1);
 
-    await plugin.onAgentAction(
+    await plugin.afterCommit(
       makeAction({ agentId: "alice", actionType: "speak", payload: "Ciao" }),
-      dummyState("alice"),
     );
     needs.tick("alice");
     const hunger = needs.get("alice")!.needs.find((n) => n.id === "hunger")!;
@@ -167,8 +152,8 @@ describe("NeedsSatisfierPlugin", () => {
     plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
 
     const action = makeAction({ agentId: "stranger", actionType: "interact", payload: "Mangio" });
-    const result = await plugin.onAgentAction(action, dummyState("stranger"));
-    expect(result).toBe(action);
+    await plugin.afterCommit(action);
+    expect(needs.get("stranger")).toBeUndefined();
   });
 
   describe("one effect per need and action", () => {
@@ -181,7 +166,7 @@ describe("NeedsSatisfierPlugin", () => {
       });
       const plugin = new NeedsSatisfierPlugin(options);
       plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
-      await plugin.onAgentAction(makeAction({ agentId: "alice", ...action }), dummyState("alice"));
+      await plugin.afterCommit(makeAction({ agentId: "alice", ...action }));
       needs.tick("alice");
       return Object.fromEntries(needs.get("alice")!.needs.map((n) => [n.id, n.value]));
     }

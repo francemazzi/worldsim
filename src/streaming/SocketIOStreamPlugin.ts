@@ -1,6 +1,6 @@
 import type { Server as SocketIOServer } from "socket.io";
 import type { WorldSimPlugin } from "../types/PluginTypes.js";
-import type { AgentAction, AgentState, AgentStatus, AgentControlEvent } from "../types/AgentTypes.js";
+import type { AgentAction, AgentStatus, AgentControlEvent } from "../types/AgentTypes.js";
 import type { WorldContext, WorldEvent } from "../types/WorldTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
 import type {
@@ -68,7 +68,7 @@ export class SocketIOStreamPlugin implements WorldSimPlugin {
     this.io.emit("world:tick", event);
   }
 
-  async onAgentAction(action: AgentAction, _state: AgentState): Promise<AgentAction> {
+  async afterCommit(action: AgentAction): Promise<void> {
     const event: AgentActionEvent = {
       agentId: action.agentId,
       agentName: this.agentNames.get(action.agentId) ?? action.agentId,
@@ -82,8 +82,6 @@ export class SocketIOStreamPlugin implements WorldSimPlugin {
 
     // Broadcast to agent-specific room
     this.io.to(`agent:${action.agentId}`).emit("agent:action", event);
-
-    return action;
   }
 
   async onAgentStatusChange(

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
 import type { LLMResponse, ToolCall } from "../../src/llm/LLMAdapter.js";
 import type { Message } from "../../src/messaging/Message.js";
+import type { NeedsTracker } from "../../src/needs/NeedsTracker.js";
+import { NeedsSatisfierPlugin } from "../../src/plugins/built-in/NeedsSatisfierPlugin.js";
 import { privacyCompliancePlugin } from "../../src/plugins/built-in/PrivacyCompliancePlugin.js";
 import { InMemoryGraphStore } from "../../src/stores/InMemoryGraphStore.js";
 import { InMemoryMemoryStore } from "../../src/stores/InMemoryMemoryStore.js";
@@ -368,5 +370,108 @@ describe("observe mode", () => {
     });
     expect(make({ mode: "enforced" })).toThrow(/observe/);
     expect(make({ checks: [() => undefined] })).toThrow(/enforce/);
+  });
+});
+
+describe("the phases of a plugin", () => {
+  const DRINK = JSON.stringify({ actionType: "interact", content: "I drink some water" });
+
+  /** Writes down each phase of the actions of `a`. */
+  function recorder(objection?: string) {
+    const phases: string[] = [];
+    const note = (phase: string, action: AgentAction) => {
+      if (action.agentId === "a") phases.push(`${phase} ${action.actionType}`);
+    };
+    const plugin: WorldSimPlugin = {
+      name: "recorder", version: "1",
+      async onActionProposed(action) { note("proposed", action); return action; },
+      async validate(action) {
+        note("validate", action);
+        return objection && action.agentId === "a" ? { verdict: "blocked", reason: objection } : undefined;
+      },
+      async afterCommit(action) { note("committed", action); },
+      async onRejected(action, { verdict, reason }) { note(`rejected (${verdict}: ${reason})`, action); },
+    };
+    return { plugin, phases };
+  }
+
+  it("run in order, once for each action", async () => {
+    const { plugin, phases } = recorder();
+    const { tool } = writeTool();
+    await run({ governance: enforce, plugins: [plugin], script: [[call("1")], SPEAK], tools: [tool] });
+    expect(phases).toEqual([
+      "proposed tool_call", "validate tool_call", "committed tool_call",
+      "proposed speak", "validate speak", "committed speak",
+    ]);
+  });
+
+  it("end with a rejection when a control agent blocks the action", async () => {
+    const { plugin, phases } = recorder();
+    await run({ governance: enforce, judge: block, plugins: [plugin], script: [SPEAK] });
+    expect(phases).toEqual(["proposed speak", "validate speak", "rejected (blocked: too rude) speak"]);
+  });
+
+  it("let a plugin object, without asking a control agent", async () => {
+    const { plugin, phases } = recorder("no water left");
+    const { judged, outcomes } = await run({ governance: enforce, plugins: [plugin], script: [DRINK] });
+    expect(phases).toEqual(["proposed interact", "validate interact", "rejected (blocked: no water left) interact"]);
+    expect(outcomes).toEqual(["action:blocked blocked"]);
+    expect(judged).toEqual([]);
+  });
+
+  it("reject the action when a validation throws", async () => {
+    const { plugin, phases } = recorder();
+    const result = await run({
+      governance: enforce, script: [SPEAK],
+      plugins: [plugin, { name: "broken", version: "1", validate: async () => { throw new Error("no database"); } }],
+    });
+    expect(result.outcomes).toEqual(["action:blocked undecided"]);
+    expect(phases.at(-1)).toContain("rejected (undecided: a check failed: no database)");
+    expect(result.messages).toEqual([]);
+    expect(result.log.filter((e) => e.type === "plugin:error").map((e) => e.payload)).toContainEqual(
+      expect.objectContaining({ plugin: "broken", hook: "validate", error: "no database", durationMs: expect.any(Number) }));
+    expect(result.engine.getPluginStats()["broken"]!.errors).toBeGreaterThan(0);
+  });
+
+  it("commit every action in observe mode, where a verdict comes too late", async () => {
+    const { plugin, phases } = recorder("never asked");
+    await run({ judge: block, plugins: [plugin], script: [SPEAK] });
+    expect(phases).toEqual(["committed speak"]);
+  });
+
+  it.each([["is rejected", block, 0.8], ["is allowed", approve, 0]] as const)("change the thirst only after the commit: the drink %s", async (_verdict, judge, expected) => {
+    let tracker: NeedsTracker | undefined;
+    const setUp = {
+      name: "thirst", version: "1",
+      onRuntimeReady: (ready: { needsTracker: NeedsTracker }) => { tracker = ready.needsTracker; },
+      onWorldTick: async () => tracker!.set("a", { needs: [{ id: "thirst", value: 0.8, decayPerTick: 0, regenPerTick: 0 }] as never }),
+    };
+    await run({
+      governance: enforce, judge, script: [DRINK], config: { interaction: { mode: "perception" } },
+      plugins: [setUp as unknown as WorldSimPlugin, new NeedsSatisfierPlugin()],
+    });
+    const { value } = tracker!.get("a")!.needs[0]!;
+    if (expected === 0) expect(value).toBeLessThan(0.8);
+    else expect(value).toBe(expected);
+  });
+
+  it("leave a plugin written for onAgentAction working, on allowed actions only", async () => {
+    const legacy = () => {
+      const seen: string[] = [];
+      const plugin: WorldSimPlugin = {
+        name: "legacy", version: "1",
+        async onAgentAction(action) {
+          if (action.agentId === "a") seen.push(action.actionType);
+          return action;
+        },
+      };
+      return { plugin, seen };
+    };
+    const allowed = legacy();
+    await run({ governance: enforce, plugins: [allowed.plugin], script: [SPEAK] });
+    expect(allowed.seen).toEqual(["speak"]);
+    const blocked = legacy();
+    await run({ governance: enforce, judge: block, plugins: [blocked.plugin], script: [SPEAK] });
+    expect(blocked.seen).toEqual([]);
   });
 });

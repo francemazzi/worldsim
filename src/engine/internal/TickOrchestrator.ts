@@ -153,7 +153,10 @@ export class TickOrchestrator {
         },
       ) as AgentAction;
       // A plugin may return a new object, but it is still the same action.
-      transformedActions.push({ ...transformed, actionId: action.actionId });
+      const recorded = { ...transformed, actionId: action.actionId };
+      transformedActions.push(recorded);
+      // Without a gate the action took effect during the turn of its agent.
+      await this.runtime.pluginRegistry.runCommittedHooks(recorded, this.runtime.context);
     }
 
     // Realistic Simulation: feed every speech stimulus from this tick into

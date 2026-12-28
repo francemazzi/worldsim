@@ -49,9 +49,15 @@ export class GovernanceGate implements ActionGate {
   }
 
   async record(action: AgentAction): Promise<AgentAction> {
-    return await this.runtime.pluginRegistry.runHookWithTransform(
+    const recorded = await this.runtime.pluginRegistry.runHookWithTransform(
       "onAgentAction", action, this.stateOf(action),
     ) as AgentAction;
+    await this.committed(recorded);
+    return recorded;
+  }
+
+  async committed(action: AgentAction): Promise<void> {
+    await this.runtime.pluginRegistry.runCommittedHooks(action, this.runtime.context);
   }
 
   private async check({ proposal, tool }: ProposalToReview): Promise<Review> {
@@ -65,6 +71,9 @@ export class GovernanceGate implements ActionGate {
       if (objection) {
         results.push(evaluationOf(action, "blocked", { reason: objection }));
       } else {
+        for (const { verdict, reason } of await this.runtime.pluginRegistry.runValidateHooks(action, this.runtime.context)) {
+          results.push(evaluationOf(action, verdict, { reason }));
+        }
         const { actionType, payload, metadata } = action;
         const checked: ActionProposal = { ...proposal, intent: { actionType, payload, metadata } };
         for (const check of this.runtime.config.governance?.checks ?? []) {
@@ -127,7 +136,12 @@ export class GovernanceGate implements ActionGate {
       ...(suggestion ? { suggestion } : {}),
     }, action.metadata);
 
-    if (rejected) return { allowed: false, reason: suggestion ? `${reason ?? verdict} (${suggestion})` : reason ?? verdict };
+    if (rejected) {
+      const why = suggestion ? `${reason ?? verdict} (${suggestion})` : reason ?? verdict;
+      await this.runtime.pluginRegistry.runRejectedHooks(
+        action, { verdict: verdict === "undecided" ? "undecided" : "blocked", reason: why }, this.runtime.context);
+      return { allowed: false, reason: why };
+    }
     if (verdict === "warned") {
       action.governance = { verdict, ...(reason ? { reason } : {}), ...(suggestion ? { suggestion } : {}) };
     }

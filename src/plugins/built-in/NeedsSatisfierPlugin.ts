@@ -1,5 +1,5 @@
 import type { WorldSimPlugin } from "../../types/PluginTypes.js";
-import type { AgentAction, AgentState } from "../../types/AgentTypes.js";
+import type { AgentAction } from "../../types/AgentTypes.js";
 import type { NeedsTracker } from "../../needs/NeedsTracker.js";
 import type { TopicTracker } from "../../perception/TopicTracker.js";
 import type { AgentRegistry } from "../../agents/AgentRegistry.js";
@@ -208,10 +208,9 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     this.activityScheduler = ctx.activityScheduler;
   }
 
-  async onAgentAction(action: AgentAction, _state: AgentState): Promise<AgentAction> {
+  async afterCommit(action: AgentAction): Promise<void> {
     const tracker = this.needsTracker;
-    if (!tracker) return action;
-    if (!tracker.get(action.agentId)) return action;
+    if (!tracker?.get(action.agentId)) return;
 
     const ruleCtx = this.buildContext(action);
     const satisfied = new Set<string>();
@@ -230,7 +229,6 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
         tracker.satisfy(action.agentId, needId, amount);
       }
     }
-    return action;
   }
 
   async onNeedsTick(

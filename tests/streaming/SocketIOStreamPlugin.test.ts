@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SocketIOStreamPlugin } from "../../src/streaming/SocketIOStreamPlugin.js";
-import type { AgentAction, AgentState } from "../../src/types/AgentTypes.js";
+import type { AgentAction } from "../../src/types/AgentTypes.js";
 import type { WorldContext } from "../../src/types/WorldTypes.js";
 import type { RulesContext } from "../../src/types/RulesTypes.js";
 
@@ -70,18 +70,8 @@ describe("SocketIOStreamPlugin", () => {
       payload: { text: "Hello!" },
       tick: 5,
     };
-    const state: AgentState = {
-      agentId: "agent-1",
-      status: "running",
-      currentMessages: [],
-      loopCount: 1,
-      ephemeralMemory: {},
-    };
 
-    const result = await plugin.onAgentAction!(action, state);
-
-    // Should return action unchanged
-    expect(result).toBe(action);
+    await plugin.afterCommit(action);
 
     // Global emit
     const globalCall = io._emitted.find((e) => e.event === "agent:action");
@@ -129,15 +119,8 @@ describe("SocketIOStreamPlugin", () => {
       payload: {},
       tick: 1,
     };
-    const state: AgentState = {
-      agentId: "unknown-agent",
-      status: "running",
-      currentMessages: [],
-      loopCount: 1,
-      ephemeralMemory: {},
-    };
 
-    await plugin.onAgentAction!(action, state);
+    await plugin.afterCommit(action);
 
     const globalCall = io._emitted.find((e) => e.event === "agent:action");
     expect((globalCall!.data as any).agentName).toBe("unknown-agent");

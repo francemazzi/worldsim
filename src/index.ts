@@ -112,8 +112,10 @@ export type {
   InterventionRecord,
 } from "./types/InterventionTypes.js";
 export type { WorldSimPlugin, AgentTool } from "./types/PluginTypes.js";
+export type { PluginFailure, PluginStats } from "./plugins/PluginRegistry.js";
 export type {
   ActionProposal,
+  ActionRejection,
   CheckObjection,
   GovernanceCheck,
   GovernanceConfig,

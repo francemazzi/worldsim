@@ -18,6 +18,9 @@ interface WorldSimPlugin {
   onWorldTick?(tick: number, ctx: WorldContext): Promise<void>;
   onAgentAction?(action: AgentAction, state: AgentState): Promise<AgentAction>;
   onActionProposed?(action: AgentAction, state: AgentState): Promise<AgentAction>;
+  validate?(action: AgentAction, ctx: WorldContext): Promise<CheckObjection | undefined>;
+  afterCommit?(action: AgentAction, ctx: WorldContext): Promise<void>;
+  onRejected?(action: AgentAction, rejection: ActionRejection, ctx: WorldContext): Promise<void>;
   onAgentActionsBatch?(actions: AgentAction[], ctx: WorldContext): Promise<void>;
   onRulesLoaded?(rules: RulesContext): Promise<void>;
   onWorldStop?(ctx: WorldContext, events: WorldEvent[]): Promise<void>;
@@ -43,8 +46,11 @@ All hooks are optional. Implement only the ones you need.
 |------|-----------|----------------|
 | `onBootstrap` | After rules are loaded and before agents start. Use for initialization. | No |
 | `onWorldTick` | At the start of every tick, before agents execute. | No |
-| `onAgentAction` | Once per action, per plugin. Return the (optionally modified) action. | Yes |
+| `onAgentAction` | Once per action, before it is recorded. In `enforce` mode only for allowed actions. Return the (optionally modified) action. | Yes |
 | `onActionProposed` | Only in `enforce` mode, in place of `onAgentAction` for that plugin: before the action is judged. If it throws, the action is rejected. | Yes |
+| `validate` | Only in `enforce` mode, after `onActionProposed` and before a control agent is asked. Return an objection, or nothing. If it throws, the action is rejected. | No |
+| `afterCommit` | Once for each action that took effect. React here: change resources or needs, count, send. | No |
+| `onRejected` | Only in `enforce` mode, once for each rejected action, with the verdict and the reason. | No |
 | `onAgentActionsBatch` | Once per tick with all actions. Mutually exclusive with `onAgentAction` for the same plugin. | No |
 | `onRulesLoaded` | After all rule files are parsed. Use to inspect or augment rules. | No |
 | `onWorldStop` | When the engine stops. Receives the full event log. | No |
@@ -80,9 +86,59 @@ Execution order:
 1. All `parallel: true` plugins for a given hook run concurrently via `Promise.all`.
 2. All sequential plugins (default) run in registration order, after parallel ones complete.
 
-Errors in any plugin hook are caught and logged as warnings; they never crash the engine.
+Errors in any plugin hook are caught; they never crash the engine. Each one is logged as a warning and as a `plugin:error` event with the plugin, the hook, the duration and the message. `engine.getPluginStats()` returns the calls, the errors and the total time of each plugin.
+
+Plugins that run in parallel must not affect each other: each one gets its own copy of the actions in `onAgentActionsBatch`.
 
 Source: [`../src/plugins/PluginRegistry.ts`](../src/plugins/PluginRegistry.ts)
+
+---
+
+## The phases of an action
+
+| Phase | `enforce` mode | `observe` mode (default) |
+|---|---|---|
+| Change the proposal | `onActionProposed` | Not called |
+| Object to it | `validate` | Not called |
+| The action takes effect | Only if allowed. `onAgentAction` can still change it first | Always, before any plugin sees it |
+| React | `afterCommit`, or `onRejected` | `afterCommit`, for every action |
+
+A plugin that reacts to actions belongs in `afterCommit`. In `enforce` mode a blocked `drink` never gets there, so it cannot quench a thirst:
+
+```ts
+import type { WorldSimPlugin } from "worldsim";
+
+export function waterTank(litres: number): WorldSimPlugin {
+  const isDrink = (payload: unknown) => (payload as { verb?: string } | null)?.verb === "drink";
+  return {
+    name: "water-tank",
+    version: "1.0.0",
+    async validate({ payload }) {
+      return isDrink(payload) && litres < 1 ? { verdict: "blocked", reason: "the tank is empty" } : undefined;
+    },
+    async afterCommit({ payload }) {
+      if (isDrink(payload)) litres -= 1;
+    },
+  };
+}
+```
+
+`validate`, `afterCommit` and `onRejected` get a deep copy that cannot be changed. Trying to change it throws, and the error names the plugin. Objects of a class inside the payload, such as dates, are not copied.
+
+The tools that an agent calls in one turn are proposed, and rejected, one at a time. Those that ran are committed together, as one `tool_call` action with all the results.
+
+In `observe` mode the verdict comes after the action has taken effect, so a blocked action still reaches `afterCommit`. Use `enforce` when a rejection has to count.
+
+### Moving from `onAgentAction`
+
+A plugin with `onAgentAction` keeps working. Move it when it does not change the action:
+
+| Your hook | Move it to |
+|---|---|
+| Counts, sends or stores actions, or changes a resource | `afterCommit`, without the `return` |
+| Refuses some actions | `validate` |
+| Changes the action before anyone judges it | `onActionProposed` |
+| Changes the record of the action in every mode | Leave it in `onAgentAction` |
 
 ---
 

@@ -265,6 +265,7 @@ export class PersonAgent extends BaseAgent {
     }
     if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
     await this.publishAction(decision.action, ctx);
+    await this.actionGate.committed(decision.action);
     return [...committed, decision.action];
   }
 

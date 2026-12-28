@@ -2,6 +2,8 @@ import type { WorldSimPlugin, AgentTool } from "../types/PluginTypes.js";
 import type { AgentAction, AgentState } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
 import type { Percept } from "../types/PerceptionTypes.js";
+import type { ActionRejection, CheckObjection } from "../types/GovernanceTypes.js";
+import { frozenCopy, privateCopy } from "./frozenCopy.js";
 import type { NeedsState } from "../types/NeedsTypes.js";
 import type { Stimulus } from "../types/StimulusTypes.js";
 import type { MessageDeliveryReceipt } from "../messaging/Message.js";
@@ -14,8 +16,58 @@ type HookName = keyof {
     : never]: true;
 };
 
+/** What the hooks of one plugin did so far. */
+export interface PluginStats {
+  calls: number;
+  errors: number;
+  /** Time until its hooks returned, waits included. Hooks that run in parallel overlap. */
+  totalMs: number;
+}
+
+export interface PluginFailure {
+  plugin: string;
+  hook: string;
+  durationMs: number;
+  error: string;
+}
+
 export class PluginRegistry {
   private plugins: WorldSimPlugin[] = [];
+  private readonly stats: Map<string, PluginStats> = new Map();
+
+  constructor(private readonly onFailure?: (failure: PluginFailure) => void) {}
+
+  getStats(): Record<string, PluginStats> {
+    return Object.fromEntries([...this.stats].map(([name, stats]) => [name, { ...stats }]));
+  }
+
+  /** Runs one hook of one plugin, and records its duration and its error. The error is thrown on. */
+  private async measure<T>(plugin: WorldSimPlugin, hook: string, run: () => Promise<T>): Promise<T> {
+    const stats = this.stats.get(plugin.name) ?? { calls: 0, errors: 0, totalMs: 0 };
+    this.stats.set(plugin.name, stats);
+    stats.calls++;
+    const start = performance.now();
+    try {
+      return await run();
+    } catch (err) {
+      stats.errors++;
+      const durationMs = Math.round(performance.now() - start);
+      console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in ${hook} after ${durationMs} ms:`, err);
+      this.onFailure?.({ plugin: plugin.name, hook, durationMs, error: err instanceof Error ? err.message : String(err) });
+      throw err;
+    } finally {
+      stats.totalMs += performance.now() - start;
+    }
+  }
+
+  /** Like {@link measure}, for hooks whose failure must not stop the others. */
+  private async attempt<T>(plugin: WorldSimPlugin, hook: string, fallback: T, run: () => Promise<T>): Promise<T> {
+    try {
+      return await this.measure(plugin, hook, run);
+    } catch {
+      return fallback;
+    }
+  }
 
   register(plugin: WorldSimPlugin): void {
     if (this.plugins.some((p) => p.name === plugin.name)) {
@@ -51,45 +103,12 @@ export class PluginRegistry {
     hookName: K,
     ...args: Parameters<NonNullable<WorldSimPlugin[K]>>
   ): Promise<void> {
-    // Separate parallel and sequential plugins
-    const parallelTasks: Promise<unknown>[] = [];
-    const sequentialPlugins: WorldSimPlugin[] = [];
-
-    for (const plugin of this.plugins) {
-      const hookFn = plugin[hookName];
-      if (typeof hookFn !== "function") continue;
-
-      if (plugin.parallel) {
-        parallelTasks.push(
-          (hookFn as (...a: unknown[]) => Promise<unknown>).apply(plugin, args)
-            .catch((err: unknown) => {
-              console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in ${hookName}:`, err);
-            }),
-        );
-      } else {
-        sequentialPlugins.push(plugin);
-      }
-    }
-
-    // Run parallel hooks concurrently
-    if (parallelTasks.length > 0) {
-      await Promise.all(parallelTasks);
-    }
-
-    // Run sequential hooks in order
-    for (const plugin of sequentialPlugins) {
-      const hookFn = plugin[hookName];
-      if (typeof hookFn === "function") {
-        try {
-          await (hookFn as (...a: unknown[]) => Promise<unknown>).apply(
-            plugin,
-            args,
-          );
-        } catch (err) {
-          console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in ${hookName}:`, err);
-        }
-      }
-    }
+    const call = async (plugin: WorldSimPlugin): Promise<void> => {
+      const hook = plugin[hookName] as ((...a: unknown[]) => Promise<unknown>) | undefined;
+      if (typeof hook === "function") await this.attempt(plugin, hookName, undefined, () => hook.apply(plugin, args));
+    };
+    await Promise.all(this.plugins.filter((plugin) => plugin.parallel).map(call));
+    for (const plugin of this.plugins.filter((other) => !other.parallel)) await call(plugin);
   }
 
   async runHookWithTransform<K extends HookName>(
@@ -100,14 +119,9 @@ export class PluginRegistry {
     for (const plugin of this.plugins) {
       const hookFn = plugin[hookName];
       if (typeof hookFn === "function") {
-        try {
-          result = await (hookFn as (...a: unknown[]) => Promise<unknown>).apply(
-            plugin,
-            [result, ...args.slice(1)],
-          );
-        } catch (err) {
-          console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in ${hookName}:`, err);
-        }
+        const input = result;
+        result = await this.attempt(plugin, hookName, input, () =>
+          (hookFn as (...a: unknown[]) => Promise<unknown>).apply(plugin, [input, ...args.slice(1)]));
       }
     }
     return result;
@@ -117,9 +131,35 @@ export class PluginRegistry {
   async runProposalHooks(action: AgentAction, state: AgentState): Promise<AgentAction> {
     let current = action;
     for (const plugin of this.plugins) {
-      if (plugin.onActionProposed) current = await plugin.onActionProposed(current, state);
+      if (!plugin.onActionProposed) continue;
+      const input = current;
+      current = await this.measure(plugin, "onActionProposed", () => plugin.onActionProposed!(input, state));
     }
     return current;
+  }
+
+  /** `enforce` mode: the objections of the plugins to an action. An error is thrown on, as above. */
+  async runValidateHooks(action: AgentAction, ctx: WorldContext): Promise<CheckObjection[]> {
+    const objections: CheckObjection[] = [];
+    const seen = frozenCopy(action);
+    for (const plugin of this.plugins) {
+      if (!plugin.validate) continue;
+      const objection = await this.measure(plugin, "validate", () => plugin.validate!(seen, ctx));
+      if (objection) objections.push(objection);
+    }
+    return objections;
+  }
+
+  /** The action has taken effect. */
+  async runCommittedHooks(action: AgentAction, ctx: WorldContext): Promise<void> {
+    if (this.plugins.some((plugin) => plugin.afterCommit)) await this.runHook("afterCommit", frozenCopy(action), ctx);
+  }
+
+  /** The action was rejected and has no effect. */
+  async runRejectedHooks(action: AgentAction, rejection: ActionRejection, ctx: WorldContext): Promise<void> {
+    if (this.plugins.some((plugin) => plugin.onRejected)) {
+      await this.runHook("onRejected", frozenCopy(action), Object.freeze(rejection), ctx);
+    }
   }
 
   /** `enforce` mode, for an allowed action: the plugins that did not see the proposal. */
@@ -127,11 +167,8 @@ export class PluginRegistry {
     let current = action;
     for (const plugin of this.plugins) {
       if (plugin.onActionProposed || !plugin.onAgentAction) continue;
-      try {
-        current = await plugin.onAgentAction(current, state);
-      } catch (err) {
-        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onAgentAction:`, err);
-      }
+      const input = current;
+      current = await this.attempt(plugin, "onAgentAction", input, () => plugin.onAgentAction!(input, state));
     }
     return current;
   }
@@ -149,11 +186,8 @@ export class PluginRegistry {
     for (const plugin of this.plugins) {
       if (!current) return null;
       if (typeof plugin.onStimulusEmit !== "function") continue;
-      try {
-        current = await plugin.onStimulusEmit(current, ctx);
-      } catch (err) {
-        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onStimulusEmit:`, err);
-      }
+      const input: Stimulus = current;
+      current = await this.attempt<Stimulus | null>(plugin, "onStimulusEmit", input, () => plugin.onStimulusEmit!(input, ctx));
     }
     return current;
   }
@@ -188,11 +222,8 @@ export class PluginRegistry {
     let current = percepts;
     for (const plugin of this.plugins) {
       if (typeof plugin[hook] !== "function") continue;
-      try {
-        current = await plugin[hook](agentId, current, ctx);
-      } catch (err) {
-        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in ${hook}:`, err);
-      }
+      const input = current;
+      current = await this.attempt(plugin, hook, input, () => plugin[hook]!(agentId, input, ctx));
     }
     return current;
   }
@@ -220,11 +251,8 @@ export class PluginRegistry {
     let current = needs;
     for (const plugin of this.plugins) {
       if (typeof plugin.onNeedsTick !== "function") continue;
-      try {
-        current = await plugin.onNeedsTick(agentId, current, ctx);
-      } catch (err) {
-        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onNeedsTick:`, err);
-      }
+      const input = current;
+      current = await this.attempt(plugin, "onNeedsTick", input, () => plugin.onNeedsTick!(agentId, input, ctx));
     }
     return current;
   }
@@ -253,27 +281,13 @@ export class PluginRegistry {
       }
     }
 
-    // Run batch hooks (can be parallelized if marked parallel)
-    const batchParallel: Promise<void>[] = [];
-    const batchSequential: WorldSimPlugin[] = [];
-    for (const plugin of batchPlugins) {
-      if (plugin.parallel) {
-        batchParallel.push(
-          plugin.onAgentActionsBatch!(actions, ctx).catch((err: unknown) => {
-            console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onAgentActionsBatch:`, err);
-          }),
-        );
-      } else {
-        batchSequential.push(plugin);
-      }
-    }
-    if (batchParallel.length > 0) await Promise.all(batchParallel);
-    for (const plugin of batchSequential) {
-      try {
-        await plugin.onAgentActionsBatch!(actions, ctx);
-      } catch (err) {
-        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onAgentActionsBatch:`, err);
-      }
+    await Promise.all(batchPlugins.filter((plugin) => plugin.parallel).map((plugin) => {
+      // They run at the same time: a change made by one must not reach the others.
+      const own = privateCopy(actions);
+      return this.attempt(plugin, "onAgentActionsBatch", undefined, () => plugin.onAgentActionsBatch!(own, ctx));
+    }));
+    for (const plugin of batchPlugins.filter((other) => !other.parallel)) {
+      await this.attempt(plugin, "onAgentActionsBatch", undefined, () => plugin.onAgentActionsBatch!(actions, ctx));
     }
 
     // Run per-action hooks for plugins without batch support
@@ -281,11 +295,7 @@ export class PluginRegistry {
       for (const action of actions) {
         const state = buildState(action);
         for (const plugin of perActionPlugins) {
-          try {
-            await plugin.onAgentAction!(action, state);
-          } catch (err) {
-            console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onAgentAction:`, err);
-          }
+          await this.attempt(plugin, "onAgentAction", action, () => plugin.onAgentAction!(action, state));
         }
       }
     }

@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Plugin hooks `validate`, `afterCommit` and `onRejected`, which get a copy of the action that
+  they cannot change. `plugin:error` events and `engine.getPluginStats()` give the errors and the
+  duration of each plugin ([#42](https://github.com/francemazzi/worldsim/issues/42)).
 - `recordRelationshipEvidence()` changes trust when a claim proves true or false, and the new
   `agrees` relationship when two agents agree or not. `migrateExposureTrust()` lowers the trust
   that grew only by listening ([#37](https://github.com/francemazzi/worldsim/issues/37)).
@@ -30,6 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- The built-in plugins that react to actions implement `afterCommit` instead of
+  `onAgentAction`. Parallel plugins get their own copy of the actions in `onAgentActionsBatch`
+  ([#42](https://github.com/francemazzi/worldsim/issues/42)).
 - Hearing someone raises only familiarity (`knows`). Trust (`trusts`) grows when the other
   answers. In perception mode only speech that the agent attended to and understood counts
   ([#37](https://github.com/francemazzi/worldsim/issues/37)).

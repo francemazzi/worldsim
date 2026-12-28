@@ -17,6 +17,8 @@ export type GateDecision =
 export interface ActionGate {
   /** One decision per proposal, in the same order. It never throws. */
   review(items: ProposalToReview[]): Promise<GateDecision[]>;
+  /** The action has taken effect: tells the plugins. */
+  committed(action: AgentAction): Promise<void>;
   /** Shows plugins the record of tool calls that were reviewed one by one and have run. */
   record(action: AgentAction): Promise<AgentAction>;
 }

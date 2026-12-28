@@ -114,6 +114,9 @@ Plugins implement the `WorldSimPlugin` interface defined in [`../src/types/Plugi
 | `onBootstrap` | `(ctx, rules) => Promise<void>` | After rules are loaded, before agents start |
 | `onWorldTick` | `(tick, ctx) => Promise<void>` | Start of every tick |
 | `onAgentAction` | `(action, state) => Promise<AgentAction>` | Per-action (can transform) |
+| `validate` | `(action, ctx) => Promise<CheckObjection \| undefined>` | `enforce` mode, before the control agents |
+| `afterCommit` | `(action, ctx) => Promise<void>` | Per action that took effect |
+| `onRejected` | `(action, rejection, ctx) => Promise<void>` | `enforce` mode, per rejected action |
 | `onAgentActionsBatch` | `(actions, ctx) => Promise<void>` | Once per tick with all actions (mutual exclusive with `onAgentAction` per plugin) |
 | `onRulesLoaded` | `(rules) => Promise<void>` | After rules parsing completes |
 | `onWorldStop` | `(ctx, events) => Promise<void>` | When the engine stops |

@@ -9,7 +9,7 @@
  *    hunger after the world ticks.
  *
  * Without the plugin, hunger only grows (decay > 0). The test fails if the
- * loop is broken (no `onAgentAction` invocation, no satisfy applied).
+ * loop is broken (no `afterCommit` invocation, no satisfy applied).
  */
 import { describe, it, expect, vi } from "vitest";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";

@@ -45,14 +45,13 @@ describe("NeedsSatisfierPlugin structured satisfaction", () => {
     const plugin = new NeedsSatisfierPlugin();
     (plugin as unknown as { needsTracker: NeedsTracker }).needsTracker = tracker;
 
-    await plugin.onAgentAction(
+    await plugin.afterCommit(
       {
         agentId: "a1",
         actionType: "interact",
         payload: { affordanceVerb: "drink", entityId: "fountain" },
         tick: 1,
       },
-      { agentId: "a1", status: "running", currentMessages: [], loopCount: 0, ephemeralMemory: {} },
     );
 
     tracker.tick("a1");
