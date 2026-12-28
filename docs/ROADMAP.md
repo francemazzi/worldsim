@@ -94,7 +94,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | ID | Item | Why | Needs | Size | Status | Done when |
 |---|---|---|---|---|---|---|
 | RM-030 | World state with coded outcomes | AUD-019, AUD-020 | ADR 013 | L | todo | Quantities are conserved under any sequence of actions |
-| RM-031 | Better memory, then explicit beliefs | AUD-017, AUD-018 | ADR 014, RM-004 | L | todo | Every belief traces back to its evidence; rumour runs plot belief over time |
+| RM-031 | Better memory, then explicit beliefs. `BeliefsPlugin` is done ([issue 50](https://github.com/francemazzi/worldsim/issues/50)); the plot of belief over time is not | AUD-017, AUD-018 | ADR 014, RM-004 | L | doing | Every belief traces back to its evidence; rumour runs plot belief over time |
 | RM-032 | Economy module. `EconomyPlugin` is done ([issue 66](https://github.com/francemazzi/worldsim/issues/66)); prices set by agents are not | AUD-019 | RM-030 | L | doing | A price shock propagates through trades between agents |
 | RM-033 | Counterfactual branches | Landscape review | RM-005, RM-010 | L | todo | Two branches share history up to tick *t* and differ only by the intervention |
 | RM-034 | Compare runs side by side | Old phase 4 | RM-010, RM-012 | M | todo | Studio shows the differences between two runs |

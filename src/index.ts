@@ -53,6 +53,9 @@ export { ChatPlugin } from "./plugins/built-in/ChatPlugin.js";
 export type { ChatPluginOptions } from "./plugins/built-in/ChatPlugin.js";
 export { privacyCompliancePlugin } from "./plugins/built-in/PrivacyCompliancePlugin.js";
 export type { PrivacyCompliancePluginOptions } from "./plugins/built-in/PrivacyCompliancePlugin.js";
+export { BeliefsPlugin, EVIDENCE_WEIGHTS } from "./plugins/built-in/BeliefsPlugin.js";
+export type { BeliefsOptions } from "./plugins/built-in/BeliefsPlugin.js";
+export type { Belief, BeliefChange, BeliefClaim, BeliefStep, Evidence } from "./types/BeliefTypes.js";
 export { EconomyPlugin } from "./plugins/built-in/EconomyPlugin.js";
 export type { EconomyOptions } from "./plugins/built-in/EconomyPlugin.js";
 export type { EconomyAccount, EconomyHolder, EconomyRecipe, EconomyTotal, EconomyTransaction, Goods } from "./types/EconomyTypes.js";
@@ -124,7 +127,7 @@ export type {
   InterventionRulesPatch,
   InterventionRecord,
 } from "./types/InterventionTypes.js";
-export type { WorldSimPlugin, AgentTool } from "./types/PluginTypes.js";
+export type { WorldSimPlugin, AgentTool, TurnInput } from "./types/PluginTypes.js";
 export type { PluginFailure, PluginStats } from "./plugins/PluginRegistry.js";
 export type {
   ActionProposal,

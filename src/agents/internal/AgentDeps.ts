@@ -70,6 +70,7 @@ export interface AgentPerceptionDeps {
   pluginRegistry?: Pick<
     PluginRegistry,
     | "hasHook"
+    | "runHook"
     | "runStimulusEmitHooks"
     | "runPerceptDeliveredHooks"
     | "runPerceptsGatheredHooks"

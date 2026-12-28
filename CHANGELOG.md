@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   A trade happens completely or not at all, the books balance at every tick, and an intervention can
   change prices. `FiniteResourcesPlugin` has `take()` and `available()` for other plugins
   ([#66](https://github.com/francemazzi/worldsim/issues/66)).
+- `BeliefsPlugin`: agents form beliefs only from what they heard or saw. Code computes the confidence,
+  contradictions stay linked, and `trace()` follows a belief back to who first said it. The beliefs in
+  `initialState` are loaded, and the untyped map keeps working
+  ([#50](https://github.com/francemazzi/worldsim/issues/50)).
+- `onTurnInput` tells plugins exactly which messages and percepts an agent is about to read.
 - Every run has a `runId`, given by `WorldConfig.runId` or by the engine: `engine.getRunId()` and
   `runId` in the world context. Studio uses the same one.
 - `tickMinutes`, in the world or in a scenario, says how much time passes in the world during a tick.

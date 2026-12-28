@@ -30,6 +30,7 @@ interface WorldSimPlugin {
     oldStatus: AgentStatus,
     newStatus: AgentStatus,
   ): Promise<void>;
+  onTurnInput?(agentId: string, input: TurnInput, ctx: WorldContext): Promise<void>;
   onMessageRouted?(
     receipt: MessageDeliveryReceipt,
     ctx: WorldContext,
@@ -58,6 +59,7 @@ All hooks are optional. Implement only the ones you need.
 | `onWorldStop` | When the engine stops. Receives the full event log. | No |
 | `onAgentStatusChange` | On any agent lifecycle transition (start, pause, resume, stop). | No |
 | `onMessageRouted` | After speech is delivered or deliberately dropped. Receives the final route and audience. | No |
+| `onTurnInput` | Before an agent decides, with exactly the messages and percepts it is about to be told. | No |
 
 ### Registering a plugin
 
@@ -487,6 +489,75 @@ engine.intervene({ id: "shortage", atTick: 10, entityState: { market: { priceMul
 Prices come from the scenario, not from demand: agents do not set them, and an expensive input does not raise the price of what it produces by itself. An agent with a `toolNames` list needs these tools in it.
 
 Source: [`../src/plugins/built-in/EconomyPlugin.ts`](../src/plugins/built-in/EconomyPlugin.ts)
+
+---
+
+### BeliefsPlugin
+
+What agents believe, apart from what is true and from what they were told:
+
+```ts
+import { BeliefsPlugin } from "worldsim";
+
+const beliefs = new BeliefsPlugin();
+engine.use(beliefs);
+
+// The truth, to compare beliefs with. No agent is told.
+beliefs.setFact("bridge", "it stays open");
+
+await engine.start();
+
+for (const belief of beliefs.beliefsOf("carla")) {
+  console.log(belief.claim, belief.confidence, beliefs.isTrue(belief));
+  console.log(beliefs.historyOf(belief.id)); // how the confidence changed, and why
+  console.log(beliefs.trace(belief.id)); // back to who first said it
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `recall_heard` | The last 20 things the agent was told or noticed, with their IDs and who said them |
+| `view_beliefs` | The agent's own beliefs |
+| `form_belief` | Records a claim about a subject, the evidence for it and the beliefs it contradicts |
+
+- **Evidence** is what the agent had in front of it at one of its turns: messages, speech it understood, things it perceived. A belief that cites anything else is refused.
+- **The model** chooses the claim, the evidence and what it contradicts. **The code** computes the confidence, so an agent cannot declare itself certain.
+- A false claim can be believed. It does not change the fact. `isTrue` compares the words of the claim with the fact, so "closed" and "it is closed" are different: compare them yourself when agents choose their own words.
+- An agent believes something only when its model calls `form_belief`. With a model that rarely uses tools there will be few beliefs.
+- The strongest belief about each subject is written in the `beliefs` of the agent's state, which its prompt shows. `showInPrompt: false` avoids it.
+
+#### How confidence is computed
+
+These numbers are modelling assumptions, not measures. They are exported as `EVIDENCE_WEIGHTS`.
+
+| Evidence | Weight |
+|---|---|
+| Told by somebody | 0.3, up to 0.9 with full trust |
+| Perceived by the agent itself | 0.9 |
+| Already in the state at the start | 0.5 |
+
+1. Trust is the strength of the `trusts` relationship in the `graphStore`, when the agent uses the evidence. Without a `graphStore` it is 0. A later change of trust does not touch beliefs already formed.
+2. Each source leaves less doubt: `support = 1 − (1 − w₁)(1 − w₂)…`. Somebody who repeats the same thing counts once, with the greatest weight. Two people told by the same person count as two.
+3. What contradicts a belief lowers it: `confidence = support × (1 − against) / (1 − support × against)`, where `against` is the support of the opposite side. Two claims with a support of 0.3 fall to 0.23 each. Both stay, linked by `contradictedBy`.
+
+For another rule of weights pass `weigh`:
+
+```ts
+import { BeliefsPlugin, EVIDENCE_WEIGHTS } from "worldsim";
+
+// These agents believe only their own eyes.
+new BeliefsPlugin({ weigh: ({ kind }) => (kind === "told" ? 0.05 : EVIDENCE_WEIGHTS[kind]) });
+```
+
+When a claim proves true or false, [`recordRelationshipEvidence`](/architecture#what-agents-think-of-each-other) changes the trust in who said it.
+
+#### Moving from the untyped `beliefs`
+
+At the first tick, each entry of `initialState.beliefs` becomes a belief with evidence of kind `initial` and no speaker. The map itself stays as it was until the agent forms a belief about that subject. For beliefs loaded from elsewhere call `importBeliefs(agentId, map)`. Without the plugin the map works as before.
+
+`trace` follows each speaker through the belief it had about the same `subject` when it spoke. It stops where a speaker had recorded none, and at the first evidence of each belief. An agent keeps the last 200 pieces of evidence that no belief uses (`maxEvidence`).
+
+Source: [`../src/plugins/built-in/BeliefsPlugin.ts`](../src/plugins/built-in/BeliefsPlugin.ts)
 
 ---
 

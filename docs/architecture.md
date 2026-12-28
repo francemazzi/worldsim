@@ -122,6 +122,7 @@ Plugins implement the `WorldSimPlugin` interface defined in [`../src/types/Plugi
 | `onWorldStop` | `(ctx, events) => Promise<void>` | When the engine stops |
 | `onAgentStatusChange` | `(event, oldStatus, newStatus) => Promise<void>` | On any agent lifecycle transition |
 | `onMessageRouted` | `(receipt, ctx) => Promise<void>` | After a message is delivered or deliberately dropped |
+| `onTurnInput` | `(agentId, { messages, percepts }, ctx) => Promise<void>` | Before an agent decides, with exactly what it is about to be told |
 
 ### Tool registration
 
