@@ -1,3 +1,8 @@
+import { RecordedEmbeddings } from "../../journal/RecordedEmbeddings.js";
+import { RunReplay } from "../../journal/RunReplay.js";
+import type { ReplayConfig } from "../../types/ReplayTypes.js";
+import { DEFAULT_SEED, startTick } from "../worldScope.js";
+import { checkReplayStores } from "./checkStoreScopes.js";
 import type { AgentTool } from "../../types/PluginTypes.js";
 import { checkToolEffects } from "../../tools/toolEffects.js";
 import { ToolRunner } from "../../tools/ToolRunner.js";
@@ -45,14 +50,19 @@ export class WorldBootstrapper {
     );
     this.wireVenueLineOfSight();
     const { journal } = this.runtime;
+    if (this.runtime.config.replay) await this.openReplay(this.runtime.config.replay);
+    this.runtime.timeline.reset(0, this.runtime.scope.startedAt);
     if (journal) await journal.open(describeRun(this.runtime, journal));
     journal?.record("run:start");
 
+    const { replay } = this.runtime;
+    const { embeddingAdapter: embeddings } = this.runtime.config;
+    const embeddingAdapter = embeddings && journal ? new RecordedEmbeddings(embeddings, journal, replay) : embeddings;
     const worldLlm = new TrackingLLMAdapter(
       this.runtime.llmPool.getWorldAdapter(),
       WORLD_USAGE_ID,
       this.runtime.tokenBudgetTracker,
-      { model: this.runtime.config.llm.model, journal },
+      { model: this.runtime.config.llm.model, journal, replay },
     );
     const rulesLoader = new RulesLoader(worldLlm);
     this.runtime.rulesContext = this.runtime.config.rulesPath
@@ -85,7 +95,7 @@ export class WorldBootstrapper {
         memoryStore: this.runtime.config.memoryStore,
         vectorStore: this.runtime.config.vectorStore,
         persistenceStore: this.runtime.config.persistenceStore,
-        embeddingAdapter: this.runtime.config.embeddingAdapter,
+        embeddingAdapter,
         graphStore: this.runtime.config.graphStore,
         llm: worldLlm,
         consolidation: this.runtime.config.consolidation,
@@ -100,7 +110,8 @@ export class WorldBootstrapper {
         )
       : undefined;
 
-    const toolRunner = new ToolRunner(this.runtime.config.tools, this.logEvent, journal);
+    const toolRunner = new ToolRunner(this.runtime.config.tools, this.logEvent, journal, replay);
+    if (replay) await toolRunner.remember(this.runtime.context.worldId, replay.unfinished);
     const tools: AgentTool[] = [];
 
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
@@ -109,7 +120,7 @@ export class WorldBootstrapper {
         rawLlm,
         agentConfig.id,
         this.runtime.tokenBudgetTracker,
-        { ...this.runtime.llmPool.getDefaults(agentConfig), budget: agentConfig.tokenBudget, journal },
+        { ...this.runtime.llmPool.getDefaults(agentConfig), budget: agentConfig.tokenBudget, journal, replay },
       );
 
       const interaction = this.runtime.config.interaction;
@@ -119,7 +130,7 @@ export class WorldBootstrapper {
         graphStore: this.runtime.config.graphStore,
         vectorStore: this.runtime.config.vectorStore,
         persistenceStore: this.runtime.config.persistenceStore,
-        embeddingAdapter: this.runtime.config.embeddingAdapter,
+        embeddingAdapter,
         assetStore: this.runtime.config.assetStore,
         brainMemory: this.runtime.brainMemory,
         activityScheduler: this.runtime.activityScheduler,
@@ -254,6 +265,33 @@ export class WorldBootstrapper {
       await this.runtime.federationBus.start();
     }
     if (journal) await recordWorldState(this.runtime, journal);
+    replay?.finish();
+  }
+
+  /** From here on the world repeats a recorded run. Refuses one that this world cannot repeat. */
+  private async openReplay(config: ReplayConfig): Promise<void> {
+    const { runtime } = this;
+    const { context, scope, journal, pendingAgentConfigs, pluginRegistry } = runtime;
+    checkReplayStores(runtime.config, runtime.runId);
+    const replay = await RunReplay.open(config);
+    const { manifest } = replay;
+    if (manifest.worldId !== context.worldId) {
+      throw new Error(`The recorded run is of world "${manifest.worldId}", and this world is "${context.worldId}".`);
+    }
+    const here = new Set(pluginRegistry.getAll().map(({ name }) => name));
+    const missing = manifest.plugins.filter(({ name }) => !here.has(name)).map(({ name, version }) => `${name} ${version}`);
+    if (missing.length > 0) throw new Error(`The recorded run had plugins that this world does not have: ${missing.join(", ")}.`);
+    const [recorded, now] = [manifest.agents, pendingAgentConfigs].map((agents) => agents.map(({ id }) => id).sort().join(", "));
+    if (recorded !== now) throw new Error(`The recorded run had the agents ${recorded}, and this world has ${now}.`);
+
+    replay.clean = (text) => journal!.clean(text);
+    journal!.observer = (entry) => replay.observe(entry);
+    runtime.replay = replay;
+    scope.runId = manifest.runId;
+    scope.seed = String(manifest.config["seed"] ?? DEFAULT_SEED);
+    await replay.begin(0);
+    startTick(scope, 0, replay.startedAt);
+    context.startedAt = replay.startedAt;
   }
 
   /**

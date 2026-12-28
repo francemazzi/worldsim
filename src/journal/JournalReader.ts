@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { JournalEntry, JournalManifest } from "../types/JournalTypes.js";
+import type { RecordedTick } from "../types/ReplayTypes.js";
+import { recordedTicks } from "./recordedTicks.js";
 import { ENTRIES_FILE, JOURNAL_FORMAT_VERSION, MANIFEST_FILE } from "./RunJournal.js";
 
 /** Reads the journal of one run, without loading all of it. */
@@ -20,6 +22,14 @@ export class JournalReader {
       throw new Error(`The journal in ${runDirectory} has format ${manifest.formatVersion}, and this version reads format ${JOURNAL_FORMAT_VERSION}.`);
     }
     return new JournalReader(runDirectory, manifest);
+  }
+
+  /**
+   * The state of the world at the end of each tick, as far as it was recorded. Nothing is executed,
+   * and a run recorded without texts and values says so in `omitted`.
+   */
+  ticks(): AsyncIterable<RecordedTick> {
+    return recordedTicks(this.entries());
   }
 
   /** In order. Throws at a damaged or missing entry, except for a cut one at the end. */

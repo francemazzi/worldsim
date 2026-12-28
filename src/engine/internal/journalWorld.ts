@@ -12,13 +12,12 @@ import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
 const NOT_RECORDED = [
   "Reads and writes of the memory, vector and persistence stores. What an agent remembered is in its prompts.",
-  "Requests to the embedding model.",
   "What plugins keep to themselves or change outside the engine.",
   "Assets and households in the asset store. The tools that change them are recorded.",
   "The state of the model provider: the same request can get another answer.",
 ];
 
-export function describeRun({ config, context, runId, pendingAgentConfigs, pluginRegistry }: WorldEngineRuntime, journal: RunJournal): JournalManifest {
+export function describeRun({ config, context, runId, pendingAgentConfigs, pluginRegistry, replay }: WorldEngineRuntime, journal: RunJournal): JournalManifest {
   const { secrets, content } = journal;
   const describe = (value: unknown): Record<string, unknown> => describeConfig(value, secrets) as Record<string, unknown>;
   const described = pendingAgentConfigs.map((agent) => ({ ...describe(agent), id: agent.id, role: agent.role }));
@@ -31,6 +30,7 @@ export function describeRun({ config, context, runId, pendingAgentConfigs, plugi
     engineVersion: VERSION,
     nodeVersion: process.version,
     startedAt: context.startedAt.toISOString(),
+    ...(replay ? { replayOf: { runId: replay.manifest.runId, untilTick: replay.until } } : {}),
     content,
     config: describe(config),
     agents: content === "full"

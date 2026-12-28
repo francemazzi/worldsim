@@ -262,7 +262,7 @@ describe("a damaged journal", () => {
   it("is refused when its format is another one", async () => {
     const { runId } = await finished();
     const path = join(directory, runId, "manifest.json");
-    writeFileSync(path, readFileSync(path, "utf8").replace('"formatVersion": 1', '"formatVersion": 2'));
+    writeFileSync(path, readFileSync(path, "utf8").replace('"formatVersion": 2', '"formatVersion": 3'));
     await expect(JournalReader.open(join(directory, runId))).rejects.toThrow("format 2");
   });
 
@@ -282,6 +282,6 @@ it("the manifest names the version of the package", async () => {
   engine.use({ name: "mine", version: "3.2.1" });
   await engine.start();
   const { manifest } = (await read(engine.getRunId())).reader;
-  expect(manifest).toMatchObject({ formatVersion: 1, worldId: "village", engineVersion: VERSION, content: "full", config: { maxTicks: 2, llm: { model: "mock-model", apiKey: "[removed]" } } });
+  expect(manifest).toMatchObject({ formatVersion: 2, worldId: "village", engineVersion: VERSION, content: "full", config: { maxTicks: 2, llm: { model: "mock-model", apiKey: "[removed]" } } });
   expect(manifest.plugins).toContainEqual({ name: "mine", version: "3.2.1" });
 });

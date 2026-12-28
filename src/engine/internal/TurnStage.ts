@@ -38,7 +38,7 @@ export class TurnStage {
 
   constructor(
     private readonly limit: number = 100,
-    private readonly seed: string = "worldsim",
+    private readonly seed: () => string = () => "worldsim",
     private readonly onRound?: ((round: number, agentIds: string[]) => void) | undefined,
   ) {
     assertLimit("maxConcurrentAgents", limit);
@@ -128,6 +128,6 @@ export class TurnStage {
   }
 
   private drawFor(agentId: string, round: number): string {
-    return createHash("sha256").update(JSON.stringify([this.seed, this.tick, round, agentId])).digest("hex");
+    return createHash("sha256").update(JSON.stringify([this.seed(), this.tick, round, agentId])).digest("hex");
   }
 }

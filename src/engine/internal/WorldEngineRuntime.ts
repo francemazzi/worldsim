@@ -1,4 +1,5 @@
 import type { WorldScope } from "../worldScope.js";
+import type { RunReplay } from "../../journal/RunReplay.js";
 import type { RunJournal } from "../../journal/RunJournal.js";
 import { WorldClock } from "../WorldClock.js";
 import { AgentRegistry } from "../../agents/AgentRegistry.js";
@@ -46,6 +47,8 @@ export interface WorldEngineRuntime {
   /** Where IDs, dates and draws come from. */
   scope: WorldScope;
   journal?: RunJournal | undefined;
+  /** The recorded run that this one repeats. Set at the start. */
+  replay?: RunReplay | undefined;
   context: WorldContext;
   agentRegistry: AgentRegistry;
   messageBus: MessageBus;

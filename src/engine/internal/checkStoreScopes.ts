@@ -30,3 +30,20 @@ export function checkStoreScopes(config: WorldConfig, worldId: string): void {
     );
   }
 }
+
+/**
+ * A repeated run writes its memories again, and expects to start without them. In a database it
+ * needs a place of its own.
+ */
+export function checkReplayStores(config: WorldConfig, runId: string): void {
+  for (const name of ["memoryStore", "graphStore", "vectorStore", "persistenceStore"] as const) {
+    const store = config[name];
+    if (!store || !("scope" in store)) continue;
+    if ((store.scope as StoreScope | undefined)?.runId !== runId) {
+      throw new Error(
+        `A replay writes again what the recorded run wrote. Give WorldConfig.${name} a store in memory, or one with the scope of this run: `
+          + `scoped({ worldId, runId: "${runId}" }).`,
+      );
+    }
+  }
+}

@@ -39,6 +39,10 @@ A run writes a folder named after its `runId`, readable only by your user. A sec
 | `model:call` | The request, its settings, the answer or the error, tokens and duration. Also the calls answered by the cache |
 | `world:order` | Who acted first, each time that several agents were about to act |
 | `tool:definition`, `tool:call` | What models are told about a tool, once, and each call with its input and result |
+| `mcp:tools` | The tools that an MCP server offered to an agent |
+| `embedding` | A text sent to the embedding model, and its vector |
+| `arrival` | A message from another world, in the tick in which it came in |
+| `intervention` | An intervention when it is applied, with its rules read from their files |
 | `message` | A message for one recipient. A sentence with many hearers is written once, and the others point to it with `sameContentAs` |
 | `stimulus` | Something that could be perceived, and whose senses it reached |
 | `event` | An entry of the event log: actions, verdicts, interventions, changes of status |
@@ -57,8 +61,60 @@ With `journal: { directory, content: "none" }` the files say who did what and wh
 
 API keys, headers, MCP environments and arguments, and the credentials in addresses are removed from the manifest. If one of these values appears again in another text, for example in the error of a provider, it is replaced by `[removed]`. A credential shorter than 8 characters, or one that reaches a prompt or a tool in another way, is not recognised.
 
+## Repeating a run
+
+`replay` runs the world again with the recorded answers. No model, embedding, external tool, MCP server or other world is called, so it costs nothing and works offline:
+
+```ts no-check
+const engine = new WorldEngine({
+  ...sameSettings,
+  replay: { from: "./runs/first" },
+});
+addTheSameAgentsAndPlugins(engine);
+await engine.start();
+```
+
+The engine does not restore a saved state. It does everything again: prompts are built, tools that act on the simulated world run, rules are checked, and the dice of the recorded run fall in the same way. So your program must build the same world. Each prompt, tool call and change of state is compared with the recording, and the first difference ends the run with a `ReplayMismatchError`:
+
+```text
+The replay differs from the recording at tick 1, for "ada": the model is asked something else. Recorded: …Be kind.… Now: …Be cruel.…
+```
+
+`error.tick` and `error.subject` say where it happened. A recorded answer is never given to another question.
+
+| Option | Default | |
+|---|---|---|
+| `from` | | The folder of the recorded run |
+| `untilTick` | The last complete tick | Where to end |
+| `then` | `"stop"` | `"live"` goes on from there with real models and tools |
+
+What a replay needs:
+
+- a journal with `content: "full"`, written by a version that uses the same `formatVersion`. The built-in prompts belong to a version of the engine, so repeat a run with the version that recorded it;
+- empty stores. It writes the memories again. A store in a database needs [the scope](../persistence.md) of the new run;
+- plugins and tools that repeat themselves. Use [`worldRandom()` and `worldNow()`](../plugins.md#chance-and-time) instead of `Math.random()` and `new Date()`, and declare as `external` a tool that reads something outside. A tool without an `effect` is treated as external: it gives its recorded result and does not run.
+
+What it cannot repeat: changes made by hand from outside while the recorded run was going on, such as pausing an agent or chatting with it in Studio. The replay stops there and says where. Interventions added with `engine.intervene()` during the run are recorded, and do come back.
+
+The dates in the event log of a replay are the start of the tick in which things happened, so two replays of the same run give the same log byte for byte.
+
+## Reading a run tick by tick
+
+`JournalReader.ticks()` gives the state of agents and entities, the relationships, the rules and the events at the end of each tick, without running anything:
+
+```ts
+import { JournalReader } from "worldsim";
+
+const journal = await JournalReader.open("./runs/first");
+for await (const { tick, agents, events, omitted } of journal.ticks()) {
+  console.log(tick, agents["maria"]?.["mood"], events.length, omitted);
+}
+```
+
+It also works with `content: "none"`. Then it knows which things happened and not their values, and `omitted` names the entries that lack them.
+
 ## What it is not
 
-A journal explains a run. It cannot repeat it yet: replay is [planned for 2.0](../ROADMAP.md). It also does not record what the memory and vector stores hold, embedding requests, assets, and what plugins keep to themselves. The manifest lists these limits. Until 2.0 the format can change between minor versions. `formatVersion` tells which one a file has, and the reader refuses the ones it does not know.
+The journal does not record assets, or what plugins keep to themselves. The manifest lists these limits. Until 2.0 the format can change between minor versions: 1.9 writes format 1, and this version reads and writes format 2. The reader refuses the ones it does not know.
 
 The cost is in [Scaling](../scaling.md#the-run-journal).

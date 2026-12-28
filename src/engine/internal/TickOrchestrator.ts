@@ -26,8 +26,7 @@ export class TickOrchestrator {
     await this.settleStatusHooks();
     const tick = this.runtime.clock.increment();
     const { journal } = this.runtime;
-    const startedAt = new Date();
-    startTick(this.runtime.scope, tick, startedAt);
+    const startedAt = await this.beginTick(tick);
     journal?.record("tick:start", { facts: { startedAt: startedAt.toISOString() } });
     this.runtime.messageBus.newTick(tick, startedAt);
     this.runtime.stimulusBus.newTick(tick);
@@ -111,6 +110,7 @@ export class TickOrchestrator {
         return true;
       });
 
+    this.runtime.replay?.check();
     const allActions: AgentAction[] = [];
 
     this.runtime.messageBus.startAgentPhase();
@@ -128,6 +128,8 @@ export class TickOrchestrator {
         });
       }
     }
+
+    this.runtime.replay?.check();
 
     // In enforce mode the gate has already transformed, judged and logged every action.
     const enforced = this.runtime.config.governance?.mode === "enforce";
@@ -222,9 +224,23 @@ export class TickOrchestrator {
     await this.runtime.pluginRegistry.runHook("afterTick", tick, this.runtime.context);
     if (journal) {
       await recordWorldState(this.runtime, journal);
+      this.runtime.replay?.finish();
       journal.record("tick:end");
       await journal.flush();
     }
+  }
+
+  /** Returns when the tick starts: now, or when it did in the run that this one repeats. */
+  private async beginTick(tick: number): Promise<Date> {
+    const { replay, scope, runId, config } = this.runtime;
+    await replay?.begin(tick);
+    if (replay && !replay.active) {
+      scope.runId = runId;
+      scope.seed = config.seed ?? scope.seed;
+    }
+    const startedAt = replay?.active ? replay.startedAt : new Date();
+    startTick(scope, tick, startedAt);
+    return startedAt;
   }
 
   async settleStatusHooks(): Promise<void> {

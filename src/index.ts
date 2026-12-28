@@ -7,6 +7,8 @@ export type { SkillCategory } from "./plugins/built-in/LifeSkillsPlugin.js";
 export { reportGeneratorPlugin } from "./plugins/built-in/ReportGeneratorPlugin.js";
 export type { ReportGeneratorOptions } from "./plugins/built-in/ReportGeneratorPlugin.js";
 export { JournalReader } from "./journal/JournalReader.js";
+export { ReplayMismatchError } from "./journal/RunReplay.js";
+export type { RecordedEvent, RecordedTick, ReplayConfig } from "./types/ReplayTypes.js";
 export type { JournalConfig, JournalEntry, JournalEntryType, JournalManifest } from "./types/JournalTypes.js";
 export { FileActionLog } from "./analysis/ActionLog.js";
 export type { ActionLog } from "./analysis/ActionLog.js";

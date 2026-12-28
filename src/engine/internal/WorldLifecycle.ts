@@ -83,10 +83,11 @@ export class WorldLifecycle {
   }
 
   private async loop(): Promise<void> {
-    const { maxTicks = Infinity, tickIntervalMs = 0 } = this.runtime.config;
-    while (this.runtime.status === "running" && this.runtime.clock.current() < maxTicks) {
+    const { replay, config: { maxTicks = Infinity, tickIntervalMs = 0 } } = this.runtime;
+    const lastTick = replay && !replay.goesLive ? Math.min(replay.until, maxTicks) : maxTicks;
+    while (this.runtime.status === "running" && this.runtime.clock.current() < lastTick) {
       await this.insideRun(this.steps.executeTick);
-      if (tickIntervalMs > 0 && this.runtime.status === "running") await this.waitForNextTick(tickIntervalMs);
+      if (tickIntervalMs > 0 && this.runtime.status === "running" && !replay?.active) await this.waitForNextTick(tickIntervalMs);
     }
     if (this.runtime.status === "paused") return;
     const stopped = this.runtime.status === "stopped";
