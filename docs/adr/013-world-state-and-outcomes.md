@@ -1,6 +1,6 @@
 # ADR 013 — Code decides outcomes, the model decides intentions
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Supersedes**: —
 - **Related**: RM-030, RM-032, AUD-019, AUD-020
@@ -17,7 +17,10 @@ Competitors split here. Concordia lets a language-model Game Master narrate outc
 2. **Coded outcomes.** Typed actions change a typed state under explicit rules.
 3. **Coded core with a narrated fallback.** Code handles what it knows; a model may describe the rest but cannot change quantities.
 
-## Recommendation
+## Decision
+
+**Accepted 2026-12-28.** The maintainer asked the coding agent to choose on their behalf ([D-013](../DECISIONS.md)). It starts with an optional economy plugin on top of finite resources ([issue 66](https://github.com/francemazzi/worldsim/issues/66)), so worlds that do not use it do not change.
+
 
 Option 3. A `WorldState` holds entities, inventories and accounts. Modules register typed actions with preconditions and effects. Transfers conserve quantities, and the acting agent comes from the engine context, not from the model's arguments. Fictional tools are labelled as such.
 
