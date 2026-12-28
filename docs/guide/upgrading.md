@@ -55,6 +55,20 @@ const { WorldEngine } = require("worldsim");
 
 Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of the public API and may change between releases.
 
+## From 1.9 to 2.0
+
+2.0 is not released yet. This list grows until it is.
+
+- **What agents do is noticed one tick later.** Speech and acts used to reach whoever had not finished its turn, so with parallel agents almost nobody heard the others, and who did depended on the speed of the model. Now every agent hears in tick N+1 what was said in tick N. See [who hears what](./ticks.md#who-hears-what-and-who-comes-first). Expect:
+  - agents that hear more than before, so they talk more, and cost more. Compare a short run before a long one;
+  - a reply in the next tick, also with `iterationsPerTick` above 1. Raise `maxTicks` if a scenario counted on replies in the same tick;
+  - messages read once. The second iteration of a turn does not show them again, and an agent no longer reads its own announcements;
+  - messages that wait for a paused agent. Set `messageRouting.speechTtlTicks` to make speech expire.
+- **Agents act one at a time**, in an order drawn from `WorldConfig.seed`, and tools that write wait for every agent to finish thinking. Declare the `effect` of your tools: one without it waits as if it wrote. See [the cost](../scaling.md#the-cost-of-waiting).
+- **`validate` can run twice for an action**, so it must have no effects, as its documentation already said.
+- **`message:expired` has a `reason`**, `too_old` or `too_many`, and is also logged for speech.
+- `MessageBus`: `getMessages()` returns what the agent has not read, instead of everything published in that tick. The option `onPrivateMessageExpired` is now `onMessageExpired`.
+
 ## Migration checklist
 
 1. **Message routing** — If you relied on global broadcast, keep `interaction.mode: "legacy"` (default). Switch to `"perception"` only when you want sensory limits.

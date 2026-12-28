@@ -21,6 +21,8 @@ export class StimulusBus {
   private readonly perTick: Map<number, Stimulus[]> = new Map();
   private readonly bySource: Map<number, Map<string, Stimulus[]>> = new Map();
   private readonly byKind: Map<number, Map<StimulusKind, Stimulus[]>> = new Map();
+  private readonly byAgents: WeakSet<Stimulus> = new WeakSet();
+  private agentsRunning = false;
   private _currentTick = 0;
   private readonly retentionTicks: number;
 
@@ -34,6 +36,10 @@ export class StimulusBus {
     return this._currentTick;
   }
 
+  private get keptTicks(): number {
+    return Math.max(2, this.retentionTicks);
+  }
+
   get retentionWindowTicks(): number {
     return this.retentionTicks;
   }
@@ -44,11 +50,12 @@ export class StimulusBus {
    */
   newTick(tick: number): void {
     this._currentTick = tick;
+    this.agentsRunning = false;
     if (!this.perTick.has(tick)) this.perTick.set(tick, []);
     if (!this.bySource.has(tick)) this.bySource.set(tick, new Map());
     if (!this.byKind.has(tick)) this.byKind.set(tick, new Map());
-    // Keep `retentionTicks` ticks total, including the current one.
-    const cutoff = tick - this.retentionTicks + 1;
+    // Including the current one.
+    const cutoff = tick - this.keptTicks + 1;
     for (const t of this.perTick.keys()) {
       if (t < cutoff) {
         this.perTick.delete(t);
@@ -56,6 +63,18 @@ export class StimulusBus {
         this.byKind.delete(t);
       }
     }
+  }
+
+  /** From here to the next tick, what is published can be noticed only from the next tick. */
+  startAgentPhase(): void {
+    this.agentsRunning = true;
+  }
+
+  /** Has the stimulus reached the senses yet? */
+  isNoticeable(stimulus: Stimulus, tick: number): boolean {
+    const age = tick - stimulus.tick;
+    // What an agent does is noticed for one tick at least: the next one.
+    return this.byAgents.has(stimulus) ? age > 0 && age < this.keptTicks : age >= 0 && age < this.retentionTicks;
   }
 
   /**
@@ -69,6 +88,7 @@ export class StimulusBus {
   /** The payload becomes immutable: every perceiver reads the same one. */
   publish(stim: Stimulus): void {
     stim.payload = frozenCopy(stim.payload);
+    if (this.agentsRunning) this.byAgents.add(stim);
     const tickBucket = this.ensureTick(stim.tick);
     tickBucket.push(stim);
 

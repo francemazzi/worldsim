@@ -132,6 +132,11 @@ export abstract class BaseAgent {
     return this.config.id;
   }
 
+  /** Who acts first, when several act at the same time. */
+  get priority(): number {
+    return this.config.priority ?? 0;
+  }
+
   get role(): AgentConfig["role"] {
     return this.config.role;
   }

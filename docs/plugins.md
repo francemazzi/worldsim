@@ -50,7 +50,7 @@ All hooks are optional. Implement only the ones you need.
 | `onWorldTick` | At the start of every tick, before agents execute. | No |
 | `onAgentAction` | Once per action, before it is recorded. In `enforce` mode only for allowed actions. Return the (optionally modified) action. | Yes |
 | `onActionProposed` | Only in `enforce` mode, in place of `onAgentAction` for that plugin: before the action is judged. If it throws, the action is rejected. | Yes |
-| `validate` | Only in `enforce` mode, after `onActionProposed` and before a control agent is asked. Return an objection, or nothing. If it throws, the action is rejected. | No |
+| `validate` | Only in `enforce` mode, after `onActionProposed` and before a control agent is asked, and again before the action takes effect when others have acted in the meantime. Return an objection, or nothing. If it throws, the action is rejected. | No |
 | `afterCommit` | Once for each action that took effect. React here: change resources or needs, count, send. | No |
 | `onRejected` | Only in `enforce` mode, once for each rejected action, with the verdict and the reason. | No |
 | `onAgentActionsBatch` | Once per tick with all actions. Mutually exclusive with `onAgentAction` for the same plugin. | No |
@@ -128,6 +128,8 @@ export function waterTank(litres: number): WorldSimPlugin {
 ```
 
 `validate`, `afterCommit` and `onRejected` get a deep copy that cannot be changed. Trying to change it throws, and the error names the plugin. Objects of a class inside the payload, such as dates, are not copied.
+
+Two agents can want the same thing in the same tick. `validate` is asked again when the turn to act comes, so only one of two `drink` actions gets the last litre. It must change nothing, because it can run more than once.
 
 The tools that an agent calls in one turn are proposed, and rejected, one at a time. Those that ran are committed together, as one `tool_call` action with all the results.
 

@@ -114,6 +114,8 @@ export interface AgentGovernanceDeps {
 
 /** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */
 export interface AgentDiagnosticsDeps {
+  /** Runs what changes the world for others when no other agent is acting. Default: at once. */
+  exclusive?: (<T>(agentId: string, work: () => Promise<T>) => Promise<T>) | undefined;
   logDiagnostic?: (<T extends AgentDiagnosticType>(type: T, payload: AgentDiagnostics[T]) => void) | undefined;
   /** Quiet ticks before the agent thinks on its own initiative. */
   initiativeInterval?: number | undefined;

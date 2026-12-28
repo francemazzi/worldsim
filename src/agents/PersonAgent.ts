@@ -77,6 +77,8 @@ export class PersonAgent extends BaseAgent {
   private readonly topicParticipants: Map<string, Set<string>> = new Map();
   private actionGate?: ActionGate | undefined;
   private toolRunner?: ToolRunner | undefined;
+  private readonly exclusive: <T>(work: () => Promise<T>) => Promise<T>;
+  private readMessages: Message[] = [];
   /** Rejected actions the agent has not been told about for a whole tick yet. */
   private rejections: { tick: number; text: string }[] = [];
 
@@ -115,6 +117,8 @@ export class PersonAgent extends BaseAgent {
     this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
     this.actionGate = options?.actionGate;
     this.toolRunner = options?.toolRunner;
+    const { exclusive } = options ?? {};
+    this.exclusive = exclusive ? (work) => exclusive(this.id, work) : (work) => work();
     // Without perception an agent that skips a turn may never hear what is said during it.
     this.initiativeInterval = config.initiativeInterval ?? options?.initiativeInterval
       ?? (options?.perceptionEngine ? DEFAULT_INITIATIVE_INTERVAL : 1);
@@ -224,6 +228,7 @@ export class PersonAgent extends BaseAgent {
       }
       toldAboutRejections = true;
       this.bus.markRead(this.id, incomingMessages);
+      this.readMessages.push(...incomingMessages);
       actions.push(...await this.commit(turn, incomingMessages, i, ctx));
 
       // Advance conversation turn if applicable
@@ -262,25 +267,34 @@ export class PersonAgent extends BaseAgent {
     round: number,
     ctx: WorldContext,
   ): Promise<AgentAction[]> {
-    for (const action of turn.actions) this.stampActionTiming(action, incomingMessages, round);
+    for (const action of turn.actions) action.actionId ??= this.nextActionId(action.tick);
+    // When it acts, not when it stops thinking: that depends on how fast the model answers.
+    const time = (action: AgentAction): TimelineMetadata => this.timingOf(action, incomingMessages, round);
+    const stamp = (action: AgentAction): AgentAction => Object.assign(action, { metadata: { ...action.metadata, ...time(action) } });
 
     if (!this.actionGate) {
-      if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
-      for (const action of turn.actions) await this.publishAction(action, ctx);
-      return turn.actions;
+      return this.exclusive(async () => {
+        turn.actions.forEach(stamp);
+        if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
+        for (const action of turn.actions) await this.publishAction(action, ctx);
+        return turn.actions;
+      });
     }
 
-    const committed: AgentAction[] = [];
+    const gate = this.actionGate;
     // The tools were reviewed before they ran. What the agent says or does next is still a proposal.
     const intended = turn.actions.find((action) => action.actionType !== "tool_call");
-    for (const action of turn.actions) {
-      if (action !== intended) committed.push(await this.actionGate.record(action));
-    }
+    const ran = turn.actions.filter((action) => action !== intended);
+    const committed = ran.length === 0 ? [] : await this.exclusive(async () => {
+      const recorded: AgentAction[] = [];
+      for (const action of ran) recorded.push(await gate.record(stamp(action)));
+      return recorded;
+    });
     if (!intended) {
       if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
       return committed;
     }
-    const [decision] = await this.actionGate.review([{
+    const [decide] = await gate.review([{
       proposal: {
         ...this.proposalBase(ctx.tickCount, round, incomingMessages, turn.perceivedIds),
         actionId: intended.actionId!,
@@ -288,14 +302,17 @@ export class PersonAgent extends BaseAgent {
         stateDelta: turn.stateDelta,
       },
     }]);
-    if (!decision?.allowed) {
-      this.rememberRejection(ctx.tickCount, intended.actionType, intended.payload, decision?.reason);
-      return committed;
-    }
-    if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
-    await this.publishAction(decision.action, ctx);
-    await this.actionGate.committed(decision.action);
-    return [...committed, decision.action];
+    return this.exclusive(async () => {
+      const decision = await decide?.(time(intended));
+      if (!decision?.allowed) {
+        this.rememberRejection(ctx.tickCount, intended.actionType, intended.payload, decision?.reason);
+        return committed;
+      }
+      if (turn.stateDelta) this.updateInternalState(turn.stateDelta);
+      await this.publishAction(decision.action, ctx);
+      await gate.committed(decision.action);
+      return [...committed, decision.action];
+    });
   }
 
   private proposalBase(
@@ -326,7 +343,8 @@ export class PersonAgent extends BaseAgent {
           intent: { actionType: "tool_call" as const, payload: { toolName: tool.name, input } },
         },
       })));
-      return decisions.map((decision, i) => {
+      return decisions.map((decide, i) => async () => {
+        const decision = await decide();
         if (!decision.allowed) {
           this.rememberRejection(base.tick, calls[i]!.tool.name, calls[i]!.input, decision.reason);
           return decision;
@@ -358,25 +376,17 @@ export class PersonAgent extends BaseAgent {
     return `${this.id}:${tick}:${this.lastAction.count}`;
   }
 
-  private stampActionTiming(
+  private timingOf(
     action: AgentAction,
     observedMessages: Message[],
     iterationIndex: number,
-  ): void {
-    action.actionId ??= this.nextActionId(action.tick);
+  ): TimelineMetadata {
     const observedMessageIds = observedMessages.map((m) => m.id);
     const causalMetadata = observedMessageIds.length > 0 ? { observedMessageIds } : {};
 
-    if (!this.timeline) {
-      action.metadata = {
-        ...(action.metadata ?? {}),
-        ...causalMetadata,
-      };
-      return;
-    }
+    if (!this.timeline) return causalMetadata;
 
-    action.metadata = {
-      ...(action.metadata ?? {}),
+    return {
       ...this.timeline.reserveAction({
         agentId: this.id,
         actionType: action.actionType,
@@ -492,7 +502,7 @@ export class PersonAgent extends BaseAgent {
     for (const { stimulus } of heard) {
       add(stimulus.source.id, this.spokenIds.includes(stimulus.causedByStimulusId ?? ""));
     }
-    for (const msg of this.bus.getMessages(this.id, ctx.tickCount)) {
+    for (const msg of this.readMessages.splice(0)) {
       // A message with a stimulus is the copy of a percept.
       if (msg.type !== "speak" || msg.metadata?.stimulusId != null) continue;
       add(msg.from, this.isAddressedToMe(msg)
@@ -714,6 +724,7 @@ REGOLE DI RISPOSTA:
         this.proposalBase(ctx.tickCount, iterationIndex, incomingMessages, perceivedIds),
         warnings,
       ),
+      exclusive: this.exclusive,
     });
 
     const toolResults = result.toolResults;
@@ -881,7 +892,7 @@ REGOLE DI RISPOSTA:
         retainedTick,
       ));
     }
-    return out;
+    return out.filter(({ stimulus }) => this.stimulusBus!.isNoticeable(stimulus, tick));
   }
 
   /**

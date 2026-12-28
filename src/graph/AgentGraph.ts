@@ -1,6 +1,7 @@
 import { Annotation, StateGraph, START, END, type LangGraphRunnableConfig } from "@langchain/langgraph";
 import type { LLMAdapter, LLMResponse, ToolCall } from "../llm/LLMAdapter.js";
 import { TokenBudgetExceededError } from "../scheduling/TokenBudgetTracker.js";
+import { effectOf, isReadOnly } from "../tools/toolEffects.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { AgentMessage } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
@@ -44,10 +45,12 @@ export interface AgentTurn {
   messages: AgentMessage[];
   /** Runs a tool. Default: just executes it. */
   runTool?: ((tool: AgentTool, input: unknown, ctx: WorldContext) => Promise<unknown>) | undefined;
-  /** Asked before the tool calls of a round run. One decision per call, in the same order. */
+  /** Asked before the tool calls of a round run. One function per call, in the same order, decides just before it runs. */
   reviewToolCalls?: ((
     calls: { tool: AgentTool; input: unknown }[],
-  ) => Promise<ToolCallDecision[]>) | undefined;
+  ) => Promise<Array<() => Promise<ToolCallDecision>>>) | undefined;
+  /** Runs what can change the world when nobody else is changing or reading it. Default: at once. */
+  exclusive?: (<T>(work: () => Promise<T>) => Promise<T>) | undefined;
 }
 
 export type AgentTurnResult = Pick<AgentGraphState, "messages" | "toolResults" | "invalidToolCalls">;
@@ -114,7 +117,7 @@ async function reviewCalls(
   calls: ToolCall[],
   tools: ReadonlyMap<string, AgentTool>,
   review: AgentTurn["reviewToolCalls"],
-): Promise<Map<ToolCall, ToolCallDecision>> {
+): Promise<Map<ToolCall, () => Promise<ToolCallDecision>>> {
   if (!review) return new Map();
   const runnable = calls.flatMap((call) => {
     const tool = tools.get(call.name);
@@ -124,7 +127,7 @@ async function reviewCalls(
   const decisions = await review(runnable);
   return new Map(runnable.map(({ call }, i) => [
     call,
-    decisions[i] ?? { allowed: false, reason: "no decision" },
+    decisions[i] ?? (async () => ({ allowed: false, reason: "no decision" })),
   ]));
 }
 
@@ -133,80 +136,80 @@ async function executeTool(
   config: LangGraphRunnableConfig,
 ): Promise<Partial<AgentGraphState>> {
   const {
-    tools, worldContext, reviewToolCalls, runTool = (tool, input, ctx) => tool.execute(input, ctx),
+    tools, worldContext, reviewToolCalls,
+    runTool = (tool, input, ctx) => tool.execute(input, ctx),
+    exclusive = (work) => work(),
   } = turnOf(config);
   const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
   const results: unknown[] = [];
-  const newMessages: AgentMessage[] = [];
-
+  const messages: AgentMessage[] = [];
   const invalidToolCalls: string[] = [];
-  const decisions = await reviewCalls(state.pendingToolCalls, toolMap, reviewToolCalls);
+  const reviews = await reviewCalls(state.pendingToolCalls, toolMap, reviewToolCalls);
 
-  for (const tc of state.pendingToolCalls) {
-    if (tc.argumentsError) {
-      const errMsg = `Tool "${tc.name}": ${tc.argumentsError}`;
-      invalidToolCalls.push(errMsg);
-      results.push({ error: errMsg });
-      newMessages.push({
-        role: "tool",
-        content: `Error: ${errMsg}`,
-        toolCallId: tc.id,
-        name: tc.name,
-      });
-      continue;
-    }
-    const tool = toolMap.get(tc.name);
-    if (!tool) {
-      const errMsg = `Tool "${tc.name}" not found`;
-      results.push({ error: errMsg });
-      newMessages.push({
-        role: "tool",
-        content: errMsg,
-        toolCallId: tc.id,
-        name: tc.name,
-      });
-      continue;
-    }
-
-    const decision = decisions.get(tc);
+  const reply = (call: ToolCall, content: string): void => {
+    messages.push({ role: "tool", content, toolCallId: call.id, name: call.name });
+  };
+  const run = async (call: ToolCall, tool: AgentTool, decision: ToolCallDecision | undefined): Promise<void> => {
     if (decision?.allowed === false) {
       // Nothing happened, so there is no result: only the model is told.
-      newMessages.push({
-        role: "tool",
-        content: `Azione respinta, non ha avuto effetto: ${decision.reason}`,
-        toolCallId: tc.id,
-        name: tc.name,
-      });
+      reply(call, `Azione respinta, non ha avuto effetto: ${decision.reason}`);
+      return;
+    }
+    try {
+      const result = await runTool(tool, decision ? decision.input : call.arguments, worldContext);
+      results.push(result);
+      reply(call, typeof result === "string" ? result : JSON.stringify(result));
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      results.push({ error });
+      reply(call, `Error: ${error}`);
+    }
+  };
+  const runCall = async (call: ToolCall): Promise<void> => {
+    const tool = toolMap.get(call.name);
+    if (call.argumentsError) {
+      const error = `Tool "${call.name}": ${call.argumentsError}`;
+      invalidToolCalls.push(error);
+      results.push({ error });
+      reply(call, `Error: ${error}`);
+    } else if (!tool) {
+      const error = `Tool "${call.name}" not found`;
+      results.push({ error });
+      reply(call, error);
+    } else {
+      await run(call, tool, await reviews.get(call)?.());
+    }
+  };
+
+  const changesWorld = (call: ToolCall): boolean => {
+    const tool = toolMap.get(call.name);
+    return tool !== undefined && !isReadOnly(tool);
+  };
+  let rest = state.pendingToolCalls;
+  while (rest.length > 0) {
+    const [call] = rest;
+    const tool = toolMap.get(call!.name);
+    if (tool && effectOf(tool) === "external" && !call!.argumentsError) {
+      // A slow answer from outside must not keep the others waiting.
+      const review = reviews.get(call!);
+      const decision = review && (isReadOnly(tool) ? await review() : await exclusive(review));
+      await run(call!, tool, decision);
+      rest = rest.slice(1);
       continue;
     }
-
-    try {
-      const result = await runTool(tool, decision ? decision.input : tc.arguments, worldContext);
-      results.push(result);
-      newMessages.push({
-        role: "tool",
-        content: typeof result === "string" ? result : JSON.stringify(result),
-        toolCallId: tc.id,
-        name: tc.name,
-      });
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      results.push({ error: errMsg });
-      newMessages.push({
-        role: "tool",
-        content: `Error: ${errMsg}`,
-        toolCallId: tc.id,
-        name: tc.name,
-      });
-    }
+    const next = rest.findIndex(({ name }) => {
+      const other = toolMap.get(name);
+      return other !== undefined && effectOf(other) === "external";
+    });
+    const together = next > 0 ? rest.slice(0, next) : next === 0 ? rest.slice(0, 1) : rest;
+    const runAll = async (): Promise<void> => {
+      for (const one of together) await runCall(one);
+    };
+    await (together.some(changesWorld) ? exclusive(runAll) : runAll());
+    rest = rest.slice(together.length);
   }
 
-  return {
-    messages: newMessages,
-    toolResults: results,
-    invalidToolCalls,
-    pendingToolCalls: [],
-  };
+  return { messages, toolResults: results, invalidToolCalls, pendingToolCalls: [] };
 }
 
 /** Compiled once: it holds nothing of the agents that use it, also at the same time. */

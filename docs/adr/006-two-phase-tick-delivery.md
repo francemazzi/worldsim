@@ -23,6 +23,8 @@ Option 2 for delivery, with the cursor from option 3 for agents that were inacti
 
 **Note, 2026-12-26** ([D-011](../DECISIONS.md)): private messages (SMS, calls, messages from other worlds and direct messages) follow this rule from 1.7. They are delivered on the next tick and wait until the recipient has read them once, or until an optional expiry. Speech and stimuli still change in 2.0.
 
+**Note, 2026-12-28**: built in [issue 48](https://github.com/francemazzi/worldsim/issues/48). Delivery alone was not enough: tools change the world during a turn. So changes also wait until every agent has finished thinking, and then happen one at a time in an order drawn from a seed. The conversation API for several turns inside one tick does not exist yet.
+
 ## Consequences
 
 - Same inputs give the same prompts whatever the concurrency, which ADR 009 needs.

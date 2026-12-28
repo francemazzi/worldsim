@@ -92,7 +92,7 @@ export class TickOrchestrator {
               this.runtime.stimulusBus,
               retainedTick,
             );
-            if (percepts.length > 0) return true;
+            if (percepts.some(({ stimulus }) => this.runtime.stimulusBus.isNoticeable(stimulus, tick))) return true;
           }
         }
 
@@ -106,29 +106,15 @@ export class TickOrchestrator {
         }
 
         return true;
-      })
-      .sort((a, b) => {
-        const aMsgs = this.runtime.messageBus.getMessageCount(a.id, tick);
-        const bMsgs = this.runtime.messageBus.getMessageCount(b.id, tick);
-        return bMsgs - aMsgs; // More messages = higher priority
       });
 
     const allActions: AgentAction[] = [];
 
     this.runtime.messageBus.startAgentPhase();
+    this.runtime.stimulusBus.startAgentPhase();
 
-    // Execute agents through batch executor with concurrency limit
-    const tasks = activePersonAgents.map((agent) => {
-      return async () => {
-        const actions = await agent.tick(
-          this.runtime.context,
-          this.runtime.rulesContext!,
-        );
-        return actions;
-      };
-    });
-
-    const results = await this.runtime.batchExecutor.executeSettled(tasks);
+    const results = await this.runtime.turnStage.run(tick, activePersonAgents, (agent) =>
+      agent.tick(this.runtime.context, this.runtime.rulesContext!));
     for (const result of results) {
       if (result.status === "fulfilled") {
         allActions.push(...result.value);

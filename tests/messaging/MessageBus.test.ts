@@ -15,15 +15,56 @@ function makeMsg(overrides: Partial<Message> = {}): Message {
 }
 
 describe("MessageBus", () => {
-  it("newTick() clears messages from the previous tick", () => {
+  it("keeps a message until it is read, and gives it once", () => {
     const bus = new MessageBus();
     bus.newTick(1);
     bus.publish(makeMsg({ to: "agent-b", tick: 1 }));
-    expect(bus.getMessages("agent-b", 1)).toHaveLength(1);
-
     bus.newTick(2);
-    expect(bus.getMessages("agent-b", 1)).toHaveLength(0);
-    expect(bus.getMessages("agent-b", 2)).toHaveLength(0);
+    const messages = bus.getMessages("agent-b", 2);
+    expect(messages).toHaveLength(1);
+
+    bus.markRead("agent-b", messages);
+    expect(bus.getMessages("agent-b", 2)).toEqual([]);
+    expect(bus.getMessageCount("agent-b", 2)).toBe(0);
+    bus.newTick(3);
+    expect(bus.getMessages("agent-b", 3)).toEqual([]);
+  });
+
+  it("gives what agents send from the next tick, announcements too", () => {
+    const bus = new MessageBus();
+    bus.newTick(1);
+    bus.publish(makeMsg({ to: "agent-b", content: "before", tick: 1 }));
+    bus.startAgentPhase();
+    bus.publish(makeMsg({ to: "agent-b", content: "during", tick: 1 }));
+    bus.publish(makeMsg({ from: "agent-a", to: "*", content: "to all", tick: 1 }));
+    const read = (id: string, tick: number) => {
+      const messages = bus.getMessages(id, tick);
+      bus.markRead(id, messages);
+      return messages.map(({ content }) => content);
+    };
+    expect(read("agent-b", 1)).toEqual(["before"]);
+    bus.newTick(2);
+    expect(read("agent-b", 2)).toEqual(["during", "to all"]);
+    expect(read("agent-b", 2)).toEqual([]);
+    // Nobody hears itself.
+    expect(read("agent-a", 2)).toEqual([]);
+    // Another agent reads the announcement later, and once.
+    bus.newTick(3);
+    expect(read("agent-c", 3)).toEqual(["to all"]);
+    expect(read("agent-c", 3)).toEqual([]);
+  });
+
+  it("limits what waits for an agent that does not read, and never what has just arrived", () => {
+    const dropped: string[] = [];
+    const bus = new MessageBus(undefined, { maxUnread: 2, speechTtlTicks: 3, onMessageExpired: ({ content }, reason) => dropped.push(`${content} ${reason}`) });
+    bus.newTick(1);
+    for (const content of ["1", "2", "3", "4"]) bus.publish(makeMsg({ to: "agent-b", content, tick: 1 }));
+    expect(bus.getMessageCount("agent-b", 1)).toBe(4);
+    bus.newTick(2);
+    expect(bus.getMessages("agent-b", 2).map(({ content }) => content)).toEqual(["3", "4"]);
+    bus.newTick(4);
+    expect(bus.getMessageCount("agent-b", 4)).toBe(0);
+    expect(dropped).toEqual(["1 too_many", "2 too_many", "3 too_old", "4 too_old"]);
   });
 
   it("publish() + getMessages() work for the current tick", () => {
@@ -76,15 +117,14 @@ describe("MessageBus", () => {
     ]);
   });
 
-  it("getMessages('world-engine', tick) returns control messages", () => {
+  it("shows the status messages of agents to observers, and keeps none", () => {
     const bus = new MessageBus();
     bus.newTick(1);
     bus.publish(makeMsg({ to: "world-engine", type: "system", tick: 1 }));
     bus.publish(makeMsg({ to: "agent-b", tick: 1 }));
 
-    const ctrl = bus.getMessages("world-engine", 1);
-    expect(ctrl).toHaveLength(1);
-    expect(ctrl[0]!.type).toBe("system");
+    expect(bus.getAllMessagesForTick(1).map(({ to }) => to)).toEqual(["world-engine", "agent-b"]);
+    expect(bus.getMessages("world-engine", 1)).toEqual([]);
   });
 
   it("broadcast() is received by all subscribers", () => {
@@ -165,16 +205,6 @@ describe("MessageBus", () => {
       expect(bus.getMessageCount("agent-c", 1)).toBe(0);
     });
 
-    it("indexes are cleared on newTick()", () => {
-      const bus = new MessageBus();
-      bus.newTick(1);
-      bus.publish(makeMsg({ to: "agent-b", tick: 1 }));
-      expect(bus.getMessageCount("agent-b", 1)).toBe(1);
-
-      bus.newTick(2);
-      expect(bus.getMessageCount("agent-b", 1)).toBe(0);
-      expect(bus.getMessageCount("agent-b", 2)).toBe(0);
-    });
   });
 
   describe("shared content", () => {

@@ -84,7 +84,7 @@ One run per row on 2026-12-28, Apple M4 Max, Node 22, while the machine was doin
 
 ## Concurrency control
 
-By default, up to 100 active agents execute in parallel each tick. Use `maxConcurrentAgents` to change how many run simultaneously via the `BatchExecutor` semaphore pattern. It takes a whole number from 1, or `Infinity`.
+By default, up to 100 active agents execute in parallel each tick. Use `maxConcurrentAgents` to change how many run simultaneously. It takes a whole number from 1, or `Infinity`.
 
 ```ts
 const engine = new WorldEngine({
@@ -93,7 +93,21 @@ const engine = new WorldEngine({
 });
 ```
 
-`BatchExecutor` (in [`../src/engine/BatchExecutor.ts`](../src/engine/BatchExecutor.ts)) uses `executeSettled()` so that a single agent failure never crashes the tick. Failed agents are logged and skipped.
+A single agent failure never crashes the tick. Failed agents are logged and skipped.
+
+### The cost of waiting
+
+Agents [act one at a time, when all have finished thinking](/guide/ticks#who-hears-what-and-who-comes-first). An agent that waits leaves its place to another one, but each round of tools that write lasts as long as its slowest answer:
+
+| Agents | At the same time | Model | Tools that write, for each turn | 1.9 | 2.0 |
+|---|---|---|---|---|---|
+| 200 | 100 | mock, at once | 0 | 72 ms | 73 ms |
+| 200 | 100 | mock, at once | 2 | 201 ms | 210 ms |
+| 50 | 100 | mock, 50 to 400 ms | 0 | 391 ms | 392 ms |
+| 50 | 100 | mock, 50 to 400 ms | 2 | 880 ms | 1164 ms |
+| 50 | 10 | mock, 50 to 400 ms | 2 | 2409 ms | 2558 ms |
+
+Time for each tick, median of 3 runs of 6 ticks with a mocked model, on 2026-12-28 (Apple M4 Max, Node 22), with [`benchmarks/twoPhase.ts`](https://github.com/francemazzi/worldsim/blob/main/benchmarks/twoPhase.ts). The two versions ran at the same time. Tools without a declared `effect` wait too: declare `"read"` or `"external"` when it is true.
 
 ### Provider limits
 

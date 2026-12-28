@@ -2,7 +2,7 @@ import { assertLimit } from "../scheduling/assertLimit.js";
 import { randomUUID } from "node:crypto";
 import { WorldClock } from "./WorldClock.js";
 import { createWorldContext } from "./WorldContext.js";
-import { BatchExecutor } from "./BatchExecutor.js";
+import { TurnStage } from "./internal/TurnStage.js";
 import { CircularBuffer } from "./CircularBuffer.js";
 import { IntraTickTimeline } from "./IntraTickTimeline.js";
 import { ControlChannel } from "./ControlChannel.js";
@@ -70,7 +70,8 @@ export class WorldEngine {
     const locationIndex = new LocationIndex();
     const interaction = config.interaction;
     const perceptionEnabled = interaction?.mode === "perception";
-    const stimulusBus = new StimulusBus(interaction?.stimulusRetentionTicks ?? 2);
+    const retentionTicks = interaction?.stimulusRetentionTicks ?? 2;
+    const stimulusBus = new StimulusBus(retentionTicks);
     const entityRegistry = new InMemoryEntityRegistry();
     const perceptionEngine = new PerceptionEngine({
       locationIndex,
@@ -110,7 +111,9 @@ export class WorldEngine {
     if (!(tickMinutes > 0 && Number.isFinite(tickMinutes))) {
       throw new Error(`WorldConfig.tickMinutes is ${tickMinutes}: use a number of minutes greater than 0.`);
     }
-    const messageTtl = config.messageRouting?.privateMessageTtlTicks;
+    const { privateMessageTtlTicks, speechTtlTicks, maxUnread } = config.messageRouting ?? {};
+    const inTicks = (minutes: number | undefined): number | undefined =>
+      minutes && Math.max(1, Math.ceil(minutes / tickMinutes));
     this.runtime = {
       status: "idle",
       pluginsStarted: false,
@@ -121,10 +124,13 @@ export class WorldEngine {
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline, {
         onPublish: journal && createMessageRecorder(journal),
-        privateMessageTtlTicks: messageTtl && Math.max(1, Math.ceil(messageTtl / tickMinutes)),
+        privateMessageTtlTicks: inTicks(privateMessageTtlTicks),
+        speechTtlTicks: inTicks(speechTtlTicks),
+        stimulusTtlTicks: Math.max(1, retentionTicks - 1),
+        maxUnread,
         // No content: the log is wider than the audience of a private message.
-        onPrivateMessageExpired: ({ id, from, to, type }) =>
-          this.logEvent("message:expired", to, { messageId: id, from, type }),
+        onMessageExpired: ({ id, from, to, type }, reason) =>
+          this.logEvent("message:expired", to, { messageId: id, from, type, reason }),
       }),
       controlChannel: new ControlChannel(timeline),
       timeline,
@@ -147,7 +153,13 @@ export class WorldEngine {
       startTasks: [],
       statusHooks: [],
       brainMemory: undefined,
-      batchExecutor: new BatchExecutor(config.maxConcurrentAgents),
+      turnStage: new TurnStage(
+        config.maxConcurrentAgents,
+        config.seed,
+        journal && ((round, agents) => {
+          if (agents.length > 1) journal.record("world:order", { facts: { round, agents } });
+        }),
+      ),
       activityScheduler: new ActivityScheduler(tickMinutes),
       tokenBudgetTracker: new TokenBudgetTracker(tickMinutes),
       neighborhoodManager: new NeighborhoodManager(tickMinutes),

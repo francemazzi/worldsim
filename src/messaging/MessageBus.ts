@@ -14,6 +14,9 @@ type BusEvents = {
   message: Message;
 };
 
+/** Agents send their status here. The engine has its own channel, so nobody reads it. */
+const ENGINE_ADDRESS = "world-engine";
+
 let messageIdCounter = 0;
 
 export function createMessageId(): string {
@@ -23,16 +26,28 @@ export function createMessageId(): string {
 
 interface PendingMessage {
   message: Message;
-  /** First tick in which the recipient can read it. */
+  /** First tick in which it can be read. */
   visibleFrom: number;
+  /** Order of publication. */
+  order: number;
 }
 
 export interface MessageBusOptions {
   /** Ticks a private message waits to be read after it becomes visible. Default: no limit. */
   privateMessageTtlTicks?: number | undefined;
+  /** The same for speech and announcements. Default: no limit. */
+  speechTtlTicks?: number | undefined;
+  /** Ticks in which the copy of a stimulus can be read: as long as the stimulus lasts. Default: 1. */
+  stimulusTtlTicks?: number | undefined;
+  /**
+   * Messages kept for an agent that did not read them when they arrived, and announcements kept for
+   * all. The oldest go first. Default: 100.
+   */
+  maxUnread?: number | undefined;
   /** Every message, also the ones for other worlds. */
   onPublish?: ((message: Message) => void) | undefined;
-  onPrivateMessageExpired?: ((message: Message) => void) | undefined;
+  /** A message for one agent was dropped before it read it. */
+  onMessageExpired?: ((message: Message, reason: "too_old" | "too_many") => void) | undefined;
 }
 
 export type ExternalRouter = (message: Message) => void | Promise<void>;
@@ -40,10 +55,12 @@ export type ExternalRouter = (message: Message) => void | Promise<void>;
 export class MessageBus {
   private emitter: Emitter<BusEvents> = mitt<BusEvents>();
   private tickMessages: Map<number, Message[]> = new Map();
-  private recipientIndex: Map<number, Map<string, Message[]>> = new Map();
-  private broadcastMessages: Map<number, Message[]> = new Map();
-  /** Private messages not read yet, by recipient. They outlive the tick. */
-  private pendingPrivate: Map<string, PendingMessage[]> = new Map();
+  /** Not read yet, by recipient. */
+  private unread: Map<string, PendingMessage[]> = new Map();
+  private announcements: PendingMessage[] = [];
+  /** The last announcement each agent has read. */
+  private readonly lastAnnouncement: Map<string, number> = new Map();
+  private published = 0;
   private readonly removedRecipients: Set<string> = new Set();
   private agentsRunning = false;
   private _currentTick = 0;
@@ -82,20 +99,16 @@ export class MessageBus {
 
   newTick(tick: number): void {
     this.tickMessages.delete(this._currentTick);
-    this.recipientIndex.delete(this._currentTick);
-    this.broadcastMessages.delete(this._currentTick);
     this._currentTick = tick;
     this.timeline.reset(tick);
     this.tickMessages.set(tick, []);
-    this.recipientIndex.set(tick, new Map());
-    this.broadcastMessages.set(tick, []);
     this.agentsRunning = false;
-    this.expirePrivate(tick);
+    this.expire(tick);
   }
 
   /**
-   * From here to the next tick, private messages are delivered on the next tick:
-   * what an agent reads must not depend on who ran first.
+   * From here to the next tick, messages are delivered on the next tick: what an
+   * agent reads must not depend on who ran first.
    */
   startAgentPhase(): void {
     this.agentsRunning = true;
@@ -138,33 +151,18 @@ export class MessageBus {
       this.tickMessages.set(this._currentTick, [message]);
     }
 
-    // Maintain secondary indexes
+    const pending: PendingMessage = {
+      message,
+      visibleFrom: this.agentsRunning ? this._currentTick + 1 : this._currentTick,
+      order: ++this.published,
+    };
     if (message.to === "*") {
-      const bcasts = this.broadcastMessages.get(this._currentTick);
-      if (bcasts) {
-        bcasts.push(message);
-      } else {
-        this.broadcastMessages.set(this._currentTick, [message]);
-      }
-    } else if (!this.canReceive(message.to)) {
-      // Observers still see it, but nobody will ever read it.
-    } else if (isPrivateMessage(message)) {
-      const pending = this.pendingPrivate.get(message.to) ?? [];
-      pending.push({
-        message,
-        visibleFrom: this.agentsRunning ? this._currentTick + 1 : this._currentTick,
-      });
-      this.pendingPrivate.set(message.to, pending);
-    } else {
-      const tickIdx = this.recipientIndex.get(this._currentTick);
-      if (tickIdx) {
-        const arr = tickIdx.get(message.to);
-        if (arr) {
-          arr.push(message);
-        } else {
-          tickIdx.set(message.to, [message]);
-        }
-      }
+      this.announcements.push(pending);
+    } else if (this.canReceive(message.to) && message.to !== ENGINE_ADDRESS) {
+      // Observers still see the others, but nobody will ever read them.
+      const unread = this.unread.get(message.to);
+      if (unread) unread.push(pending);
+      else this.unread.set(message.to, [pending]);
     }
 
     this.emitter.emit("message", message);
@@ -184,41 +182,33 @@ export class MessageBus {
   }
 
   /**
-   * Returns messages for a specific agent on a given tick, with the private
-   * ones it has not read yet. Call {@link markRead} once the agent has seen them.
+   * Returns the messages that an agent can read on a given tick and has not read
+   * yet. Call {@link markRead} once the agent has seen them.
    */
   getMessages(agentId: string, tick: number): Message[] {
-    const directed = [
-      ...(this.recipientIndex.get(tick)?.get(agentId) ?? []),
-      ...this.readablePrivate(agentId, tick),
-    ];
-    const broadcasts = this.broadcastMessages.get(tick) ?? [];
-    if (directed.length === 0) return sortMessagesByTimeline(broadcasts);
-    if (broadcasts.length === 0) return sortMessagesByTimeline(directed);
-    return sortMessagesByTimeline([...directed, ...broadcasts]);
+    return sortMessagesByTimeline(this.readable(agentId, tick).map(({ message }) => message));
   }
 
   /**
    * Returns message count for a specific agent on a given tick.
    */
   getMessageCount(agentId: string, tick: number): number {
-    const directedCount = this.recipientIndex.get(tick)?.get(agentId)?.length ?? 0;
-    const broadcastCount = this.broadcastMessages.get(tick)?.length ?? 0;
-    return directedCount + broadcastCount + this.readablePrivate(agentId, tick).length;
+    return this.readable(agentId, tick).length;
   }
 
-  /** Private messages are delivered once: the ones in the list will not be returned again. */
+  /** Messages are delivered once: the ones in the list will not be returned again. */
   markRead(agentId: string, messages: readonly Message[]): void {
-    const pending = this.pendingPrivate.get(agentId);
-    if (!pending) return;
-    const read = new Set(messages.map((message) => message.id));
-    this.setPending(agentId, pending.filter(({ message }) => !read.has(message.id)));
+    const read = new Set(messages);
+    const last = this.announcements.filter(({ message }) => read.has(message)).at(-1);
+    if (last) this.lastAnnouncement.set(agentId, last.order);
+    const unread = this.unread.get(agentId);
+    if (unread) this.setUnread(agentId, unread.filter(({ message }) => !read.has(message)));
   }
 
-  /** The agent is gone: its private messages are discarded, now and later. */
+  /** The agent is gone: its messages are discarded, now and later. */
   removeRecipient(agentId: string): void {
     this.removedRecipients.add(agentId);
-    this.pendingPrivate.delete(agentId);
+    this.unread.delete(agentId);
   }
 
   canReceive(agentId: string): boolean {
@@ -253,36 +243,55 @@ export class MessageBus {
 
   clear(): void {
     this.tickMessages.clear();
-    this.recipientIndex.clear();
-    this.broadcastMessages.clear();
-    this.pendingPrivate.clear();
+    this.unread.clear();
+    this.announcements = [];
+    this.lastAnnouncement.clear();
     this.removedRecipients.clear();
     this.agentsRunning = false;
     this._currentTick = 0;
     this.emitter.all.clear();
   }
 
-  private readablePrivate(agentId: string, tick: number): Message[] {
-    return (this.pendingPrivate.get(agentId) ?? [])
-      .filter(({ visibleFrom }) => visibleFrom <= tick)
-      .map(({ message }) => message);
+  private readable(agentId: string, tick: number): PendingMessage[] {
+    const lastRead = this.lastAnnouncement.get(agentId) ?? 0;
+    return [
+      ...this.unread.get(agentId) ?? [],
+      ...this.announcements.filter(({ message, order }) => order > lastRead && message.from !== agentId),
+    ].filter(({ visibleFrom }) => visibleFrom <= tick);
   }
 
-  private expirePrivate(tick: number): void {
-    const ttl = this.options.privateMessageTtlTicks;
-    if (ttl == null) return;
-    for (const [agentId, pending] of this.pendingPrivate) {
-      const kept = pending.filter(({ visibleFrom }) => tick < visibleFrom + ttl);
-      for (const entry of pending) {
-        if (!kept.includes(entry)) this.options.onPrivateMessageExpired?.(entry.message);
+  private expire(tick: number): void {
+    const isFresh = ({ message, visibleFrom }: PendingMessage): boolean => {
+      const ttl = this.ttlOf(message);
+      return ttl === undefined || tick < visibleFrom + ttl;
+    };
+    // What arrives now is never too much: only what was already there can be.
+    const within = (entries: PendingMessage[]): PendingMessage[] => {
+      const missed = entries.filter(({ visibleFrom }) => visibleFrom < tick);
+      const dropped = new Set(missed.slice(0, Math.max(0, missed.length - (this.options.maxUnread ?? 100))));
+      return entries.filter((entry) => !dropped.has(entry));
+    };
+    this.announcements = within(this.announcements.filter(isFresh));
+    for (const [agentId, unread] of this.unread) {
+      const fresh = unread.filter(isFresh);
+      const kept = new Set(within(fresh));
+      for (const entry of unread) {
+        // When the stimulus itself is gone, its copy is not a missed message.
+        if (kept.has(entry) || isStimulusCopy(entry.message)) continue;
+        this.options.onMessageExpired?.(entry.message, fresh.includes(entry) ? "too_many" : "too_old");
       }
-      this.setPending(agentId, kept);
+      this.setUnread(agentId, [...kept]);
     }
   }
 
-  private setPending(agentId: string, pending: PendingMessage[]): void {
-    if (pending.length > 0) this.pendingPrivate.set(agentId, pending);
-    else this.pendingPrivate.delete(agentId);
+  private ttlOf(message: Message): number | undefined {
+    if (isPrivateMessage(message)) return this.options.privateMessageTtlTicks;
+    return isStimulusCopy(message) ? this.options.stimulusTtlTicks ?? 1 : this.options.speechTtlTicks;
+  }
+
+  private setUnread(agentId: string, unread: PendingMessage[]): void {
+    if (unread.length > 0) this.unread.set(agentId, unread);
+    else this.unread.delete(agentId);
   }
 
   /** The metadata with its place in the timeline, in a form that many messages can share. */
@@ -294,6 +303,11 @@ export class MessageBus {
     const stamp = this.timeline.nextEvent();
     return frozenCopy({ ...metadata, ...stamp, actionAtOffsetMs: stamp.simulatedAtOffsetMs });
   }
+}
+
+/** The router copies speech that travels as a stimulus into a message for each listener. */
+function isStimulusCopy(message: Message): boolean {
+  return message.metadata?.stimulusId != null;
 }
 
 export function sortMessagesByTimeline(messages: Message[]): Message[] {
