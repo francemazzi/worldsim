@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "name": "Village life",
+  "rules": [
+    {
+      "id": "respect",
+      "priority": 1,
+      "scope": "all",
+      "instruction": "Speak with respect, even when you disagree.",
+      "enforcement": "soft"
+    }
+  ]
+}

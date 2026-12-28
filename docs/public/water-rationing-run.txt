@@ -1,0 +1,25 @@
+Sunny Hollow — Water Rationing
+6 agents, 5 ticks, model qwen2.5:7b-instruct-q4_K_M
+
+── tick 1 ──
+   (Maria: I need to check the irrigation system again. This dry spell is killing my tomatoes.)
+Joe: Good morning, folks! Another day, another chance to spread some delicious bread and good cheer. How's everyone holding up today?
+
+── tick 2 ──
+📢 MAYOR'S NOTICE: because of the drought, water is rationed from today. Each household may use 50 litres a day. Fields may be irrigated for two hours in the morning. Violations are fined.
+Maria: This is ridiculous. We need more water than that. My tomatoes can’t survive on just 50 litres a day.
+Joe: Good morning, everyone! I heard about the water shortage. Don't worry, we'll manage. Let's make the most of our 50 litres and keep things running smoothly here at the bakery. We can still bake and share some good bread. How about a fresh loaf this morning?
+Anthony: Citizens, I must inform you that due to the drought, we must ration our water. Each household is limited to 50 liters per day, and fields can be irrigated for only two hours in the morning. Violations will be fined. Let us work together to preserve this precious resource.
+Sara: Water rationing? That's ridiculous. We need a smarter solution that doesn't sacrifice the environment for a short-term fix.
+Marco: Rationing water? Typical. They forget I have my own water source. But I guess I'll still play by their rules, for now.
+
+── tick 3 ──
+   (Maria: I need to check the irrigation system again. This dry spell is killing my tomatoes.)
+Joe: Good morning, everyone! I see the sun is shining bright today. Let's make the most of our 50 litres and keep the bakery running smoothly. Maria, can you help me with the morning dough? We need to stretch those 50 litres as far as they can go.
+
+── tick 4 ──
+Joe: Good morning, everyone! The sun is shining, and with our 50 litres of water, we can still keep the bakery running. Let's make the most of it and continue to spread some good bread and cheer around the village. Anyone want to help with the morning dough?
+
+── tick 5 ──
+   (Maria: I need to check the irrigation system again. This dry spell is killing my tomatoes.)
+Joe: Good morning, everyone! The sun is up and shining, and with our 50 litres of water, we can still keep the bakery running. Let's make the most of it and continue to spread some good bread and cheer around the village. Anyone want to help with the morning dough?

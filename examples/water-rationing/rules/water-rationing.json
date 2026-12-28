@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "name": "Water rationing",
+  "rules": [
+    {
+      "id": "water-rationing",
+      "priority": 1,
+      "scope": "all",
+      "instruction": "Water is rationed because of the drought: 50 litres a day for each household, and two hours of irrigation in the morning.",
+      "enforcement": "hard"
+    }
+  ]
+}
