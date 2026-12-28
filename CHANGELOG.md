@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   `JournalReader` reads it and detects a cut or missing entry. See
   [Recording a run](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md)
   ([#51](https://github.com/francemazzi/worldsim/issues/51)).
+- `EconomyPlugin`: accounts, stocks, prices, trades, production and consumption, with sums made by code.
+  A trade happens completely or not at all, the books balance at every tick, and an intervention can
+  change prices. `FiniteResourcesPlugin` has `take()` and `available()` for other plugins
+  ([#66](https://github.com/francemazzi/worldsim/issues/66)).
 - Every run has a `runId`, given by `WorldConfig.runId` or by the engine: `engine.getRunId()` and
   `runId` in the world context. Studio uses the same one.
 - `tickMinutes`, in the world or in a scenario, says how much time passes in the world during a tick.

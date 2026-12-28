@@ -53,6 +53,9 @@ export { ChatPlugin } from "./plugins/built-in/ChatPlugin.js";
 export type { ChatPluginOptions } from "./plugins/built-in/ChatPlugin.js";
 export { privacyCompliancePlugin } from "./plugins/built-in/PrivacyCompliancePlugin.js";
 export type { PrivacyCompliancePluginOptions } from "./plugins/built-in/PrivacyCompliancePlugin.js";
+export { EconomyPlugin } from "./plugins/built-in/EconomyPlugin.js";
+export type { EconomyOptions } from "./plugins/built-in/EconomyPlugin.js";
+export type { EconomyAccount, EconomyHolder, EconomyRecipe, EconomyTotal, EconomyTransaction, Goods } from "./types/EconomyTypes.js";
 export { FiniteResourcesPlugin } from "./plugins/built-in/FiniteResourcesPlugin.js";
 export type {
   FiniteResourcesOptions,

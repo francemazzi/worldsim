@@ -118,6 +118,23 @@ export class FiniteResourcesPlugin implements WorldSimPlugin, ConfigurablePlugin
     account.added += amount;
   }
 
+  /** Units left in an entity. 0 when there is no such entity. */
+  available(entityId: string): number {
+    return quantityIn(this.entities?.get(entityId)?.state) ?? 0;
+  }
+
+  /** Takes units from an entity, for other code that uses them up. Takes nothing if there are not enough. */
+  take(entityId: string, amount: number): void {
+    const entity = this.entities?.get(entityId);
+    if (!entity) throw new Error(`There is no entity "${entityId}".`);
+    if (!isPositive(amount)) throw new Error(`The amount to take must be a positive number, not ${amount}.`);
+    const quantity = this.available(entityId);
+    if (quantity < amount) throw new Error(`"${entityId}" has ${quantity} units left, not ${amount}.`);
+    const account = this.accountOf(entity);
+    entity.state = { ...entity.state, quantity: quantity - amount };
+    account.taken += amount;
+  }
+
   /** One for each entity with limited uses, also after it was removed. */
   balances(): ResourceBalance[] {
     return [...this.accounts].map(([entity, { initial, added, taken }]) => {

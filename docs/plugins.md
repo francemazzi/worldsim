@@ -439,6 +439,55 @@ A world with a `consumes` and without the plugin does not start. A scenario file
 
 Source: [`../src/plugins/built-in/FiniteResourcesPlugin.ts`](../src/plugins/built-in/FiniteResourcesPlugin.ts)
 
+### EconomyPlugin
+
+Money, stocks, prices and trades. The model decides what to buy and why; the plugin does the sums:
+
+```ts
+import { EconomyPlugin, FiniteResourcesPlugin } from "worldsim";
+
+const resources = new FiniteResourcesPlugin();
+const economy = new EconomyPlugin({
+  market: "market",
+  resources,
+  holders: {
+    maria: { money: 100 },
+    shop: { goods: { fertiliser: 20 }, forSale: { fertiliser: 20 } },
+  },
+  recipes: [
+    { id: "grow_wheat", by: ["maria"], inputs: { fertiliser: 1 }, takes: { well: 2 }, outputs: { wheat: 10 } },
+  ],
+});
+engine.use(resources).use(economy);
+engine.addEntity({ id: "well", kind: "object", state: { quantity: 40 } });
+engine.addEntity({ id: "market", kind: "object", state: { prices: { fertiliser: 10, wheat: 2 } } });
+
+// From tick 10 fertiliser costs 18, and wheat still costs 2.
+engine.intervene({ id: "shortage", atTick: 10, entityState: { market: { priceMultipliers: { fertiliser: 1.8 } } } });
+```
+
+| Tool | What it does |
+|---|---|
+| `view_market` | Prices, what others offer, and what the agent can produce |
+| `view_account` | The agent's own money and goods. Those of others only when `mayKnow(agentId, holder)` allows it |
+| `buy_goods` | Buys from a holder what it offers, at the market price |
+| `offer_goods` | Puts the agent's own goods on sale, or withdraws them with 0 |
+| `pay_money` | Gives money, such as wages |
+| `consume_goods` | Uses up goods |
+| `produce_goods` | Follows a recipe. Present only when there are recipes |
+
+- A trade happens completely or not at all. When money or goods are not enough the agent is told why and nothing changes. The check and the write happen together, so two agents cannot buy the same item.
+- The agent that acts comes from the engine. A model cannot spend the money of another agent.
+- Money and goods change hands. They are created only by the initial holdings, by recipes and by `economy.issue()`, and used up only by recipes and by `consume_goods`. `economy.totals()` shows each part, and the books are checked at the end of every tick.
+- Money has cents and goods have thousandths. A cost is rounded up to the next cent.
+- `account(holder)` and `onTransaction` are for your own reports. Agents left out of `holders` start with nothing.
+- Saying "I buy a bag" costs nothing and moves nothing.
+- An intervention replaces the whole `prices` or `priceMultipliers`, so write in it every good that keeps a multiplier. A good with a value that is not a number stops being sold.
+
+Prices come from the scenario, not from demand: agents do not set them, and an expensive input does not raise the price of what it produces by itself. An agent with a `toolNames` list needs these tools in it.
+
+Source: [`../src/plugins/built-in/EconomyPlugin.ts`](../src/plugins/built-in/EconomyPlugin.ts)
+
 ---
 
 ## Example: creating a custom plugin
