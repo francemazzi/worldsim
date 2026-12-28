@@ -1,5 +1,7 @@
 import { bench, describe } from "vitest";
 import { avg, createBenchEngine, formatMs, formatMB, measureOfflineRun } from "./helpers.js";
+import { MessageRouter } from "../src/agents/internal/MessageRouter.js";
+import { MessageBus } from "../src/messaging/MessageBus.js";
 import { LocationIndex } from "../src/location/LocationIndex.js";
 import { PerceptionEngine } from "../src/perception/PerceptionEngine.js";
 import { StimulusBus } from "../src/perception/StimulusBus.js";
@@ -184,6 +186,27 @@ describe("Detailed Stats", () => {
     { iterations: 1, warmupIterations: 0 },
   );
 });
+
+describe("Publishing 100 utterances", () => {
+  for (const listeners of [100, 500]) {
+    bench(`to ${listeners} listeners`, () => publishUtterances(listeners, 100), { iterations: 10, warmupIterations: 3 });
+  }
+});
+
+/** The router alone, with no model: every listener hears every utterance. */
+async function publishUtterances(listeners: number, utterances: number): Promise<void> {
+  const perceptionEngine = new PerceptionEngine({ defaultSenses: [{ channel: "sound" }] });
+  for (let i = 0; i < listeners; i++) perceptionEngine.registerAgent(`agent-${i}`);
+  const stimulusBus = new StimulusBus();
+  stimulusBus.setPublishListener((stim) => perceptionEngine.recordReception(stim));
+  stimulusBus.newTick(1);
+  const bus = new MessageBus();
+  bus.newTick(1);
+  const router = new MessageRouter(bus, { stimulusBus, perceptionEngine });
+  for (let i = 0; i < utterances; i++) {
+    await router.publish("speaker", { agentId: "speaker", actionType: "speak", payload: "hello", tick: 1 }, 1, false);
+  }
+}
 
 describe("Relationship lookup", async () => {
   const store = new InMemoryGraphStore();

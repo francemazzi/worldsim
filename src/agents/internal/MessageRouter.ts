@@ -318,21 +318,15 @@ export class MessageRouter {
 
     bus.publish(stim);
 
-    // Build the per-receiver message set from the perception engine.
+    const { pluginRegistry } = this.deps;
     const worldCtx = this.deps.getWorldContext?.();
-    const allPercepts = engine.perceiveAll(bus, tick);
     const recipients: string[] = [];
-    for (const [perceiverId, percepts] of allPercepts) {
-      if (perceiverId === agentId) continue;
-      const delivered = this.deps.pluginRegistry && worldCtx
-        ? await this.deps.pluginRegistry.runPerceptDeliveredHooks(
-            perceiverId,
-            percepts,
-            worldCtx,
-          )
-        : percepts;
-      const heardThis = delivered.some((p) => p.stimulus.id === stim.id);
-      if (heardThis) recipients.push(perceiverId);
+    for (const [perceiverId, percept] of engine.perceiveStimulus(stim)) {
+      const delivered = pluginRegistry && worldCtx
+        ? await engine.deliverOnce(perceiverId, percept, (percepts) =>
+            pluginRegistry.runPerceptDeliveredHooks(perceiverId, percepts, worldCtx))
+        : [percept];
+      if (delivered.some((p) => p.stimulus.id === stim.id)) recipients.push(perceiverId);
     }
 
     if (recipients.length === 0) {

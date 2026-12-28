@@ -2,6 +2,7 @@
 export { WorldEngine } from "./engine/WorldEngine.js";
 export { ConsoleLoggerPlugin } from "./plugins/built-in/ConsoleLoggerPlugin.js";
 export { LifeSkillsPlugin } from "./plugins/built-in/LifeSkillsPlugin.js";
+export { gatherPercepts } from "./plugins/gatherPercepts.js";
 export type { SkillCategory } from "./plugins/built-in/LifeSkillsPlugin.js";
 export { reportGeneratorPlugin } from "./plugins/built-in/ReportGeneratorPlugin.js";
 export type { ReportGeneratorOptions } from "./plugins/built-in/ReportGeneratorPlugin.js";

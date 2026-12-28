@@ -94,6 +94,8 @@ export class PerceptionEngine {
    * with the stimulus, when the bus evicts it.
    */
   private readonly receipts: WeakMap<Stimulus, Map<string, Percept>> = new WeakMap();
+  /** What each receiver got of a stimulus after the delivery hooks. */
+  private readonly deliveries: WeakMap<Stimulus, Map<string, Promise<Percept[]>>> = new WeakMap();
   private receivedCount = 0;
   private readonly dropCounts: Map<PerceptionDropReason, number> = new Map();
 
@@ -155,7 +157,36 @@ export class PerceptionEngine {
    * Has no effect on a stimulus already recorded.
    */
   recordReception(stim: Stimulus): void {
-    if (this.receipts.has(stim)) return;
+    if (!this.receipts.has(stim)) this.receipts.set(stim, this.receive(stim));
+  }
+
+  /**
+   * The percepts of one stimulus, by perceiver, in registration order: the
+   * recorded ones or those computed now. The other stimuli are not read, so
+   * the cost of an utterance does not depend on how many came before it.
+   */
+  perceiveStimulus(stim: Stimulus): Map<string, Percept> {
+    const received = this.receipts.get(stim) ?? this.receive(stim);
+    return new Map([...received].map(([id, percept]) => [id, { ...percept }]));
+  }
+
+  /**
+   * Applies the delivery hooks to a percept, once for each perceiver and
+   * stimulus: later calls get the first result, whoever asks.
+   */
+  async deliverOnce(
+    perceiverId: string,
+    percept: Percept,
+    applyHooks: (percepts: Percept[]) => Promise<Percept[]>,
+  ): Promise<Percept[]> {
+    let byPerceiver = this.deliveries.get(percept.stimulus);
+    if (!byPerceiver) this.deliveries.set(percept.stimulus, byPerceiver = new Map());
+    let delivered = byPerceiver.get(perceiverId);
+    if (!delivered) byPerceiver.set(perceiverId, delivered = applyHooks([percept]));
+    return (await delivered).map((p) => ({ ...p }));
+  }
+
+  private receive(stim: Stimulus): Map<string, Percept> {
     const received = new Map<string, Percept>();
     for (const perceiver of this.perceivers.values()) {
       if (perceiver.id === stim.source.id) continue;
@@ -167,7 +198,7 @@ export class PerceptionEngine {
         this.dropCounts.set(reason, (this.dropCounts.get(reason) ?? 0) + 1);
       }
     }
-    this.receipts.set(stim, received);
+    return received;
   }
 
   // ── Querying ─────────────────────────────────────────────────────
@@ -185,7 +216,8 @@ export class PerceptionEngine {
   }
 
   /**
-   * Bulk variant: percepts for every registered perceiver.
+   * Bulk variant: percepts for every registered perceiver. Reads the whole
+   * tick: for a stimulus just published use {@link perceiveStimulus}.
    */
   perceiveAll(bus: StimulusBus, tick: number): Map<string, Percept[]> {
     const result = new Map<string, Percept[]>();

@@ -229,8 +229,11 @@ Plugin authors can also use the public hook surface:
 
 - `onStimulusEmit` transforms or cancels a stimulus before it reaches the
   `StimulusBus`.
-- `onPerceptDelivered` transforms or filters percepts before attention
-  scoring.
+- `onPerceptDelivered` transforms or drops one percept. It runs once for each
+  agent and stimulus, and decides who receives it.
+- `onPerceptsGathered` transforms or filters all the percepts of an agent's turn
+  together, before attention scoring. It does not change who received them. Wrap
+  a plugin in `gatherPercepts(plugin)` to run its `onPerceptDelivered` this way.
 - `onNeedsTick` transforms a needs state after the tracker's tick update.
 
 ## Tuning attention
