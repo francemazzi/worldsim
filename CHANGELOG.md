@@ -109,6 +109,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Agents act again in a new installation. With zod 4.4 or later, which `npm install worldsim` picks,
+  every valid answer of the model was refused as `action:invalid` and nobody did anything. If you
+  cannot upgrade, install `zod@4.3.6` next to WorldSim 1.7.0.
 - Needs grow for every agent at every tick, also for the ones that are skipped or paused. An agent
   recovers from fatigue only in its sleep hours, not while a quota, a cooldown or the active ratio
   keeps it inactive ([#29](https://github.com/francemazzi/worldsim/issues/29)).

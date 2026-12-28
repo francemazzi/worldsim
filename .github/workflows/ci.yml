@@ -70,6 +70,23 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run test:package
 
+  # The lockfile hides what a new user gets: the newest versions that package.json allows.
+  newest:
+    name: Newest dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install without the lockfile
+        run: rm package-lock.json && npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+
   stores:
     name: Stores on real databases
     runs-on: ubuntu-latest
@@ -93,11 +110,11 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [static, test, stores]
+    needs: [static, test, newest, stores]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every job to succeed
-        run: test "$RESULTS" = "success success success"
+        run: test "$RESULTS" = "success success success success"
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

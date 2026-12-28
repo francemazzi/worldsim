@@ -28,12 +28,12 @@ const stateUpdateSchema = z.object({
 const agentActionSchema = z
   .object({
     actionType: actionTypeSchema,
-    content: z.unknown(),
-    target: z.unknown(),
-    language: z.unknown(),
-    topicId: z.unknown(),
-    inResponseTo: z.unknown(),
-    intensity: z.unknown(),
+    content: z.unknown().optional(),
+    target: z.unknown().optional(),
+    language: z.unknown().optional(),
+    topicId: z.unknown().optional(),
+    inResponseTo: z.unknown().optional(),
+    intensity: z.unknown().optional(),
     metadata: z.record(z.string(), z.unknown()).optional().catch(undefined),
     stateUpdate: stateUpdateSchema.optional().catch(undefined),
   })
