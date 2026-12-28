@@ -1,6 +1,6 @@
 # ADR 014 — Agent memory and beliefs
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Supersedes**: —
 - **Related**: RM-018, RM-031, AUD-016, AUD-017, AUD-018
@@ -15,7 +15,10 @@ Agents store their own actions but not what they heard. Retrieval is driven by m
 2. **Explicit beliefs.** Each belief has a proposition, a confidence, sources and a history. Evidence updates it through a coded rule; the model proposes the evidence and its strength.
 3. **Beliefs as free text inside memory.** Cheap, and not measurable.
 
-## Recommendation
+## Decision
+
+**Accepted 2026-12-28.** The maintainer asked the coding agent to choose on their behalf ([D-013](../DECISIONS.md)). Beliefs are added next to the untyped `beliefs` map, which keeps working in 1.x.
+
 
 Option 1 first, storing percepts as well as actions, then option 2 on top. Confidence changes only through the update rule and depends on trust in the source. Trust can go down when a source proves wrong. Consolidation runs on simulated time instead of wall-clock days.
 

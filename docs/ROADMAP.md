@@ -31,7 +31,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-005 | Interventions reach agents, in every runner | AUD-002, AUD-008 | ADR 008 (resources, prices, adding or removing agents and entities still to do) | M | doing | The announcement and rule appear in the prompts of the right agents, at the right tick; the demo shows it |
 | RM-006 | Governance that enforces | AUD-003 | ADR 007 (`enforce` available in 1.7, default in 2.0), RM-004 | L | doing | A blocked action is absent from prompts, memory and state; a stop request works |
 | RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014, [issue 24](https://github.com/francemazzi/worldsim/issues/24) | ADR 011 | S | done | One test per action type and one for `senses: []` |
-| RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, OQ-005 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
+| RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, D-015 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
 | RM-009 | Safe pause, resume and failure | AUD-021, AUD-022, [issue 40](https://github.com/francemazzi/worldsim/issues/40) | — | S | done | Only one tick loop can exist; a failed run ends in a clear state and still runs its cleanup |
 | RM-022 | Hourly action quotas renew | [issue 27](https://github.com/francemazzi/worldsim/issues/27) | — | S | done | An agent that used its quota acts again in the next hour, and checking uses no quota |
 | RM-023 | Needs change once per event | [issue 28](https://github.com/francemazzi/worldsim/issues/28) | — | S | done | One action satisfies a need once, and ten ticks of sleep leave the base rates unchanged |
@@ -62,6 +62,8 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-055 | Plugin phases: validate, after the commit, rejected | [issue 42](https://github.com/francemazzi/worldsim/issues/42) | ADR 007 | M | done | A rejected action changes no resource and no need |
 | RM-054 | Familiarity, trust and agreement kept apart | [issue 37](https://github.com/francemazzi/worldsim/issues/37) | — | S | done | Hearing someone often does not raise trust |
 | RM-053 | Isolated storage | AUD-024, [issue 39](https://github.com/francemazzi/worldsim/issues/39) | RM-015 | M | done | Clearing one run leaves the others intact, on every store |
+
+**Version 1.9** contains, without breaking existing worlds ([D-014](./DECISIONS.md)): the simulated clock (RM-063), the run journal (first part of RM-010), the economy plugin (RM-032 on the base of RM-030) and beliefs (RM-031).
 
 **Version 2.0** contains, as decided so far:
 

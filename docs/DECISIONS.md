@@ -16,15 +16,15 @@ The one place to look up what is decided, what is proposed and what is still ope
 | [006](./adr/006-two-phase-tick-delivery.md) | Two-phase tick delivery | **Accepted** | RM-004 |
 | [007](./adr/007-governance-before-commit.md) | Governance before an action takes effect | **Accepted** | RM-006 |
 | [008](./adr/008-world-interventions.md) | World interventions as an API | **Accepted** | RM-005 |
-| [009](./adr/009-reproducible-runs.md) | Reproducible runs | Proposed | RM-010 |
+| [009](./adr/009-reproducible-runs.md) | Reproducible runs | **Accepted** | RM-010 |
 | [010](./adr/010-evidence-policy.md) | Evidence policy for published claims | **Accepted** | RM-008, RM-011 |
 | [011](./adr/011-perception-semantics.md) | Stimulus mapping and attention gating | **Accepted** | RM-007, RM-014 |
 | [012](./adr/012-prompt-locale.md) | Prompt language and locale packs | **Accepted** | RM-016 |
-| [013](./adr/013-world-state-and-outcomes.md) | Code decides outcomes, the model decides intentions | Proposed | RM-030 |
-| [014](./adr/014-memory-and-beliefs.md) | Agent memory and beliefs | Proposed | RM-031 |
+| [013](./adr/013-world-state-and-outcomes.md) | Code decides outcomes, the model decides intentions | **Accepted** | RM-030 |
+| [014](./adr/014-memory-and-beliefs.md) | Agent memory and beliefs | **Accepted** | RM-031 |
 | [015](./adr/015-quality-gates-and-releases.md) | Quality gates and releases | **Accepted** | RM-002, RM-017 |
 | [016](./adr/016-trust-boundaries.md) | Trust boundaries | **Accepted** | RM-003 |
-| [017](./adr/017-simulated-clock.md) | How long a tick lasts | Proposed | RM-063 |
+| [017](./adr/017-simulated-clock.md) | How long a tick lasts | **Accepted** | RM-063 |
 
 Proposed means written up with a recommendation and waiting for the maintainer.
 
@@ -44,13 +44,15 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-010 | 2026-12-25 | Vulnerabilities are reported through GitHub private vulnerability reporting (was OQ-006) | [`SECURITY.md`](https://github.com/francemazzi/worldsim/blob/main/SECURITY.md), [ADR 016](./adr/016-trust-boundaries.md) |
 | D-011 | 2026-12-26 | Private messages (SMS, calls, messages from other worlds, direct messages) wait for their recipient from 1.7; speech delivery still changes in 2.0 | [ADR 006](./adr/006-two-phase-tick-delivery.md) |
 | D-012 | 2026-12-26 | 1.7 ships `enforce` as an option and keeps `observe` as the default. Verdicts stay `approved`, with `undecided` and `not_evaluated` added; the rename to `allowed` waits for 2.0 | [ADR 007](./adr/007-governance-before-commit.md), [issue 18](https://github.com/francemazzi/worldsim/issues/18) |
+| D-013 | 2026-12-28 | ADR 009, 013, 014 and 017 are accepted as recommended. The maintainer asked the coding agent to choose on their behalf; each can still be superseded | Maintainer, by delegation |
+| D-014 | 2026-12-28 | What does not break existing worlds ships in 1.9: the simulated clock, the run journal, the economy plugin and beliefs. What depends on two-phase delivery waits for 2.0, as D-004 and D-009 say | Issues [29](https://github.com/francemazzi/worldsim/issues/29), [51](https://github.com/francemazzi/worldsim/issues/51), [66](https://github.com/francemazzi/worldsim/issues/66), [50](https://github.com/francemazzi/worldsim/issues/50) |
+| D-015 | 2026-12-28 | The cross-vendor chart stays, with a note that its shock was not applied and no conclusion, until it is run again (was OQ-005). No experiment with a paid model starts before the maintainer sets a budget | Issues [64](https://github.com/francemazzi/worldsim/issues/64), [10](https://github.com/francemazzi/worldsim/issues/10) |
 
 ## Open questions
 
 | ID | Question | Why it matters | Blocks |
 |---|---|---|---|
 | OQ-001 | Is WorldSim mainly a developer library, a research instrument, or the base of a vertical product? | Orders everything after the P0 work | Order of Later items |
-| OQ-005 | Remove the cross-vendor chart now, or annotate it until it is re-run? | It is on the README and the npm page | RM-008 |
 | OQ-007 | Which real dataset and partner could support an agri-food pilot? | Without data the vertical is a demo | RM-050 |
 | OQ-008 | Should 2.0 refuse a database store without a scope, or give it the scope of its world? | Until then a shared database only causes a warning | RM-053 |
 
@@ -61,7 +63,6 @@ Places where an accepted decision disagrees with the code, a GitHub issue or ano
 | Decision | What disagrees | Track |
 |---|---|---|
 | ADR 001: inbound messages are drained *before* `MessageBus.newTick` | Drained just after `newTick`, which is needed for them to survive it. The ADR text looks wrong, not the code | Clarify in the next federation ADR |
-| D-009: replay ships in 2.0 | [ADR 009](./adr/009-reproducible-runs.md), which describes how, is still Proposed | Decide ADR 009 before RM-010 starts |
 
 ## Maintenance
 

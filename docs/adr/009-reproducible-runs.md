@@ -1,6 +1,6 @@
 # ADR 009 — Reproducible runs through seeds, stable IDs and record/replay
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-24
 - **Supersedes**: —
 - **Related**: RM-010, RM-033, RM-034, AUD-010
@@ -15,7 +15,10 @@
 2. **Record and replay model responses.** A replay is exact and costs nothing, but only for prompts already seen.
 3. **Seeds, stable IDs and record/replay together.**
 
-## Recommendation
+## Decision
+
+**Accepted 2026-12-28.** The maintainer asked the coding agent to choose on their behalf ([D-013](../DECISIONS.md)). The engine records first: a run gets a `runId`, a manifest and an append-only journal in 1.x ([issue 51](https://github.com/francemazzi/worldsim/issues/51)). Seeds, checkpoints, replay and forks need two-phase delivery ([ADR 006](./006-two-phase-tick-delivery.md)) and ship in 2.0 (D-009). The journal format has a version number, and until 2.0 it may change between minor releases.
+
 
 Option 3:
 
