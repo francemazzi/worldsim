@@ -23,6 +23,7 @@ export function registerPerceptionApi(
       enabled: cfg.mode === "perception",
       mode: cfg.mode ?? "legacy",
       defaultSenses: cfg.defaultSenses ?? null,
+      venueWalls: { active: (cfg.sharedVenueLabels?.length ?? 0) > 0, sharedVenueLabels: cfg.sharedVenueLabels ?? [] },
       topicWindowTicks: cfg.topicWindowTicks ?? 5,
       currentTick: engine.getContext().tickCount,
     });

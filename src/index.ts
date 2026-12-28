@@ -324,6 +324,8 @@ export { PerceptionEngine } from "./perception/PerceptionEngine.js";
 export type {
   PerceptionEngineDeps,
   EntityPositionResolver,
+  PerceptionDropReason,
+  PerceptionReceptionStats,
 } from "./perception/PerceptionEngine.js";
 export { AttentionPolicy } from "./perception/AttentionPolicy.js";
 export type {

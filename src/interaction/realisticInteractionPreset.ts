@@ -45,7 +45,10 @@ export function animalInteractionPreset(
 }
 
 /**
- * Preset for indoor office simulations with venue-based occlusion.
+ * Preset for indoor office simulations with walls between venues: agents with
+ * different `location.label`s neither hear nor see each other, however close,
+ * unless one of the labels is in `sharedVenueLabels`. Pass
+ * `sharedVenueLabels: []` to use distance only.
  */
 export function officeInteractionPreset(
   overrides: Partial<InteractionConfig> = {},

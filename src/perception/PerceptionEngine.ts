@@ -43,6 +43,29 @@ export type PerceptionDropReason =
   | "below_floor"
   | "filtered";
 
+export interface PerceptionReceptionStats {
+  received: number;
+  /** Only the reasons that occurred. */
+  drops: Partial<Record<PerceptionDropReason, number>>;
+}
+
+type PerceptionOutcome =
+  | { percept: Percept; reason?: undefined }
+  | { percept?: undefined; reason: PerceptionDropReason };
+
+/**
+ * Which reason explains a stimulus nobody received, when perceivers missed it
+ * for different ones: missing configuration first.
+ */
+const DROP_REASON_PRIORITY: PerceptionDropReason[] = [
+  "no_location",
+  "no_source_location",
+  "out_of_range",
+  "below_floor",
+  "filtered",
+  "no_matching_sense",
+];
+
 /**
  * Stateless-ish engine that turns the per-tick stimulus stream into a
  * per-perceiver percept stream. Holds a small registry of perceivers (id +
@@ -70,15 +93,19 @@ export class PerceptionEngine {
    * with the stimulus, when the bus evicts it.
    */
   private readonly receipts: WeakMap<Stimulus, Map<string, Percept>> = new WeakMap();
+  private receivedCount = 0;
+  private readonly dropCounts: Map<PerceptionDropReason, number> = new Map();
 
   constructor(private readonly deps: PerceptionEngineDeps = {}) {}
 
   // ── Registration ─────────────────────────────────────────────────
 
+  /**
+   * Omitting `senses` applies the default ones. An empty list is a choice: the
+   * agent perceives nothing.
+   */
   registerAgent(agentId: string, senses?: SenseConfig[]): void {
-    const effective = senses && senses.length > 0
-      ? senses
-      : (this.deps.defaultSenses ?? []);
+    const effective = senses ?? this.deps.defaultSenses ?? [];
     this.perceivers.set(agentId, { id: agentId, kind: "agent", senses: effective });
   }
 
@@ -124,8 +151,14 @@ export class PerceptionEngine {
     if (this.receipts.has(stim)) return;
     const received = new Map<string, Percept>();
     for (const perceiver of this.perceivers.values()) {
-      const percept = this.computePercept(perceiver, stim);
-      if (percept) received.set(perceiver.id, percept);
+      if (perceiver.id === stim.source.id) continue;
+      const { percept, reason } = this.evaluate(perceiver, stim);
+      if (percept) {
+        received.set(perceiver.id, percept);
+        this.receivedCount += 1;
+      } else {
+        this.dropCounts.set(reason, (this.dropCounts.get(reason) ?? 0) + 1);
+      }
     }
     this.receipts.set(stim, received);
   }
@@ -170,52 +203,21 @@ export class PerceptionEngine {
       .filter((p) => p.id !== excludePerceiverId && p.id !== stim.source.id);
     if (perceivers.length === 0) return "no_perceivers";
 
-    let sawMatchingSense = false;
-    let sawLocationIssue = false;
-    let sawSourceLocationIssue = false;
-    let sawOutOfRange = false;
-    let sawBelowFloor = false;
-
+    const reasons = new Set<PerceptionDropReason>();
     for (const perceiver of perceivers) {
-      const senseByChannel = indexSensesByChannel(perceiver.senses);
-      const sense = senseByChannel.get(stim.channel);
-      if (!sense) continue;
-      sawMatchingSense = true;
-
-      const distanceInfo = this.computeDistanceInfo(stim, perceiver.id);
-      if (distanceInfo.reason === "no_location") {
-        sawLocationIssue = true;
-        continue;
-      }
-      if (distanceInfo.reason === "no_source_location") {
-        sawSourceLocationIssue = true;
-        continue;
-      }
-      if (distanceInfo.distance == null) continue;
-
-      const range = effectiveRange(stim, sense);
-      const physicsBypass = isPhysicsBypassChannel(stim.channel);
-      if (!physicsBypass && distanceInfo.distance > range) {
-        sawOutOfRange = true;
-        continue;
-      }
-
-      const sensitivity = sense.sensitivity ?? 1;
-      const attenuation = physicsBypass
-        ? 1
-        : Math.max(0, 1 - distanceInfo.distance / Math.max(range, Number.EPSILON));
-      const perceivedIntensity = clamp01(stim.intensity * sensitivity * attenuation);
-      if (perceivedIntensity < (sense.perceptionFloor ?? 0)) {
-        sawBelowFloor = true;
-      }
+      const outcome = this.evaluate(perceiver, stim);
+      if (outcome.reason) reasons.add(outcome.reason);
     }
+    return DROP_REASON_PRIORITY.find((reason) => reasons.has(reason)) ?? "filtered";
+  }
 
-    if (!sawMatchingSense) return "no_matching_sense";
-    if (sawLocationIssue) return "no_location";
-    if (sawSourceLocationIssue) return "no_source_location";
-    if (sawOutOfRange) return "out_of_range";
-    if (sawBelowFloor) return "below_floor";
-    return "filtered";
+  /**
+   * Outcomes since the engine was created, one per perceiver and stimulus
+   * published while the world runs: `received`, or the reason it was dropped.
+   * The emitter does not count as a perceiver of its own stimulus.
+   */
+  getReceptionStats(): PerceptionReceptionStats {
+    return { received: this.receivedCount, drops: Object.fromEntries(this.dropCounts) };
   }
 
   // ── Internals ────────────────────────────────────────────────────
@@ -234,24 +236,28 @@ export class PerceptionEngine {
 
   private computePercept(perceiver: RegisteredPerceiver, stim: Stimulus): Percept | undefined {
     if (stim.source.id === perceiver.id) return undefined;
+    return this.evaluate(perceiver, stim).percept;
+  }
 
+  /** Applies the channel rules, giving either a percept or why there is none. */
+  private evaluate(perceiver: RegisteredPerceiver, stim: Stimulus): PerceptionOutcome {
     const senseByChannel = indexSensesByChannel(perceiver.senses);
     const sense = senseByChannel.get(stim.channel);
-    if (!sense) return undefined;
+    if (!sense) return { reason: "no_matching_sense" };
 
-    const distance = this.computeDistance(stim, perceiver.id);
-    if (distance === null) return undefined;
+    const { distance, reason } = this.computeDistance(stim, perceiver.id);
+    if (reason) return { reason };
 
     const range = effectiveRange(stim, sense);
     const physicsBypass = isPhysicsBypassChannel(stim.channel);
-    if (!physicsBypass && distance > range) return undefined;
+    if (!physicsBypass && distance > range) return { reason: "out_of_range" };
 
     const sensitivity = sense.sensitivity ?? 1;
     const attenuation = physicsBypass
       ? 1
       : Math.max(0, 1 - distance / Math.max(range, Number.EPSILON));
     const perceivedIntensity = clamp01(stim.intensity * sensitivity * attenuation);
-    if (perceivedIntensity < (sense.perceptionFloor ?? 0)) return undefined;
+    if (perceivedIntensity < (sense.perceptionFloor ?? 0)) return { reason: "below_floor" };
 
     const intelligibility = computeIntelligibility(stim, senseByChannel.get("language"));
     const percept: Percept = {
@@ -262,18 +268,15 @@ export class PerceptionEngine {
       ...(intelligibility != null ? { intelligibility } : {}),
       tick: stim.tick,
     };
-    return this.filters.every((filter) => filter(percept, perceiver.id)) ? percept : undefined;
+    return this.filters.every((filter) => filter(percept, perceiver.id))
+      ? { percept }
+      : { reason: "filtered" };
   }
 
-  private computeDistance(stim: Stimulus, perceiverId: string): number | null {
-    const info = this.computeDistanceInfo(stim, perceiverId);
-    return info.distance;
-  }
-
-  private computeDistanceInfo(
+  private computeDistance(
     stim: Stimulus,
     perceiverId: string,
-  ): { distance: number | null; reason?: "no_location" | "no_source_location" | undefined } {
+  ): { distance: number; reason?: "no_location" | "no_source_location" | undefined } {
     if (isPhysicsBypassChannel(stim.channel)) return { distance: 0 };
     const idx = this.deps.locationIndex;
     // No spatial index → world has no geography. Treat all perceivers as
@@ -305,10 +308,9 @@ function indexSensesByChannel(senses: SenseConfig[]): Map<PerceptionChannel, Sen
   return m;
 }
 
+/** The stimulus travels only so far, and the receiver senses only so far. */
 function effectiveRange(stim: Stimulus, sense: SenseConfig): number {
-  if (typeof stim.rangeKm === "number") return stim.rangeKm;
-  if (typeof sense.radiusKm === "number") return sense.radiusKm;
-  return Infinity;
+  return Math.min(stim.rangeKm ?? Infinity, sense.radiusKm ?? Infinity);
 }
 
 function isPhysicsBypassChannel(channel: PerceptionChannel): boolean {

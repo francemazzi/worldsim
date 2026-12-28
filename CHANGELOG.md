@@ -6,8 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `metrics.perception` in the report counts what was received and, by reason, what was
+  not (`dropsByReason`). `missingPositionDrops` separates missing configuration from
+  silence, and in perception mode the engine warns at start about agents without a position
+  ([#24](https://github.com/francemazzi/worldsim/issues/24)).
+
 ### Fixed
 
+- Perception uses the shorter of the stimulus range and the sense radius. `senses: []`
+  perceives nothing instead of getting the default senses. Prompts show the position after
+  a move and correct centimetres (0.0005 km read as `500cm`). `requirePerception` also
+  refuses invalid coordinates. See
+  [upgrading](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md)
+  ([#24](https://github.com/francemazzi/worldsim/issues/24)).
 - Every agent uses its own LLM settings. Agents on the same endpoint and model shared the
   adapter of the first one, with its temperature, `maxTokens` and retries. An agent with
   its own `llm` keeps the world's `headers` when it uses the same endpoint. `maxRetries` is

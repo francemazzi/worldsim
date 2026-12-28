@@ -485,7 +485,7 @@ function describePerceptText(r: RankedPercept): string {
 }
 
 function formatDistance(km: number): string {
-  if (km < 0.001) return `${Math.round(km * 1_000_000)}cm`;
+  if (km < 0.001) return `${Math.round(km * 100_000)}cm`;
   if (km < 1) return `${Math.round(km * 1000)}m`;
   return `${km.toFixed(1)}km`;
 }

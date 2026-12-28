@@ -198,4 +198,65 @@ describe("PerceptionEngine — Phase 1", () => {
 
     expect(engine.perceiveFor("bob", bus, 1)).toHaveLength(1);
   });
+
+  it.each([
+    { rangeKm: 0.05, radiusKm: 0.01 },
+    { rangeKm: 0.01, radiusKm: 0.05 },
+  ])("uses the shorter of emission ($rangeKm km) and hearing ($radiusKm km)", ({ rangeKm, radiusKm }) => {
+    const idx = new LocationIndex();
+    idx.update("near", { latitude: 0.00008, longitude: 0 }); // ~9 m
+    idx.update("far", { latitude: 0.0002, longitude: 0 }); // ~22 m
+    const engine = new PerceptionEngine({ locationIndex: idx });
+    for (const id of ["near", "far"]) engine.registerAgent(id, [{ channel: "sound", radiusKm }]);
+    const bus = new StimulusBus();
+    bus.newTick(1);
+    bus.publish({ ...speech("alice", { latitude: 0, longitude: 0 }), rangeKm });
+
+    expect(engine.perceiveFor("near", bus, 1)).toHaveLength(1);
+    expect(engine.perceiveFor("far", bus, 1)).toHaveLength(0);
+  });
+
+  it("applies default senses when omitted, and none for an empty list", () => {
+    const engine = new PerceptionEngine({ defaultSenses: [{ channel: "sound" }] });
+    engine.registerAgent("bob");
+    engine.registerAgent("deaf", []);
+    const bus = new StimulusBus();
+    bus.newTick(1);
+    bus.publish(speech("alice", { latitude: 0, longitude: 0 }));
+
+    expect(engine.perceiveFor("bob", bus, 1)).toHaveLength(1);
+    expect(engine.perceiveFor("deaf", bus, 1)).toHaveLength(0);
+  });
+
+  it("counts every drop with its reason, once per perceiver", () => {
+    const here = { latitude: 0, longitude: 0 };
+    const idx = new LocationIndex();
+    for (const id of ["alice", "bob", "deaf", "dull", "walled"]) idx.update(id, here);
+    idx.update("far", { latitude: 1, longitude: 0 });
+    const engine = new PerceptionEngine({ locationIndex: idx, defaultSenses: [{ channel: "sound", radiusKm: 1 }] });
+    for (const id of ["alice", "bob", "far", "lost", "walled"]) engine.registerAgent(id);
+    engine.registerAgent("deaf", []);
+    engine.registerAgent("dull", [{ channel: "sound", radiusKm: 1, perceptionFloor: 0.9 }]);
+    engine.addFilter((_percept, agentId) => agentId !== "walled");
+
+    const spoken = speech("alice", here);
+    engine.recordReception(spoken);
+    engine.recordReception(spoken);
+    engine.recordReception({
+      ...speech("bell", here), source: { kind: "entity", id: "bell" }, position: undefined,
+    });
+
+    expect(engine.getReceptionStats()).toEqual({
+      received: 1,
+      drops: {
+        no_matching_sense: 2,
+        no_location: 2,
+        no_source_location: 5,
+        out_of_range: 1,
+        below_floor: 1,
+        filtered: 1,
+      },
+    });
+    expect(engine.explainUndelivered(spoken)).toBe("no_location");
+  });
 });

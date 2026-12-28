@@ -36,6 +36,7 @@ import type { TokenBudgetResult } from "../scheduling/TokenBudgetTracker.js";
 import type { NeighborhoodManager } from "../graph/NeighborhoodManager.js";
 import type { ConversationManager } from "../messaging/ConversationManager.js";
 import type { LocationIndex } from "../location/LocationIndex.js";
+import type { GeoLocation } from "../types/LocationTypes.js";
 import type {
   AgentStorageDeps,
   AgentSchedulingDeps,
@@ -263,7 +264,7 @@ export abstract class BaseAgent {
     const sections: string[] = [];
 
     if (this.config.profile) {
-      sections.push(buildProfilePrompt(this.config.profile));
+      sections.push(buildProfilePrompt(this.profileAtCurrentPosition(this.config.profile)));
     }
 
     if (this.config.systemPrompt) {
@@ -342,6 +343,14 @@ export abstract class BaseAgent {
     return sections.join("\n\n");
   }
 
+  /** The profile keeps the position declared at the start; the index follows the moves. */
+  private profileAtCurrentPosition(profile: AgentProfile): AgentProfile {
+    const current = this.locationIndex?.getLocation(this.id);
+    const declared = profile.location?.current ?? profile.location?.home;
+    if (!current || (declared && isSamePosition(current, declared))) return profile;
+    return { ...profile, location: { ...profile.location, current } };
+  }
+
   protected emit(event: WorldEvent): void {
     this.bus.broadcast({
       id: createMessageId(),
@@ -385,4 +394,8 @@ export abstract class BaseAgent {
       ...(metadata ? { metadata: { ...metadata } } : {}),
     });
   }
+}
+
+function isSamePosition(a: GeoLocation, b: GeoLocation): boolean {
+  return a.latitude === b.latitude && a.longitude === b.longitude && a.label === b.label;
 }

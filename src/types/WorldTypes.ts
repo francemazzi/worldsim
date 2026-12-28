@@ -228,9 +228,10 @@ export interface InteractionConfig {
    */
   requireNeedsLoop?: boolean | undefined;
   /**
-   * Venue labels treated as shared spaces where cross-room occlusion does
-   * not apply (e.g. corridors, piazza). Used by the built-in venue
-   * line-of-sight filter when enabled.
+   * Setting at least one label puts walls between venues: agents with
+   * different `location.label`s neither hear nor see each other, however
+   * close. The labels listed here are the shared spaces without walls (e.g.
+   * corridors, piazza). `officeInteractionPreset` sets it.
    */
   sharedVenueLabels?: string[] | undefined;
 }

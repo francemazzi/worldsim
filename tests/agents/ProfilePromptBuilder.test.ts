@@ -4,7 +4,10 @@ import {
   buildStatePrompt,
   buildMemoryPrompt,
   buildRelationshipPrompt,
+  buildPerceptsPrompt,
 } from "../../src/agents/ProfilePromptBuilder.js";
+import { AttentionPolicy } from "../../src/perception/AttentionPolicy.js";
+import type { Stimulus } from "../../src/types/StimulusTypes.js";
 import type { AgentProfile, AgentInternalState } from "../../src/types/AgentTypes.js";
 import type { MemoryEntry } from "../../src/types/MemoryTypes.js";
 import type { Relationship } from "../../src/types/GraphTypes.js";
@@ -152,6 +155,26 @@ describe("ProfilePromptBuilder", () => {
       expect(result).toContain("alice: tipo=trusts, forza=0.9, dal tick 1, ultima interazione tick 10");
       expect(result).toContain("bob: tipo=knows, forza=0.3, dal tick 5");
       expect(result).not.toContain("bob: tipo=knows, forza=0.3, dal tick 5, ultima");
+    });
+  });
+
+  describe("buildPerceptsPrompt", () => {
+    it.each([
+      [0.0005, "50cm"],
+      [0.001, "1m"],
+      [0.02, "20m"],
+      [1.25, "1.3km"],
+    ])("writes %f km as %s", (distanceKm, text) => {
+      const stimulus: Stimulus = {
+        id: "s1", kind: "speech", channel: "sound", source: { kind: "agent", id: "ada" },
+        tick: 1, intensity: 1, payload: { text: "ciao" },
+      };
+      const percept = { stimulus, via: "sound" as const, distanceKm, perceivedIntensity: 1, tick: 1 };
+      const [ranked] = new AttentionPolicy().rank([percept], {
+        agentId: "bob", currentTick: 1,
+        agentState: { mood: "calm", energy: 100, goals: [], beliefs: {}, knowledge: {}, custom: {} },
+      });
+      expect(buildPerceptsPrompt([ranked!], undefined)).toContain(`a circa ${text} `);
     });
   });
 });
