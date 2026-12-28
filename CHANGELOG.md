@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `actionLog` in the report plugin writes the single actions to a file (`FileActionLog`) instead
+  of keeping them in memory, and `getGraphAt(tick)` gives the relationships at a tick
+  ([#53](https://github.com/francemazzi/worldsim/issues/53)).
 - The report counts proposed, rejected, applied and failed actions apart, in total and for each
   tick (`metrics.actions`, `metrics.byTick`), and splits the links between messages into stated
   by the model, inferred by the engine and verified (`metrics.perception.links`)
@@ -50,6 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- The report reads each action once, and keeps relationships as differences. Its time grows
+  with the number of actions, not with agents times actions
+  ([#53](https://github.com/francemazzi/worldsim/issues/53)).
 - `metrics.perception.replyRate` is the share of messages answered by another agent that had
   heard them. It used to count topics with two messages, monologues included. `causalCoherence`
   is deprecated and now called `referenceRate`

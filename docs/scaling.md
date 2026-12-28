@@ -18,6 +18,18 @@ This document covers the knobs and strategies available in `worldsim` to scale s
 
 One run of 3 ticks per row on 2026-12-26, Apple M4 Max, Node 22, in-memory stores. Benchmarks published before 1.7 did not reach the mock model and should be ignored. There are no published results with real models at this scale yet ([roadmap](./ROADMAP.md), RM-013 and RM-038).
 
+### The report of a long run
+
+`npx tsx benchmarks/report.ts` sends a made-up run of 1,000 agents and 1,000 ticks, one million actions, through the report plugin alone. No engine loop and no model.
+
+| Report | Collecting | Building | Peak heap |
+|---|---|---|---|
+| Actions in memory | 2.4 s | 1.5 s | 657 MB |
+| With `--action-log` | 3.6 s | 0.9 s | 307 MB |
+| Before [issue 53](https://github.com/francemazzi/worldsim/issues/53) | 1.3 s | 11.3 s | 829 MB |
+
+One run per row on 2026-12-28, Apple M4 Max, Node 22, while the machine was doing other work. Heap sampled at each tick.
+
 ---
 
 ## Concurrency control

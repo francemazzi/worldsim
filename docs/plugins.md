@@ -382,6 +382,22 @@ The tools that ran in one turn count as one action. An answer the engine cannot 
 
 The totals are added up tick by tick. They do not depend on `eventLogMaxSize` or `stimulusRetentionTicks`.
 
+**Long runs.** The single actions take most of the memory. Write them to a file instead, and read them back when you need them:
+
+```ts
+import { FileActionLog } from "worldsim";
+
+const actionLog = new FileActionLog("runs/42/actions.jsonl");
+const longRun = reportGeneratorPlugin({ engine, actionLog });
+engine.use(longRun.plugin);
+// After the run:
+for await (const action of actionLog.read()) console.log(action.tick, action.actionType);
+```
+
+The metrics do not change. `rawActions` is empty, so the narrative has no quotes and Studio no list of tools. Each run needs its own file, which holds the actions as the agents took them: it can contain personal data. Any object with `append()` and `read()` can take the place of the file.
+
+Relationships are kept as differences from one snapshot to the next. `getGraphAt(tick)` rebuilds the last snapshot taken up to that tick. The time and memory of a long run are in [Scaling](./scaling.md#the-report-of-a-long-run).
+
 This is a factory function (not a plain object) because it needs a reference to the engine. The plugin is marked `parallel: true` so it does not slow down the tick loop.
 
 Source: [`../src/plugins/built-in/ReportGeneratorPlugin.ts`](../src/plugins/built-in/ReportGeneratorPlugin.ts)

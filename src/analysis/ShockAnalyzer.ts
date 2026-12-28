@@ -1,9 +1,9 @@
-import type { AgentAction } from "../types/AgentTypes.js";
 import type {
   AgentReport,
   PolicyShockAnalysis,
   ShockDeltas,
   ShockWindowStats,
+  TickTotals,
 } from "../types/ReportTypes.js";
 
 export interface ShockAnalyzerInput {
@@ -13,12 +13,10 @@ export interface ShockAnalyzerInput {
   description?: string | undefined;
   /** Pre/post window size in ticks (default 5). */
   windowTicks?: number;
-  /** All agent actions (used to derive action rates). */
-  rawActions: AgentAction[];
+  /** Totals of each tick, for the rates. A tick without totals counts as empty. */
+  byTick: readonly TickTotals[];
   /** Per-agent report (used to derive mood/energy per tick). */
   agents: AgentReport[];
-  /** Count of rule violations per tick (sparse map). */
-  violationsByTick: Map<number, number>;
   /** Total number of ticks in the simulation. */
   totalTicks: number;
 }
@@ -73,15 +71,8 @@ function aggregateWindow(
   input: ShockAnalyzerInput,
 ): ShockWindowStats {
   const span = end - start + 1;
-  const actionsInWindow = input.rawActions.filter(
-    (a) => a.tick >= start && a.tick <= end,
-  );
-  const speakCount = actionsInWindow.filter((a) => a.actionType === "speak").length;
-  const toolCount = actionsInWindow.filter((a) => a.actionType === "tool_call").length;
-  let violationCount = 0;
-  for (let t = start; t <= end; t++) {
-    violationCount += input.violationsByTick.get(t) ?? 0;
-  }
+  const ticks = input.byTick.filter(({ tick }) => tick >= start && tick <= end);
+  const sum = (key: "speaks" | "toolCalls" | "violations"): number => ticks.reduce((total, t) => total + t[key], 0);
 
   const agentCount = Math.max(1, input.agents.filter((a) => a.role !== "control").length);
   const energies: number[] = [];
@@ -112,9 +103,9 @@ function aggregateWindow(
   return {
     avgMood: topMood,
     avgEnergy: round2(avgEnergy),
-    speakRate: round4(speakCount / span / agentCount),
-    violationRate: round4(violationCount / span),
-    toolCallRate: round4(toolCount / span / agentCount),
+    speakRate: round4(sum("speaks") / span / agentCount),
+    violationRate: round4(sum("violations") / span),
+    toolCallRate: round4(sum("toolCalls") / span / agentCount),
   };
 }
 
@@ -128,16 +119,22 @@ function computeRecoveryTicks(
   if (preEnergy === 0) return null;
   const tolerance = preEnergy * RECOVERY_TOLERANCE;
   const firstAfter = triggerTick + windowTicks;
-  for (let t = firstAfter; t <= totalTicks; t++) {
-    const energies: number[] = [];
-    for (const a of agents) {
-      if (a.role === "control") continue;
-      const snap = a.energyTrajectory.find((s) => s.tick === t);
-      if (snap) energies.push(snap.energy);
+  const byTick = new Map<number, { total: number; count: number }>();
+  for (const agent of agents) {
+    if (agent.role === "control") continue;
+    for (const { tick, energy } of agent.energyTrajectory) {
+      const sum = byTick.get(tick);
+      if (sum) {
+        sum.total += energy;
+        sum.count++;
+      } else if (tick >= firstAfter) {
+        byTick.set(tick, { total: energy, count: 1 });
+      }
     }
-    if (energies.length === 0) continue;
-    const avg = energies.reduce((a, b) => a + b, 0) / energies.length;
-    if (Math.abs(avg - preEnergy) <= tolerance) return t - triggerTick;
+  }
+  for (let t = firstAfter; t <= totalTicks; t++) {
+    const sum = byTick.get(t);
+    if (sum && Math.abs(sum.total / sum.count - preEnergy) <= tolerance) return t - triggerTick;
   }
   return null;
 }

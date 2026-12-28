@@ -6,6 +6,8 @@ export { gatherPercepts } from "./plugins/gatherPercepts.js";
 export type { SkillCategory } from "./plugins/built-in/LifeSkillsPlugin.js";
 export { reportGeneratorPlugin } from "./plugins/built-in/ReportGeneratorPlugin.js";
 export type { ReportGeneratorOptions } from "./plugins/built-in/ReportGeneratorPlugin.js";
+export { FileActionLog } from "./analysis/ActionLog.js";
+export type { ActionLog } from "./analysis/ActionLog.js";
 export { RealWorldToolsPlugin } from "./plugins/built-in/RealWorldToolsPlugin.js";
 export type { RealWorldToolsOptions, RealWorldDataSources, WeatherDataSource, NewsDataSource, EnvironmentDataSource } from "./plugins/built-in/RealWorldToolsPlugin.js";
 export { RelationshipPlugin } from "./plugins/built-in/RelationshipPlugin.js";

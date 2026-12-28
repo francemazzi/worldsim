@@ -1,0 +1,967 @@
+{
+ "archetypes": {
+  "perAgent": [
+   {
+    "agentId": "agent-0",
+    "archetype": "compliant",
+    "score": 0.5833,
+    "rationale": "17% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.00.",
+    "subScores": {
+     "compliant": 0.5833,
+     "skeptic": 0.2133,
+     "resistant": 0.24,
+     "apathetic": 0.125
+    }
+   },
+   {
+    "agentId": "agent-1",
+    "archetype": "resistant",
+    "score": 0.5333,
+    "rationale": "1 status change motivati e 1 violazioni registrate.",
+    "subScores": {
+     "compliant": 0.1696,
+     "skeptic": 0.3983,
+     "resistant": 0.5333,
+     "apathetic": 0.1835
+    }
+   },
+   {
+    "agentId": "agent-2",
+    "archetype": "compliant",
+    "score": 0.605,
+    "rationale": "25% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.10.",
+    "subScores": {
+     "compliant": 0.605,
+     "skeptic": 0.2305,
+     "resistant": 0,
+     "apathetic": 0.15
+    }
+   },
+   {
+    "agentId": "agent-3",
+    "archetype": "compliant",
+    "score": 0.4467,
+    "rationale": "13% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.60.",
+    "subScores": {
+     "compliant": 0.4467,
+     "skeptic": 0.2978,
+     "resistant": 0.12,
+     "apathetic": 0.125
+    }
+   },
+   {
+    "agentId": "agent-4",
+    "archetype": "compliant",
+    "score": 0.4309,
+    "rationale": "18% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.80.",
+    "subScores": {
+     "compliant": 0.4309,
+     "skeptic": 0.1467,
+     "resistant": 0,
+     "apathetic": 0.228
+    }
+   },
+   {
+    "agentId": "agent-5",
+    "archetype": "compliant",
+    "score": 0.549,
+    "rationale": "26% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.40.",
+    "subScores": {
+     "compliant": 0.549,
+     "skeptic": 0.3703,
+     "resistant": 0,
+     "apathetic": 0.1815
+    }
+   },
+   {
+    "agentId": "agent-6",
+    "archetype": "compliant",
+    "score": 0.569,
+    "rationale": "14% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.00.",
+    "subScores": {
+     "compliant": 0.569,
+     "skeptic": 0.109,
+     "resistant": 0.1,
+     "apathetic": 0.1375
+    }
+   },
+   {
+    "agentId": "agent-7",
+    "archetype": "compliant",
+    "score": 0.3625,
+    "rationale": "13% di azioni sono tool_call, 0 violazioni, swing dell'umore 1.00.",
+    "subScores": {
+     "compliant": 0.3625,
+     "skeptic": 0.1783,
+     "resistant": 0.16,
+     "apathetic": 0.326
+    }
+   },
+   {
+    "agentId": "agent-8",
+    "archetype": "resistant",
+    "score": 0.5333,
+    "rationale": "1 status change motivati e 1 violazioni registrate.",
+    "subScores": {
+     "compliant": 0.2556,
+     "skeptic": 0.0893,
+     "resistant": 0.5333,
+     "apathetic": 0.1685
+    }
+   },
+   {
+    "agentId": "agent-9",
+    "archetype": "compliant",
+    "score": 0.5909,
+    "rationale": "18% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.00.",
+    "subScores": {
+     "compliant": 0.5909,
+     "skeptic": 0.2034,
+     "resistant": 0,
+     "apathetic": 0.0875
+    }
+   },
+   {
+    "agentId": "agent-10",
+    "archetype": "skeptic",
+    "score": 0.3666,
+    "rationale": "31% di azioni sono observe, 57% dei speak contengono domande.",
+    "subScores": {
+     "compliant": 0.3192,
+     "skeptic": 0.3666,
+     "resistant": 0,
+     "apathetic": 0.175
+    }
+   }
+  ],
+  "emotionalContagion": [
+   {
+    "tick": 1,
+    "correlationNeighbors": 0.1162
+   },
+   {
+    "tick": 2,
+    "correlationNeighbors": 0.2432
+   },
+   {
+    "tick": 3,
+    "correlationNeighbors": 0.2097
+   },
+   {
+    "tick": 4,
+    "correlationNeighbors": 0.7097
+   },
+   {
+    "tick": 5,
+    "correlationNeighbors": -0.058
+   },
+   {
+    "tick": 6,
+    "correlationNeighbors": 0.4249
+   },
+   {
+    "tick": 7,
+    "correlationNeighbors": 0.3747
+   },
+   {
+    "tick": 8,
+    "correlationNeighbors": -0.435
+   },
+   {
+    "tick": 9,
+    "correlationNeighbors": 0.625
+   },
+   {
+    "tick": 10,
+    "correlationNeighbors": 0.7207
+   },
+   {
+    "tick": 11,
+    "correlationNeighbors": 0.3658
+   },
+   {
+    "tick": 12,
+    "correlationNeighbors": -0.3903
+   },
+   {
+    "tick": 13,
+    "correlationNeighbors": 0.8492
+   },
+   {
+    "tick": 14,
+    "correlationNeighbors": 0.4197
+   },
+   {
+    "tick": 15,
+    "correlationNeighbors": 0.2798
+   },
+   {
+    "tick": 16,
+    "correlationNeighbors": -0.5161
+   },
+   {
+    "tick": 17,
+    "correlationNeighbors": 0.2628
+   },
+   {
+    "tick": 18,
+    "correlationNeighbors": -0.121
+   },
+   {
+    "tick": 19,
+    "correlationNeighbors": 0.7166
+   },
+   {
+    "tick": 20,
+    "correlationNeighbors": -0.0839
+   },
+   {
+    "tick": 21,
+    "correlationNeighbors": -0.0235
+   },
+   {
+    "tick": 22,
+    "correlationNeighbors": -0.6856
+   },
+   {
+    "tick": 23,
+    "correlationNeighbors": 0.3571
+   },
+   {
+    "tick": 24,
+    "correlationNeighbors": 0.1907
+   },
+   {
+    "tick": 25,
+    "correlationNeighbors": 0.3216
+   },
+   {
+    "tick": 26,
+    "correlationNeighbors": -0.1913
+   },
+   {
+    "tick": 27,
+    "correlationNeighbors": -0.1138
+   },
+   {
+    "tick": 28,
+    "correlationNeighbors": 0.3452
+   },
+   {
+    "tick": 29,
+    "correlationNeighbors": 0.6691
+   },
+   {
+    "tick": 30,
+    "correlationNeighbors": 0.5235
+   },
+   {
+    "tick": 31,
+    "correlationNeighbors": 0.1903
+   },
+   {
+    "tick": 32,
+    "correlationNeighbors": 0.3765
+   },
+   {
+    "tick": 33,
+    "correlationNeighbors": -0.0187
+   },
+   {
+    "tick": 34,
+    "correlationNeighbors": 0.4399
+   },
+   {
+    "tick": 35,
+    "correlationNeighbors": 0.3919
+   },
+   {
+    "tick": 36,
+    "correlationNeighbors": -0.5364
+   },
+   {
+    "tick": 37,
+    "correlationNeighbors": 0.8538
+   },
+   {
+    "tick": 38,
+    "correlationNeighbors": 0.5391
+   },
+   {
+    "tick": 39,
+    "correlationNeighbors": 0.2814
+   }
+  ],
+  "moodVarianceByTick": [
+   {
+    "tick": 1,
+    "variance": 0.2906
+   },
+   {
+    "tick": 2,
+    "variance": 0.3934
+   },
+   {
+    "tick": 3,
+    "variance": 0.2917
+   },
+   {
+    "tick": 4,
+    "variance": 0.3618
+   },
+   {
+    "tick": 5,
+    "variance": 0.3807
+   },
+   {
+    "tick": 6,
+    "variance": 0.4929
+   },
+   {
+    "tick": 7,
+    "variance": 0.4332
+   },
+   {
+    "tick": 8,
+    "variance": 0.3005
+   },
+   {
+    "tick": 9,
+    "variance": 0.2043
+   },
+   {
+    "tick": 10,
+    "variance": 0.2145
+   },
+   {
+    "tick": 11,
+    "variance": 0.5716
+   },
+   {
+    "tick": 12,
+    "variance": 0.4874
+   },
+   {
+    "tick": 13,
+    "variance": 0.516
+   },
+   {
+    "tick": 14,
+    "variance": 0.3479
+   },
+   {
+    "tick": 15,
+    "variance": 0.4764
+   },
+   {
+    "tick": 16,
+    "variance": 0.422
+   },
+   {
+    "tick": 17,
+    "variance": 0.315
+   },
+   {
+    "tick": 18,
+    "variance": 0.4008
+   },
+   {
+    "tick": 19,
+    "variance": 0.5069
+   },
+   {
+    "tick": 20,
+    "variance": 0.1332
+   },
+   {
+    "tick": 21,
+    "variance": 0.436
+   },
+   {
+    "tick": 22,
+    "variance": 0.3329
+   },
+   {
+    "tick": 23,
+    "variance": 0.3917
+   },
+   {
+    "tick": 24,
+    "variance": 0.4274
+   },
+   {
+    "tick": 25,
+    "variance": 0.3532
+   },
+   {
+    "tick": 26,
+    "variance": 0.416
+   },
+   {
+    "tick": 27,
+    "variance": 0.3717
+   },
+   {
+    "tick": 28,
+    "variance": 0.4274
+   },
+   {
+    "tick": 29,
+    "variance": 0.317
+   },
+   {
+    "tick": 30,
+    "variance": 0.2136
+   },
+   {
+    "tick": 31,
+    "variance": 0.4293
+   },
+   {
+    "tick": 32,
+    "variance": 0.395
+   },
+   {
+    "tick": 33,
+    "variance": 0.3025
+   },
+   {
+    "tick": 34,
+    "variance": 0.3425
+   },
+   {
+    "tick": 35,
+    "variance": 0.3479
+   },
+   {
+    "tick": 36,
+    "variance": 0.3706
+   },
+   {
+    "tick": 37,
+    "variance": 0.2825
+   },
+   {
+    "tick": 38,
+    "variance": 0.2569
+   },
+   {
+    "tick": 39,
+    "variance": 0.3554
+   },
+   {
+    "tick": 40,
+    "variance": 0.276
+   }
+  ]
+ },
+ "dialogue": {
+  "speakMatrix": [
+   {
+    "from": "agent-0",
+    "to": "agent-1",
+    "count": 5
+   },
+   {
+    "from": "agent-3",
+    "to": "agent-4",
+    "count": 5
+   },
+   {
+    "from": "agent-2",
+    "to": "agent-3",
+    "count": 4
+   },
+   {
+    "from": "agent-3",
+    "to": "agent-2",
+    "count": 4
+   },
+   {
+    "from": "agent-4",
+    "to": "agent-3",
+    "count": 3
+   },
+   {
+    "from": "agent-10",
+    "to": "*",
+    "count": 3
+   },
+   {
+    "from": "agent-7",
+    "to": "*",
+    "count": 3
+   },
+   {
+    "from": "agent-6",
+    "to": "*",
+    "count": 3
+   },
+   {
+    "from": "agent-9",
+    "to": "*",
+    "count": 3
+   },
+   {
+    "from": "agent-2",
+    "to": "agent-4",
+    "count": 3
+   },
+   {
+    "from": "agent-1",
+    "to": "agent-0",
+    "count": 3
+   },
+   {
+    "from": "agent-4",
+    "to": "agent-8",
+    "count": 2
+   },
+   {
+    "from": "agent-2",
+    "to": "agent-9",
+    "count": 2
+   },
+   {
+    "from": "agent-3",
+    "to": "agent-8",
+    "count": 2
+   },
+   {
+    "from": "agent-4",
+    "to": "agent-2",
+    "count": 2
+   },
+   {
+    "from": "agent-10",
+    "to": "agent-2",
+    "count": 2
+   },
+   {
+    "from": "agent-9",
+    "to": "agent-1",
+    "count": 2
+   },
+   {
+    "from": "agent-8",
+    "to": "*",
+    "count": 2
+   },
+   {
+    "from": "agent-1",
+    "to": "agent-2",
+    "count": 1
+   },
+   {
+    "from": "agent-4",
+    "to": "agent-10",
+    "count": 1
+   },
+   {
+    "from": "agent-8",
+    "to": "agent-8",
+    "count": 1
+   },
+   {
+    "from": "agent-0",
+    "to": "agent-9",
+    "count": 1
+   },
+   {
+    "from": "agent-4",
+    "to": "agent-1",
+    "count": 1
+   },
+   {
+    "from": "agent-5",
+    "to": "agent-5",
+    "count": 1
+   },
+   {
+    "from": "agent-2",
+    "to": "*",
+    "count": 1
+   },
+   {
+    "from": "agent-6",
+    "to": "agent-1",
+    "count": 1
+   },
+   {
+    "from": "agent-7",
+    "to": "agent-4",
+    "count": 1
+   },
+   {
+    "from": "agent-9",
+    "to": "agent-2",
+    "count": 1
+   },
+   {
+    "from": "agent-3",
+    "to": "agent-10",
+    "count": 1
+   },
+   {
+    "from": "agent-0",
+    "to": "agent-2",
+    "count": 1
+   },
+   {
+    "from": "agent-7",
+    "to": "agent-6",
+    "count": 1
+   },
+   {
+    "from": "agent-10",
+    "to": "agent-0",
+    "count": 1
+   },
+   {
+    "from": "agent-11",
+    "to": "agent-0",
+    "count": 1
+   },
+   {
+    "from": "agent-3",
+    "to": "agent-11",
+    "count": 1
+   },
+   {
+    "from": "agent-9",
+    "to": "agent-7",
+    "count": 1
+   },
+   {
+    "from": "agent-5",
+    "to": "*",
+    "count": 1
+   },
+   {
+    "from": "agent-0",
+    "to": "agent-7",
+    "count": 1
+   },
+   {
+    "from": "agent-6",
+    "to": "agent-8",
+    "count": 1
+   },
+   {
+    "from": "agent-11",
+    "to": "agent-9",
+    "count": 1
+   },
+   {
+    "from": "agent-2",
+    "to": "agent-11",
+    "count": 1
+   },
+   {
+    "from": "agent-10",
+    "to": "agent-3",
+    "count": 1
+   },
+   {
+    "from": "agent-0",
+    "to": "agent-6",
+    "count": 1
+   },
+   {
+    "from": "agent-5",
+    "to": "agent-11",
+    "count": 1
+   },
+   {
+    "from": "agent-0",
+    "to": "agent-3",
+    "count": 1
+   },
+   {
+    "from": "agent-2",
+    "to": "agent-2",
+    "count": 1
+   },
+   {
+    "from": "agent-1",
+    "to": "agent-8",
+    "count": 1
+   },
+   {
+    "from": "agent-5",
+    "to": "agent-9",
+    "count": 1
+   },
+   {
+    "from": "agent-7",
+    "to": "agent-7",
+    "count": 1
+   },
+   {
+    "from": "agent-5",
+    "to": "agent-7",
+    "count": 1
+   },
+   {
+    "from": "agent-11",
+    "to": "*",
+    "count": 1
+   }
+  ],
+  "voiceGini": 0.1694,
+  "voiceByAgent": [
+   {
+    "agentId": "agent-0",
+    "speaks": 10,
+    "wordsApprox": 40
+   },
+   {
+    "agentId": "agent-1",
+    "speaks": 5,
+    "wordsApprox": 20
+   },
+   {
+    "agentId": "agent-2",
+    "speaks": 9,
+    "wordsApprox": 36
+   },
+   {
+    "agentId": "agent-3",
+    "speaks": 9,
+    "wordsApprox": 36
+   },
+   {
+    "agentId": "agent-4",
+    "speaks": 7,
+    "wordsApprox": 28
+   },
+   {
+    "agentId": "agent-5",
+    "speaks": 5,
+    "wordsApprox": 20
+   },
+   {
+    "agentId": "agent-6",
+    "speaks": 5,
+    "wordsApprox": 20
+   },
+   {
+    "agentId": "agent-7",
+    "speaks": 6,
+    "wordsApprox": 24
+   },
+   {
+    "agentId": "agent-8",
+    "speaks": 3,
+    "wordsApprox": 12
+   },
+   {
+    "agentId": "agent-9",
+    "speaks": 7,
+    "wordsApprox": 28
+   },
+   {
+    "agentId": "agent-10",
+    "speaks": 7,
+    "wordsApprox": 28
+   }
+  ],
+  "avgMessageChars": [
+   {
+    "agentId": "agent-0",
+    "avg": 14.8,
+    "stddev": 0.7
+   },
+   {
+    "agentId": "agent-1",
+    "avg": 15.4,
+    "stddev": 0.5
+   },
+   {
+    "agentId": "agent-2",
+    "avg": 15.1,
+    "stddev": 0.3
+   },
+   {
+    "agentId": "agent-3",
+    "avg": 15.4,
+    "stddev": 0.5
+   },
+   {
+    "agentId": "agent-4",
+    "avg": 14.6,
+    "stddev": 0.7
+   },
+   {
+    "agentId": "agent-5",
+    "avg": 15.4,
+    "stddev": 0.5
+   },
+   {
+    "agentId": "agent-6",
+    "avg": 15,
+    "stddev": 0
+   },
+   {
+    "agentId": "agent-7",
+    "avg": 15,
+    "stddev": 0.6
+   },
+   {
+    "agentId": "agent-8",
+    "avg": 14.7,
+    "stddev": 0.5
+   },
+   {
+    "agentId": "agent-9",
+    "avg": 15.1,
+    "stddev": 0.3
+   },
+   {
+    "agentId": "agent-10",
+    "avg": 16.4,
+    "stddev": 0.5
+   }
+  ],
+  "conversationStats": {
+   "total": 2,
+   "avgTurns": 5.5,
+   "initiatedBy": {
+    "agent-0": 1,
+    "agent-2": 1
+   }
+  },
+  "responseRate": [
+   {
+    "agentId": "agent-0",
+    "speaksOut": 10,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-1",
+    "speaksOut": 5,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-2",
+    "speaksOut": 8,
+    "repliesReceived": 3,
+    "rate": 0.375
+   },
+   {
+    "agentId": "agent-3",
+    "speaksOut": 9,
+    "repliesReceived": 4,
+    "rate": 0.444
+   },
+   {
+    "agentId": "agent-4",
+    "speaksOut": 7,
+    "repliesReceived": 3,
+    "rate": 0.429
+   },
+   {
+    "agentId": "agent-5",
+    "speaksOut": 4,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-6",
+    "speaksOut": 2,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-7",
+    "speaksOut": 3,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-8",
+    "speaksOut": 1,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-9",
+    "speaksOut": 4,
+    "repliesReceived": 0,
+    "rate": 0
+   },
+   {
+    "agentId": "agent-10",
+    "speaksOut": 4,
+    "repliesReceived": 0,
+    "rate": 0
+   }
+  ]
+ },
+ "shock": {
+  "triggerTick": 21,
+  "windowTicks": 5,
+  "pre": {
+   "avgMood": "triste",
+   "avgEnergy": 46.45,
+   "speakRate": 0.1818,
+   "violationRate": 0,
+   "toolCallRate": 0.1636
+  },
+  "post": {
+   "avgMood": "felice",
+   "avgEnergy": 48.36,
+   "speakRate": 0.1636,
+   "violationRate": 0.8,
+   "toolCallRate": 0.0727
+  },
+  "deltas": {
+   "avgEnergy": 1.91,
+   "speakRate": -0.0182,
+   "violationRate": 0.8,
+   "toolCallRate": -0.0909,
+   "moodChanged": true
+  },
+  "recoveryTicks": 6
+ },
+ "density": [
+  {
+   "tick": 0,
+   "value": 0.1
+  },
+  {
+   "tick": 5,
+   "value": 0.1909
+  },
+  {
+   "tick": 10,
+   "value": 0.2727
+  },
+  {
+   "tick": 15,
+   "value": 0.3364
+  },
+  {
+   "tick": 20,
+   "value": 0.3909
+  },
+  {
+   "tick": 25,
+   "value": 0.4909
+  },
+  {
+   "tick": 30,
+   "value": 0.5545
+  },
+  {
+   "tick": 35,
+   "value": 0.6
+  },
+  {
+   "tick": 40,
+   "value": 0.6455
+  }
+ ]
+}

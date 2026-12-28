@@ -25,6 +25,8 @@ import { analyzeNetwork } from "../../analysis/NetworkAnalyzer.js";
 import { analyzeDialogue } from "../../analysis/DialogueAnalyzer.js";
 import { analyzeShock } from "../../analysis/ShockAnalyzer.js";
 import { analyzeArchetypes } from "../../analysis/ArchetypeAnalyzer.js";
+import type { ActionLog } from "../../analysis/ActionLog.js";
+import { GraphHistory, type GraphSnapshot } from "../../analysis/GraphHistory.js";
 import { RunTotals } from "../../analysis/RunTotals.js";
 import {
   compareAgentActionsByTimeline,
@@ -39,6 +41,11 @@ export interface ReportGeneratorOptions {
   graphSnapshotEveryTicks?: number | undefined;
   /** Window size (in ticks) used by the shock analyzer. Default 5. */
   shockWindowTicks?: number | undefined;
+  /**
+   * Where to write the single actions, for example a `FileActionLog`. The report then has the same
+   * metrics and an empty `rawActions`: read the actions from the log. Without it they stay in memory.
+   */
+  actionLog?: ActionLog | undefined;
 }
 
 interface AgentCollector {
@@ -52,11 +59,6 @@ interface AgentCollector {
   moodTrajectory: AgentTickSnapshot[];
   energyTrajectory: AgentTickSnapshot[];
   statusChanges: { tick: number; from: string; to: string; reason?: string }[];
-}
-
-interface GraphSnapshot {
-  tick: number;
-  relationships: Relationship[];
 }
 
 interface PolicyTrigger {
@@ -76,10 +78,13 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
   let report: SimulationReport | null = null;
   let startTime = 0;
   const timeline: TimelineEntry[] = [];
-  const allActions: AgentAction[] = [];
+  /** With an action log, only the ones not written yet. */
+  let actions: AgentAction[] = [];
   const collectors = new Map<string, AgentCollector>();
   let totalEvents = 0;
-  const graphSnapshots: GraphSnapshot[] = [];
+  let graph = new GraphHistory();
+  const averageMoodByTick: SimulationMetrics["averageMoodByTick"] = [];
+  const averageEnergyByTick: SimulationMetrics["averageEnergyByTick"] = [];
   let totals = new RunTotals();
   let lastMeasuredTick = -1;
   let policyTrigger: PolicyTrigger | null = null;
@@ -113,23 +118,37 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
   }
 
   function snapshotAgents(tick: number): void {
-    const statuses = options.engine.getAgentStatuses();
-    for (const id of Object.keys(statuses)) {
+    const moods = new Map<string, number>();
+    let energySum = 0;
+    let count = 0;
+    for (const id of Object.keys(options.engine.getAgentStatuses())) {
       const agent = options.engine.getAgent(id);
       if (!agent) continue;
-      const state = agent.getInternalState();
+      const { mood, energy } = agent.getInternalState();
       const c = ensureCollector(id);
-      const snap: AgentTickSnapshot = { tick, mood: state.mood, energy: state.energy };
+      const snap: AgentTickSnapshot = { tick, mood, energy };
       c.moodTrajectory.push(snap);
       c.energyTrajectory.push(snap);
+      moods.set(mood, (moods.get(mood) ?? 0) + 1);
+      energySum += energy;
+      count++;
     }
+    if (count === 0) return;
+    const [avgMood] = [...moods].reduce((most, mood) => (mood[1] > most[1] ? mood : most));
+    averageMoodByTick.push({ tick, avgMood });
+    averageEnergyByTick.push({ tick, avgEnergy: Math.round((energySum / count) * 10) / 10 });
   }
 
   async function captureGraphSnapshot(tick: number): Promise<void> {
-    const graphStore = options.engine.getConfig().graphStore;
-    if (!graphStore) return;
-    const rels = await dumpAllRelationships(graphStore, [...collectors.keys()]);
-    graphSnapshots.push({ tick, relationships: rels });
+    const { graphStore } = options.engine.getConfig();
+    if (graphStore) graph.add(tick, await dumpAllRelationships(graphStore, [...collectors.keys()]));
+  }
+
+  async function writeActions(): Promise<void> {
+    if (!options.actionLog || actions.length === 0) return;
+    const written = actions.length;
+    await options.actionLog.append(actions);
+    actions = actions.slice(written);
   }
 
   options.engine.on("event", (event) => {
@@ -152,12 +171,12 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     await totals.countStimuli(engine.getStimulusBus(), engine.getPerceptionEngine(), engine.getTopicTracker());
     if (tick > lastMeasuredTick) snapshotAgents(tick);
     lastMeasuredTick = Math.max(lastMeasuredTick, tick);
-    if (withGraph && graphSnapshots.at(-1)?.tick !== tick) await captureGraphSnapshot(tick);
+    if (withGraph && graph.lastTick !== tick) await captureGraphSnapshot(tick);
+    await writeActions();
   }
 
   function buildReport(ctx: WorldContext): SimulationReport {
     const stopTime = Date.now();
-    const violationsByTick = totals.violationsByTick();
 
     const pricing: TokenPriceConfig | undefined = options.engine.getConfig().observability?.pricing;
     const agentReports: AgentReport[] = [];
@@ -199,43 +218,13 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       });
     }
 
-    const relationships = buildRelationshipEvolutions(graphSnapshots);
+    const relationships = buildRelationshipEvolutions(graph.snapshots());
 
     const totalSpeaks = agentReports.reduce((s, a) => s + a.actions.speak, 0);
     const totalObservations = agentReports.reduce((s, a) => s + a.actions.observe, 0);
     const totalToolCalls = agentReports.reduce((s, a) => s + a.actions.tool_call, 0);
     const totalInteractions = agentReports.reduce((s, a) => s + a.actions.interact, 0);
     const statusChanges = agentReports.reduce((s, a) => s + a.statusChanges.length, 0);
-
-    const tickMap = new Map<number, { moods: string[]; energies: number[] }>();
-    for (const a of agentReports) {
-      for (const snap of a.moodTrajectory) {
-        let entry = tickMap.get(snap.tick);
-        if (!entry) {
-          entry = { moods: [], energies: [] };
-          tickMap.set(snap.tick, entry);
-        }
-        entry.moods.push(snap.mood);
-        entry.energies.push(snap.energy);
-      }
-    }
-    const averageMoodByTick: { tick: number; avgMood: string }[] = [];
-    const averageEnergyByTick: { tick: number; avgEnergy: number }[] = [];
-    for (const [tick, data] of [...tickMap.entries()].sort((a, b) => a[0] - b[0])) {
-      const moodCounts = new Map<string, number>();
-      for (const m of data.moods) moodCounts.set(m, (moodCounts.get(m) ?? 0) + 1);
-      let topMood = "neutral";
-      let topCount = 0;
-      for (const [mood, count] of moodCounts) {
-        if (count > topCount) {
-          topMood = mood;
-          topCount = count;
-        }
-      }
-      averageMoodByTick.push({ tick, avgMood: topMood });
-      const avgEnergy = data.energies.reduce((s, e) => s + e, 0) / data.energies.length;
-      averageEnergyByTick.push({ tick, avgEnergy: Math.round(avgEnergy * 10) / 10 });
-    }
 
     const usages = [...collectors.keys(), WORLD_USAGE_ID]
       .map((id) => options.engine.getTokenUsage(id))
@@ -268,8 +257,8 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
         failed: totals.sum("failed"),
       },
       byTick: totals.byTick(),
-      averageMoodByTick,
-      averageEnergyByTick,
+      averageMoodByTick: [...averageMoodByTick],
+      averageEnergyByTick: [...averageEnergyByTick],
     };
 
     const perceptionMetrics = computePerceptionMetrics(options.engine, totals);
@@ -281,7 +270,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
         totalTicks: ctx.tickCount,
         agentCount: agentReports.length,
         totalEvents,
-        totalActions: allActions.length,
+        totalActions: totals.sum("applied") + totals.sum("failed"),
         durationMs: stopTime - startTime,
         startedAt: ctx.startedAt.toISOString(),
         stoppedAt: new Date(stopTime).toISOString(),
@@ -290,19 +279,18 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       agents: agentReports,
       relationships,
       metrics,
-      rawActions: [...allActions].sort(compareAgentActionsByTimeline),
+      rawActions: options.actionLog ? [] : [...actions].sort(compareAgentActionsByTimeline),
     };
 
     const nodes = buildAgentNodes(agentReports, collectors);
-    const finalGraph =
-      graphSnapshots.length > 0 ? graphSnapshots[graphSnapshots.length - 1]!.relationships : [];
-    const initialGraph = graphSnapshots.length > 0 ? graphSnapshots[0]!.relationships : [];
+    const finalGraph = graph.at(Infinity)?.relationships ?? [];
+    const initialGraph = graph.at(graph.firstTick ?? 0)?.relationships ?? [];
 
     if (finalGraph.length > 0 || nodes.length > 0) {
       baseReport.network = analyzeNetwork({
         finalRelationships: finalGraph,
         initialRelationships: initialGraph,
-        snapshotsByTick: graphSnapshots,
+        snapshotsByTick: graph.snapshots(),
         nodes,
       });
     }
@@ -311,7 +299,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     const personAgents = agentReports.filter((a) => a.role !== "control");
     if (totalSpeaks > 0 || conversations.length > 0) {
       baseReport.dialogue = analyzeDialogue({
-        rawActions: [...allActions].sort(compareAgentActionsByTimeline),
+        speeches: totals.speeches,
         conversations,
         agentIds: personAgents.map((a) => a.agentId),
       });
@@ -322,9 +310,8 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
         triggerTick: policyTrigger.tick,
         description: policyTrigger.description,
         windowTicks: shockWindow,
-        rawActions: allActions,
+        byTick: totals.byTick(),
         agents: agentReports,
-        violationsByTick,
         totalTicks: ctx.tickCount,
       });
     } else {
@@ -334,9 +321,8 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     if (personAgents.length > 0) {
       baseReport.archetypes = analyzeArchetypes({
         agents: agentReports,
-        rawActions: allActions,
-        graphSnapshotsByTick: graphSnapshots,
-        violationsByTick,
+        questionsByAgent: totals.questionsByAgent,
+        graphSnapshotsByTick: graph.snapshots(),
         totalTicks: ctx.tickCount,
         ...(policyTrigger ? { triggerTick: policyTrigger.tick } : {}),
       });
@@ -367,9 +353,11 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       startTime = Date.now();
       report = null;
       timeline.length = 0;
-      allActions.length = 0;
+      actions = [];
+      averageMoodByTick.length = 0;
+      averageEnergyByTick.length = 0;
       collectors.clear();
-      graphSnapshots.length = 0;
+      graph = new GraphHistory();
       totals = new RunTotals();
       lastMeasuredTick = -1;
       policyTrigger = null;
@@ -393,7 +381,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     },
 
     async afterCommit(action: AgentAction): Promise<void> {
-      allActions.push(action);
+      actions.push(action);
       totals.countAction(action);
       const c = ensureCollector(action.agentId);
       c.totalActions++;
@@ -455,6 +443,10 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       if (report) return report;
       if (startTime === 0 || collectors.size === 0) return null;
       return buildReport(options.engine.getContext());
+    },
+    /** The relationships in the last snapshot taken up to a tick. Rebuilt at each call. */
+    getGraphAt(tick: number): Relationship[] {
+      return graph.at(tick)?.relationships ?? [];
     },
     /**
      * Records a policy trigger event that downstream analyzers can use to
@@ -527,9 +519,8 @@ async function dumpAllRelationships(
 }
 
 function buildRelationshipEvolutions(
-  snapshots: GraphSnapshot[],
+  snapshots: Iterable<GraphSnapshot>,
 ): RelationshipEvolution[] {
-  if (snapshots.length === 0) return [];
   const byKey = new Map<string, { first: Relationship; last: Relationship; snaps: RelationshipSnapshot[] }>();
 
   for (const snap of snapshots) {

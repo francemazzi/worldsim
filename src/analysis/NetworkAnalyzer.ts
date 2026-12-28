@@ -1,4 +1,5 @@
 import type { Relationship } from "../types/GraphTypes.js";
+import type { GraphSnapshot } from "./GraphHistory.js";
 import type {
   AgentNode,
   CentralityScore,
@@ -16,7 +17,7 @@ export interface NetworkAnalyzerInput {
   /** Initial snapshot (or empty if unknown). Used for relationshipChanges diff. */
   initialRelationships?: Relationship[];
   /** Per-tick snapshots (sorted by tick) used to compute density evolution. */
-  snapshotsByTick?: { tick: number; relationships: Relationship[] }[];
+  snapshotsByTick?: Iterable<GraphSnapshot>;
   /** Agent descriptors for sociogram nodes and homophily analysis. */
   nodes: AgentNode[];
   /** Community detection strength threshold (default 0.3). */
@@ -36,9 +37,7 @@ export function analyzeNetwork(input: NetworkAnalyzerInput): NetworkAnalysis {
 
   const edgesFinal = toEdges(finalRelationships, idIndex);
   const centrality = computeCentrality(nodeIds, edgesFinal);
-  const density = computeDensityOverTime(nodeIds.length, input.snapshotsByTick ?? [
-    { tick: lastTick(input.snapshotsByTick), relationships: finalRelationships },
-  ]);
+  const density = computeDensityOverTime(nodeIds.length, input.snapshotsByTick ?? [{ tick: 0, relationships: finalRelationships }]);
   const communities = detectCommunities(nodeIds, finalRelationships, threshold);
   const reciprocity = computeReciprocity(finalRelationships);
   const homophily = computeHomophily(nodes, finalRelationships);
@@ -67,11 +66,6 @@ export function analyzeNetwork(input: NetworkAnalyzerInput): NetworkAnalysis {
     homophily,
     relationshipChanges,
   };
-}
-
-function lastTick(snaps?: { tick: number; relationships: Relationship[] }[]): number {
-  if (!snaps || snaps.length === 0) return 0;
-  return snaps[snaps.length - 1]!.tick;
 }
 
 interface Edge {
@@ -184,11 +178,11 @@ function powerIterationEigen(n: number, adj: Set<number>[]): number[] {
 
 function computeDensityOverTime(
   n: number,
-  snaps: { tick: number; relationships: Relationship[] }[],
+  snapshots: Iterable<GraphSnapshot>,
 ): DensityPoint[] {
-  if (n < 2) return snaps.map((s) => ({ tick: s.tick, value: 0 }));
   const maxEdges = n * (n - 1);
-  return snaps.map((s) => {
+  return Array.from(snapshots, (s) => {
+    if (n < 2) return { tick: s.tick, value: 0 };
     const unique = new Set<string>();
     for (const r of s.relationships) {
       if (r.from === r.to) continue;

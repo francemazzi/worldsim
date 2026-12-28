@@ -1,5 +1,3 @@
-import type { AgentAction } from "../types/AgentTypes.js";
-import type { Relationship } from "../types/GraphTypes.js";
 import type {
   AgentArchetype,
   AgentReport,
@@ -8,17 +6,16 @@ import type {
   MoodVariancePoint,
   ReactionArchetype,
 } from "../types/ReportTypes.js";
+import type { GraphSnapshot } from "./GraphHistory.js";
 import { moodValence } from "./moodValence.js";
 
 export interface ArchetypeAnalyzerInput {
   /** Per-agent report. */
   agents: AgentReport[];
-  /** All actions (used to count tool calls, question marks, etc.). */
-  rawActions: AgentAction[];
-  /** Snapshots of the graph ordered by tick (for neighbor lookup). */
-  graphSnapshotsByTick: { tick: number; relationships: Relationship[] }[];
-  /** Violations by tick. */
-  violationsByTick: Map<number, number>;
+  /** How many messages of each agent contain a question. */
+  questionsByAgent: ReadonlyMap<string, number>;
+  /** Snapshots of the graph ordered by tick (for neighbor lookup). Read once. */
+  graphSnapshotsByTick: Iterable<GraphSnapshot>;
   /** Total ticks of the run. */
   totalTicks: number;
   /** Optional trigger tick to contextualize archetypes around a policy event. */
@@ -38,19 +35,20 @@ export function analyzeArchetypes(input: ArchetypeAnalyzerInput): ArchetypeAnaly
   for (const agent of agentsToAnalyze) {
     perAgent.push(scoreAgent(agent, input));
   }
-  const emotionalContagion = computeEmotionalContagion(agentsToAnalyze, input.graphSnapshotsByTick);
-  const moodVarianceByTick = computeMoodVariance(agentsToAnalyze, input.totalTicks);
+  const valences = agentsToAnalyze.map(valencesByTick);
+  const emotionalContagion = computeEmotionalContagion(agentsToAnalyze, valences, input.graphSnapshotsByTick);
+  const moodVarianceByTick = computeMoodVariance(valences, input.totalTicks);
 
   return { perAgent, emotionalContagion, moodVarianceByTick };
 }
 
 function scoreAgent(agent: AgentReport, input: ArchetypeAnalyzerInput): AgentArchetype {
-  const agentActions = input.rawActions.filter((a) => a.agentId === agent.agentId);
   const totalActions = agent.totalActions || 1;
 
   // Compliant: many tool calls, no violations, low mood shift after trigger.
   const toolRatio = agent.actions.tool_call / totalActions;
-  const violations = countAgentViolations(agent.agentId, input);
+  // A status change with a reason stands for a violation: those are not counted by agent.
+  const violations = agent.statusChanges.filter((s) => s.reason).length;
   const moodSwing = computeMoodSwing(agent, input.triggerTick);
   const compliant = clamp01(
     0.5 * toolRatio + 0.3 * (violations === 0 ? 1 : 0) + 0.2 * (1 - moodSwing),
@@ -58,7 +56,7 @@ function scoreAgent(agent: AgentReport, input: ArchetypeAnalyzerInput): AgentArc
 
   // Skeptic: many observe, question marks in speech content, mood near neutral.
   const observeRatio = agent.actions.observe / totalActions;
-  const questionRatio = countQuestions(agentActions) / Math.max(1, agent.actions.speak);
+  const questionRatio = (input.questionsByAgent.get(agent.agentId) ?? 0) / Math.max(1, agent.actions.speak);
   const neutralMoodRatio = agent.moodTrajectory.filter((s) => Math.abs(moodValence(s.mood)) < 0.2).length
     / Math.max(1, agent.moodTrajectory.length);
   const skeptic = clamp01(
@@ -66,7 +64,7 @@ function scoreAgent(agent: AgentReport, input: ArchetypeAnalyzerInput): AgentArc
   );
 
   // Resistant: status changes with reason, violations, negative valence drift.
-  const statusWithReason = agent.statusChanges.filter((s) => s.reason).length;
+  const statusWithReason = violations;
   const negDrift = Math.max(0, -moodTrend(agent));
   const resistant = clamp01(
     0.4 * Math.min(1, statusWithReason) + 0.4 * Math.min(1, violations / 3) + 0.2 * negDrift,
@@ -147,34 +145,6 @@ function clamp01(x: number): number {
   return Math.max(0, Math.min(1, x));
 }
 
-function countAgentViolations(_agentId: string, input: ArchetypeAnalyzerInput): number {
-  // Violations are tracked globally by tick; we also use status changes with
-  // a reason as a per-agent signal elsewhere. Here we just return the count
-  // of status changes that include a reason for this agent, as a proxy.
-  const agent = input.agents.find((a) => a.agentId === _agentId);
-  if (!agent) return 0;
-  return agent.statusChanges.filter((s) => !!s.reason).length;
-}
-
-function countQuestions(actions: AgentAction[]): number {
-  let n = 0;
-  for (const a of actions) {
-    if (a.actionType !== "speak") continue;
-    const content = extractContent(a.payload);
-    if (/\?/.test(content)) n++;
-  }
-  return n;
-}
-
-function extractContent(payload: unknown): string {
-  if (typeof payload === "string") return payload;
-  if (payload && typeof payload === "object") {
-    const rec = payload as Record<string, unknown>;
-    if (typeof rec.content === "string") return rec.content;
-  }
-  return "";
-}
-
 function moodTrend(agent: AgentReport): number {
   if (agent.moodTrajectory.length < 2) return 0;
   const first = moodValence(agent.moodTrajectory[0]!.mood);
@@ -198,75 +168,74 @@ function computeMoodSwing(agent: AgentReport, triggerTick?: number): number {
   return Math.min(1, Math.abs(moodValence(after.mood) - moodValence(before.mood)));
 }
 
+/** The valence of the mood of an agent, with the tick as index. */
+function valencesByTick(agent: AgentReport): (number | undefined)[] {
+  const valences: (number | undefined)[] = [];
+  for (const { tick, mood } of agent.moodTrajectory) valences[tick] = moodValence(mood);
+  return valences;
+}
+
 function computeEmotionalContagion(
   agents: AgentReport[],
-  graphSnapshots: { tick: number; relationships: Relationship[] }[],
+  valences: (number | undefined)[][],
+  graphSnapshots: Iterable<GraphSnapshot>,
 ): ContagionPoint[] {
-  if (agents.length < 2 || graphSnapshots.length === 0) return [];
-  const moodByAgentTick = indexMoodValences(agents);
-  const snapshotsByTick = new Map<number, Relationship[]>();
-  for (const s of graphSnapshots) snapshotsByTick.set(s.tick, s.relationships);
+  const snapshots = graphSnapshots[Symbol.iterator]();
+  let current = snapshots.next().value as GraphSnapshot | undefined;
+  if (agents.length < 2 || !current) return [];
+  let next = snapshots.next().value as GraphSnapshot | undefined;
+  const position = new Map(agents.map(({ agentId }, i) => [agentId, i]));
+  let neighbours = neighboursOf(current, position);
 
-  const ticks = [...new Set(agents.flatMap((a) => a.moodTrajectory.map((s) => s.tick)))].sort(
-    (a, b) => a - b,
-  );
   const results: ContagionPoint[] = [];
-  for (const t of ticks) {
-    const pairs: { shift: number; neighborMood: number }[] = [];
-    const rels = nearestSnapshot(snapshotsByTick, t, graphSnapshots);
-    for (const agent of agents) {
-      const vt = moodByAgentTick.get(keyOf(agent.agentId, t));
-      const vn = moodByAgentTick.get(keyOf(agent.agentId, t + 1));
-      if (vt == null || vn == null) continue;
-      const shift = vn - vt;
-      const neighbors = rels
-        .filter((r) => r.from === agent.agentId || r.to === agent.agentId)
-        .map((r) => (r.from === agent.agentId ? r.to : r.from));
-      if (neighbors.length === 0) continue;
-      const neighborMoods = neighbors
-        .map((n) => moodByAgentTick.get(keyOf(n, t)))
-        .filter((v): v is number => v != null);
-      if (neighborMoods.length === 0) continue;
-      const avgNeighbor = neighborMoods.reduce((a, b) => a + b, 0) / neighborMoods.length;
-      pairs.push({ shift, neighborMood: avgNeighbor });
+  const end = valences.reduce((max, { length }) => Math.max(max, length), 0);
+  for (let t = 0; t < end; t++) {
+    let moved = false;
+    // The nearest snapshot. Between two as near, the earlier one.
+    while (next && Math.abs(next.tick - t) < Math.abs(current.tick - t)) {
+      current = next;
+      next = snapshots.next().value as GraphSnapshot | undefined;
+      moved = true;
     }
-    if (pairs.length < 2) continue;
-    const corr = pearson(pairs.map((p) => p.neighborMood), pairs.map((p) => p.shift));
-    results.push({ tick: t, correlationNeighbors: round4(corr) });
+    if (moved) neighbours = neighboursOf(current, position);
+
+    const shifts: number[] = [];
+    const moods: number[] = [];
+    for (const [i, around] of neighbours) {
+      const now = valences[i]![t];
+      const then = valences[i]![t + 1];
+      if (now == null || then == null) continue;
+      let sum = 0;
+      let count = 0;
+      for (const other of around) {
+        const mood = valences[other]![t];
+        if (mood == null) continue;
+        sum += mood;
+        count++;
+      }
+      if (count === 0) continue;
+      shifts.push(then - now);
+      moods.push(sum / count);
+    }
+    if (shifts.length < 2) continue;
+    results.push({ tick: t, correlationNeighbors: round4(pearson(moods, shifts)) });
   }
   return results;
 }
 
-function nearestSnapshot(
-  byTick: Map<number, Relationship[]>,
-  tick: number,
-  snaps: { tick: number; relationships: Relationship[] }[],
-): Relationship[] {
-  if (byTick.has(tick)) return byTick.get(tick)!;
-  let best: Relationship[] = [];
-  let bestDelta = Number.POSITIVE_INFINITY;
-  for (const s of snaps) {
-    const d = Math.abs(s.tick - tick);
-    if (d < bestDelta) {
-      bestDelta = d;
-      best = s.relationships;
-    }
+function neighboursOf({ relationships }: GraphSnapshot, position: ReadonlyMap<string, number>): Map<number, number[]> {
+  const neighbours = new Map<number, number[]>();
+  const add = (of: number | undefined, other: number | undefined): void => {
+    if (of === undefined || other === undefined) return;
+    const known = neighbours.get(of);
+    if (known) known.push(other);
+    else neighbours.set(of, [other]);
+  };
+  for (const { from, to } of relationships) {
+    add(position.get(from), position.get(to));
+    if (from !== to) add(position.get(to), position.get(from));
   }
-  return best;
-}
-
-function keyOf(agentId: string, tick: number): string {
-  return `${agentId}@${tick}`;
-}
-
-function indexMoodValences(agents: AgentReport[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const a of agents) {
-    for (const snap of a.moodTrajectory) {
-      out.set(keyOf(a.agentId, snap.tick), moodValence(snap.mood));
-    }
-  }
-  return out;
+  return neighbours;
 }
 
 function pearson(xs: number[], ys: number[]): number {
@@ -288,13 +257,13 @@ function pearson(xs: number[], ys: number[]): number {
   return den === 0 ? 0 : num / den;
 }
 
-function computeMoodVariance(agents: AgentReport[], totalTicks: number): MoodVariancePoint[] {
+function computeMoodVariance(valences: (number | undefined)[][], totalTicks: number): MoodVariancePoint[] {
   const out: MoodVariancePoint[] = [];
   for (let t = 1; t <= totalTicks; t++) {
     const values: number[] = [];
-    for (const a of agents) {
-      const snap = a.moodTrajectory.find((s) => s.tick === t);
-      if (snap) values.push(moodValence(snap.mood));
+    for (const ofAgent of valences) {
+      const value = ofAgent[t];
+      if (value !== undefined) values.push(value);
     }
     if (values.length === 0) continue;
     const mean = values.reduce((a, b) => a + b, 0) / values.length;
