@@ -41,6 +41,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-028 | Every missed stimulus has a reported reason | [issue 24](https://github.com/francemazzi/worldsim/issues/24) | — | S | done | Reports count drops by reason, with missing positions apart from distance |
 | RM-029 | Speech has a language | [issue 25](https://github.com/francemazzi/worldsim/issues/25) | — | S | done | Speech in an unknown language reaches a prompt as a voice, with no words, tags or topic |
 | RM-043 | An utterance costs the same however many came before | [issue 21](https://github.com/francemazzi/worldsim/issues/21) | — | S | done | 500 listeners and 100 utterances take 50,000 evaluations, with the same recipients as the full scan |
+| RM-044 | A sound costs what its listeners cost | [issue 22](https://github.com/francemazzi/worldsim/issues/22) | RM-043 | S | done | Agents out of reach are not evaluated, and results equal the full scan on generated worlds |
 
 **Version 2.0** contains, as decided so far:
 

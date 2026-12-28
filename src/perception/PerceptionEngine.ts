@@ -9,7 +9,7 @@ import type {
   Stimulus,
   StimulusSource,
 } from "../types/StimulusTypes.js";
-import type { LocationIndex } from "../location/LocationIndex.js";
+import { distanceKm, type LocationIndex } from "../location/LocationIndex.js";
 import { understands } from "./intelligibility.js";
 import type { StimulusBus } from "./StimulusBus.js";
 
@@ -32,7 +32,33 @@ export interface PerceptionEngineDeps {
 interface RegisteredPerceiver {
   id: string;
   kind: "agent" | "entity";
-  senses: SenseConfig[];
+  senses: Map<PerceptionChannel, SenseConfig>;
+  /** Registration order, which is also the order of the results. */
+  order: number;
+}
+
+/** The perceivers of a channel, split by how to find the ones a stimulus may reach. */
+interface ChannelPerceivers {
+  all: RegisteredPerceiver[];
+  /** Found through the grid: agents whose radius is at most `reachKm`. */
+  near: Map<string, RegisteredPerceiver>;
+  reachKm: number;
+  /** Evaluated every time: entities, and agents that sense much farther than the others. */
+  always: RegisteredPerceiver[];
+  /** Of `near`, how many have no position, for a version of the location index. */
+  unplaced?: { version: number; count: number };
+}
+
+/** Below this, cells cost more than they save. */
+const MIN_CELL_SIZE_KM = 0.01;
+
+/** A radius over this many times the median is left out of the grid search. */
+const WIDE_RADIUS_FACTOR = 4;
+
+interface Reception {
+  received: Map<string, Percept>;
+  /** Why the others missed it. */
+  reasons: Set<PerceptionDropReason>;
 }
 
 export type PerceptionDropReason =
@@ -93,7 +119,9 @@ export class PerceptionEngine {
    * Who received each stimulus, decided when it was emitted. Entries go away
    * with the stimulus, when the bus evicts it.
    */
-  private readonly receipts: WeakMap<Stimulus, Map<string, Percept>> = new WeakMap();
+  private readonly receipts: WeakMap<Stimulus, Reception> = new WeakMap();
+  private readonly channels: Map<PerceptionChannel, ChannelPerceivers> = new Map();
+  private nextOrder = 0;
   /** What each receiver got of a stimulus after the delivery hooks. */
   private readonly deliveries: WeakMap<Stimulus, Map<string, Promise<Percept[]>>> = new WeakMap();
   private receivedCount = 0;
@@ -109,16 +137,35 @@ export class PerceptionEngine {
    */
   registerAgent(agentId: string, senses?: SenseConfig[]): void {
     const effective = senses ?? this.deps.defaultSenses ?? [];
-    this.perceivers.set(agentId, { id: agentId, kind: "agent", senses: effective });
+    this.register(agentId, "agent", effective);
   }
 
   registerEntity(entityId: string, senses?: SenseConfig[]): void {
     if (!senses || senses.length === 0) return;
-    this.perceivers.set(entityId, { id: entityId, kind: "entity", senses });
+    this.register(entityId, "entity", senses);
   }
 
   unregister(id: string): void {
     this.perceivers.delete(id);
+    this.channels.clear();
+  }
+
+  private register(id: string, kind: RegisteredPerceiver["kind"], senses: SenseConfig[]): void {
+    const order = this.perceivers.get(id)?.order ?? this.nextOrder++;
+    this.perceivers.set(id, { id, kind, senses: new Map(senses.map((s) => [s.channel, s])), order });
+    this.channels.clear();
+  }
+
+  /**
+   * The cell size that suits the senses of the registered agents: the median
+   * of their radii, in km. Undefined when none is limited.
+   */
+  suggestCellSizeKm(): number | undefined {
+    const radii = [...this.perceivers.values()].flatMap(({ senses }) =>
+      [...senses.values()]
+        .filter((sense) => !isPhysicsBypassChannel(sense.channel) && Number.isFinite(sense.radiusKm))
+        .map((sense) => sense.radiusKm!));
+    return radii.length > 0 ? Math.max(median(radii), MIN_CELL_SIZE_KM) : undefined;
   }
 
   hasPerceiver(id: string): boolean {
@@ -127,8 +174,7 @@ export class PerceptionEngine {
 
   /** The languages the agent understands, its own first. Empty when it declares none. */
   getLanguages(id: string): string[] {
-    const sense = this.perceivers.get(id)?.senses.find((s) => s.channel === "language");
-    return sense?.languages ?? [];
+    return this.perceivers.get(id)?.senses.get("language")?.languages ?? [];
   }
 
   getPerceiverIds(): string[] {
@@ -166,7 +212,7 @@ export class PerceptionEngine {
    * the cost of an utterance does not depend on how many came before it.
    */
   perceiveStimulus(stim: Stimulus): Map<string, Percept> {
-    const received = this.receipts.get(stim) ?? this.receive(stim);
+    const { received } = this.receipts.get(stim) ?? this.receive(stim);
     return new Map([...received].map(([id, percept]) => [id, { ...percept }]));
   }
 
@@ -186,19 +232,91 @@ export class PerceptionEngine {
     return (await delivered).map((p) => ({ ...p }));
   }
 
-  private receive(stim: Stimulus): Map<string, Percept> {
+  private receive(stim: Stimulus): Reception {
     const received = new Map<string, Percept>();
-    for (const perceiver of this.perceivers.values()) {
+    const reasons = new Set<PerceptionDropReason>();
+    const drop = (reason: PerceptionDropReason, count = 1): void => {
+      if (count <= 0) return;
+      reasons.add(reason);
+      this.dropCounts.set(reason, (this.dropCounts.get(reason) ?? 0) + count);
+    };
+
+    const channel = this.perceiversOf(stim.channel);
+    const candidates = this.candidates(stim, channel);
+    let evaluated = 0;
+    for (const perceiver of candidates) {
       if (perceiver.id === stim.source.id) continue;
+      evaluated += 1;
       const { percept, reason } = this.evaluate(perceiver, stim);
-      if (percept) {
-        received.set(perceiver.id, percept);
-        this.receivedCount += 1;
-      } else {
-        this.dropCounts.set(reason, (this.dropCounts.get(reason) ?? 0) + 1);
-      }
+      if (percept) received.set(perceiver.id, percept);
+      else drop(reason);
     }
-    return received;
+    this.receivedCount += received.size;
+
+    const emitter = this.perceivers.get(stim.source.id);
+    const emitterHasSense = emitter?.senses.has(stim.channel) ? 1 : 0;
+    const missed = channel.all.length - emitterHasSense - evaluated;
+    if (missed > 0) {
+      // The grid left these out: they have no position, or are too far.
+      const emitterUnplaced = emitterHasSense
+        && channel.near.has(emitter!.id)
+        && !this.deps.locationIndex!.getLocation(emitter!.id) ? 1 : 0;
+      const noLocation = this.countUnplaced(channel) - emitterUnplaced;
+      drop("no_location", noLocation);
+      drop("out_of_range", missed - noLocation);
+    }
+    drop("no_matching_sense", this.perceivers.size - (emitter ? 1 : 0) - (channel.all.length - emitterHasSense));
+    return { received, reasons };
+  }
+
+  /** The perceivers a stimulus may reach, in registration order. Never leaves out one it does. */
+  private candidates(stim: Stimulus, { all, near, always, reachKm }: ChannelPerceivers): RegisteredPerceiver[] {
+    const index = this.deps.locationIndex;
+    if (!index || near.size === 0 || isPhysicsBypassChannel(stim.channel)) return all;
+    const position = this.resolveSourcePosition(stim);
+    if (!position) return all;
+
+    const ids = index.candidates(position, Math.min(stim.rangeKm ?? Infinity, reachKm));
+    // In a crowd the order costs more than checking a few agents who are too far.
+    if (ids.length * 2 > all.length) return all;
+    const found = [...always];
+    for (const id of ids) {
+      const perceiver = near.get(id);
+      if (perceiver) found.push(perceiver);
+    }
+    return found.sort((a, b) => a.order - b.order);
+  }
+
+  private perceiversOf(name: PerceptionChannel): ChannelPerceivers {
+    let channel = this.channels.get(name);
+    if (!channel) {
+      const all = [...this.perceivers.values()]
+        .filter(({ senses }) => senses.has(name))
+        .sort((a, b) => a.order - b.order);
+      const radius = (p: RegisteredPerceiver): number =>
+        p.kind === "agent" ? p.senses.get(name)!.radiusKm ?? Infinity : Infinity;
+      const limited = all.map(radius).filter(Number.isFinite);
+      const widest = limited.length > 0 ? median(limited) * WIDE_RADIUS_FACTOR : 0;
+      const near = all.filter((p) => radius(p) <= widest);
+      channel = {
+        all,
+        near: new Map(near.map((p) => [p.id, p])),
+        reachKm: near.reduce((max, p) => Math.max(max, radius(p)), 0),
+        always: all.filter((p) => !(radius(p) <= widest)),
+      };
+      this.channels.set(name, channel);
+    }
+    return channel;
+  }
+
+  private countUnplaced(channel: ChannelPerceivers): number {
+    const index = this.deps.locationIndex!;
+    if (channel.unplaced?.version !== index.membershipVersion) {
+      let count = 0;
+      for (const id of channel.near.keys()) if (!index.getLocation(id)) count += 1;
+      channel.unplaced = { version: index.membershipVersion, count };
+    }
+    return channel.unplaced.count;
   }
 
   // ── Querying ─────────────────────────────────────────────────────
@@ -242,11 +360,16 @@ export class PerceptionEngine {
       .filter((p) => p.id !== excludePerceiverId && p.id !== stim.source.id);
     if (perceivers.length === 0) return "no_perceivers";
 
-    const reasons = new Set<PerceptionDropReason>();
-    for (const perceiver of perceivers) {
-      const outcome = this.evaluate(perceiver, stim);
-      if (outcome.reason) reasons.add(outcome.reason);
+    const recorded = this.receipts.get(stim);
+    const reasons = recorded?.reasons ?? new Set<PerceptionDropReason>();
+    if (!recorded) {
+      for (const perceiver of perceivers) {
+        const { reason } = this.evaluate(perceiver, stim);
+        if (reason) reasons.add(reason);
+      }
     }
+    // Someone got it, and a delivery hook took it away.
+    if (recorded && recorded.received.size > 0) return "filtered";
     return DROP_REASON_PRIORITY.find((reason) => reasons.has(reason)) ?? "filtered";
   }
 
@@ -266,7 +389,7 @@ export class PerceptionEngine {
     for (const stim of stimuli) {
       const receipts = this.receipts.get(stim);
       const percept = receipts
-        ? receipts.get(perceiver.id)
+        ? receipts.received.get(perceiver.id)
         : this.computePercept(perceiver, stim);
       if (percept) out.push({ ...percept });
     }
@@ -280,16 +403,15 @@ export class PerceptionEngine {
 
   /** Applies the channel rules, giving either a percept or why there is none. */
   private evaluate(perceiver: RegisteredPerceiver, stim: Stimulus): PerceptionOutcome {
-    const senseByChannel = indexSensesByChannel(perceiver.senses);
-    const sense = senseByChannel.get(stim.channel);
+    const sense = perceiver.senses.get(stim.channel);
     if (!sense) return { reason: "no_matching_sense" };
 
-    const { distance, reason } = this.computeDistance(stim, perceiver.id);
+    const { distance, reason } = this.computeDistance(stim, perceiver);
     if (reason) return { reason };
 
     const range = effectiveRange(stim, sense);
     const physicsBypass = isPhysicsBypassChannel(stim.channel);
-    if (!physicsBypass && distance > range) return { reason: "out_of_range" };
+    if (!physicsBypass && !(distance <= range)) return { reason: "out_of_range" };
 
     const sensitivity = sense.sensitivity ?? 1;
     const attenuation = physicsBypass
@@ -298,7 +420,7 @@ export class PerceptionEngine {
     const perceivedIntensity = clamp01(stim.intensity * sensitivity * attenuation);
     if (perceivedIntensity < (sense.perceptionFloor ?? 0)) return { reason: "below_floor" };
 
-    const intelligibility = computeIntelligibility(stim, senseByChannel.get("language"));
+    const intelligibility = computeIntelligibility(stim, perceiver.senses.get("language"));
     const percept: Percept = {
       stimulus: stim,
       via: stim.channel,
@@ -314,7 +436,7 @@ export class PerceptionEngine {
 
   private computeDistance(
     stim: Stimulus,
-    perceiverId: string,
+    perceiver: RegisteredPerceiver,
   ): { distance: number; reason?: "no_location" | "no_source_location" | undefined } {
     if (isPhysicsBypassChannel(stim.channel)) return { distance: 0 };
     const idx = this.deps.locationIndex;
@@ -322,11 +444,12 @@ export class PerceptionEngine {
     // co-located (distance 0) so perception still works in pure-relational
     // simulations.
     if (!idx) return { distance: 0 };
-    const perceiverLoc = idx.getLocation(perceiverId);
+    const perceiverLoc = idx.getLocation(perceiver.id)
+      ?? (perceiver.kind === "entity" ? this.deps.resolveEntityPosition?.(perceiver.id) : undefined);
     if (!perceiverLoc) return { distance: Infinity, reason: "no_location" };
     const sourceLoc = this.resolveSourcePosition(stim);
     if (!sourceLoc) return { distance: Infinity, reason: "no_source_location" };
-    return { distance: haversineKm(sourceLoc, perceiverLoc) };
+    return { distance: distanceKm(sourceLoc, perceiverLoc) };
   }
 
   private resolveSourcePosition(stim: Stimulus): GeoLocation | undefined {
@@ -340,12 +463,6 @@ export class PerceptionEngine {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
-
-function indexSensesByChannel(senses: SenseConfig[]): Map<PerceptionChannel, SenseConfig> {
-  const m = new Map<PerceptionChannel, SenseConfig>();
-  for (const s of senses) m.set(s.channel, s);
-  return m;
-}
 
 /** The stimulus travels only so far, and the receiver senses only so far. */
 function effectiveRange(stim: Stimulus, sense: SenseConfig): number {
@@ -389,18 +506,6 @@ function clamp01(value: number): number {
   return value;
 }
 
-function haversineKm(a: GeoLocation, b: GeoLocation): number {
-  const R = 6371;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLon = toRad(b.longitude - a.longitude);
-  const lat1 = toRad(a.latitude);
-  const lat2 = toRad(b.latitude);
-  const h =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-}
-
-function toRad(deg: number): number {
-  return (deg * Math.PI) / 180;
+function median(values: number[]): number {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 }
