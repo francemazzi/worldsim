@@ -13,9 +13,17 @@ import type { CrossWorldEnvelope } from "../federation/types.js";
 import type { Stimulus } from "./StimulusTypes.js";
 import type { Percept } from "./PerceptionTypes.js";
 import type { NeedsState } from "./NeedsTypes.js";
-import type { MessageDeliveryReceipt } from "../messaging/Message.js";
+import type { Message, MessageDeliveryReceipt } from "../messaging/Message.js";
 
 export type CrossWorldMessageDirection = "inbound" | "outbound";
+
+/** What an agent has in front of it when it decides. */
+export interface TurnInput {
+  /** Without the speech that `percepts` already contains. */
+  readonly messages: readonly Message[];
+  /** Empty without the perception layer. */
+  readonly percepts: readonly Percept[];
+}
 
 export interface WorldSimPlugin {
   name: string;
@@ -94,6 +102,16 @@ export interface WorldSimPlugin {
    */
   onMessageRouted?: ((
     receipt: MessageDeliveryReceipt,
+    ctx: WorldContext,
+  ) => Promise<void>) | undefined;
+  /**
+   * Fires before an agent decides, with exactly what it is about to be told: the messages it reads
+   * and the percepts that reached its attention. The same ones can come again at the next iteration
+   * of the turn, or later when the turn could not take place.
+   */
+  onTurnInput?: ((
+    agentId: string,
+    input: TurnInput,
     ctx: WorldContext,
   ) => Promise<void>) | undefined;
   /**

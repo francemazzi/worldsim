@@ -206,6 +206,12 @@ export class PersonAgent extends BaseAgent {
       let turn: Turn;
       try {
         attended ??= await this.computeAttendedPercepts(ctx.tickCount, relationships);
+        if (this.pluginRegistry?.hasHook("onTurnInput")) {
+          await this.pluginRegistry.runHook("onTurnInput", this.id, {
+            messages: incomingMessages.filter((message) => !this.isAlsoPercept(message)),
+            percepts: attended.map(({ percept }) => percept),
+          }, ctx);
+        }
         turn = await this.singleIteration(ctx, rules, incomingMessages, i, tickContext, attended);
         attended = undefined;
         this.nextInitiativeTick = ctx.tickCount + this.initiativeInterval;
@@ -510,6 +516,18 @@ export class PersonAgent extends BaseAgent {
     return [this.id, this.config.name, this.config.profile?.name].some((own) => own?.toLowerCase() === name);
   }
 
+  private perceives(): boolean {
+    return this.perceptionEngine != null && this.stimulusBus != null && this.attentionPolicy != null;
+  }
+
+  /**
+   * In perception mode the router mirrors each speech stimulus into a message. The PERCEZIONI section
+   * already lists what the agent heard.
+   */
+  private isAlsoPercept(message: Message): boolean {
+    return this.perceives() && message.metadata?.stimulusId != null && splitMessagesByChannel([message]).voice.length > 0;
+  }
+
   /**
    * Asks the model for one turn. Returns no action when the response is not
    * valid, and two when the agent used tools and then spoke or acted.
@@ -522,10 +540,7 @@ export class PersonAgent extends BaseAgent {
     tickContext: TickContext,
     rankedPercepts: RankedPercept[],
   ): Promise<Turn> {
-    const perceptionActive =
-      this.perceptionEngine != null
-      && this.stimulusBus != null
-      && this.attentionPolicy != null;
+    const perceptionActive = this.perceives();
 
     const dominantTopic = perceptionActive
       ? this.findDominantTopic(rankedPercepts, ctx.tickCount)
@@ -576,11 +591,7 @@ export class PersonAgent extends BaseAgent {
       });
     }
 
-    // In perception mode the PERCEZIONI section already lists what was heard:
-    // the router mirrors each speech stimulus into a message, which is left out here.
-    const voice = perceptionActive
-      ? buckets.voice.filter((m) => m.metadata?.stimulusId == null)
-      : buckets.voice;
+    const voice = buckets.voice.filter((m) => !this.isAlsoPercept(m));
     if (voice.length > 0) {
       const observedContent = voice
         .map((m) => `[${m.from}]: ${m.content}`)
