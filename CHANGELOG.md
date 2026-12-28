@@ -18,12 +18,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Perception evaluates only the agents a stimulus may reach, found through a grid sized on
+  their senses, with the same results as before
+  ([#22](https://github.com/francemazzi/worldsim/issues/22)).
 - Publishing an utterance evaluates only that stimulus, not the whole tick again.
   `onPerceptDelivered` runs once for each agent and stimulus, with that percept alone
   ([#21](https://github.com/francemazzi/worldsim/issues/21)).
 
 ### Fixed
 
+- `LocationIndex` finds every agent within the radius. It could miss some across cells and
+  the 180th meridian. Entities with `senses` perceive from their own position
+  ([#22](https://github.com/francemazzi/worldsim/issues/22)).
 - Speech carries the language stated by the action, else the first one the speaker
   declares, so the `language` sense filters it. Words, tags and topic of speech an agent
   does not understand no longer raise its attention. A regional tag matches its language

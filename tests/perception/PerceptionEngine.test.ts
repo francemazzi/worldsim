@@ -242,9 +242,10 @@ describe("PerceptionEngine — Phase 1", () => {
     const spoken = speech("alice", here);
     engine.recordReception(spoken);
     engine.recordReception(spoken);
-    engine.recordReception({
+    const unplaced: Stimulus = {
       ...speech("bell", here), source: { kind: "entity", id: "bell" }, position: undefined,
-    });
+    };
+    engine.recordReception(unplaced);
 
     expect(engine.getReceptionStats()).toEqual({
       received: 1,
@@ -257,6 +258,30 @@ describe("PerceptionEngine — Phase 1", () => {
         filtered: 1,
       },
     });
-    expect(engine.explainUndelivered(spoken)).toBe("no_location");
+    expect(engine.explainUndelivered(unplaced)).toBe("no_location");
+  });
+
+  it("finds perceivers the grid cannot: entities, far hearing, unlimited range and global channels", () => {
+    const locations = new LocationIndex(0.05);
+    const dogHouse = { latitude: 0.0001, longitude: 0 };
+    const engine = new PerceptionEngine({
+      locationIndex: locations,
+      resolveEntityPosition: (id) => (id === "dog" ? dogHouse : undefined),
+    });
+    for (let i = 0; i < 20; i++) {
+      locations.update(`crowd-${i}`, { latitude: 0.5, longitude: i });
+      engine.registerAgent(`crowd-${i}`, [{ channel: "sound", radiusKm: 0.05 }]);
+    }
+    locations.update("sharp", { latitude: 0.01, longitude: 0 }); // ~1.1 km
+    locations.update("radio", { latitude: 50, longitude: 50 });
+    engine.registerAgent("sharp", [{ channel: "sound", radiusKm: 2 }]);
+    engine.registerAgent("radio", [{ channel: "sound" }, { channel: "signal" }, { channel: "event" }]);
+    engine.registerEntity("dog", [{ channel: "sound", radiusKm: 0.05 }]);
+
+    const heard = (over: Partial<Stimulus>): string[] =>
+      [...engine.perceiveStimulus({ ...speech("alice", { latitude: 0, longitude: 0 }), rangeKm: undefined, ...over }).keys()];
+    expect(heard({})).toEqual(["sharp", "radio", "dog"]);
+    expect(heard({ kind: "signal", channel: "signal" })).toEqual(["radio"]);
+    expect(heard({ kind: "event", channel: "event" })).toEqual(["radio"]);
   });
 });

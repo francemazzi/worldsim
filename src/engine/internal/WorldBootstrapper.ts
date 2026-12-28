@@ -203,6 +203,8 @@ export class WorldBootstrapper {
       }
     }
 
+    const cellSizeKm = perceptionCellSize(this.runtime);
+    if (cellSizeKm) this.runtime.locationIndex.setCellSize(cellSizeKm);
     this.recordReceptionOnPublish();
 
     for (const ca of this.runtime.controlAgents) {
@@ -325,6 +327,11 @@ export class WorldBootstrapper {
     const location = agent.profile?.location;
     return location?.current ?? location?.home ?? this.runtime.locationIndex.getLocation(agent.id);
   }
+}
+
+/** Every radius search of the world benefits, but most of them come from perception. */
+function perceptionCellSize(runtime: WorldEngineRuntime): number | undefined {
+  return runtime.perceptionEnabled ? runtime.perceptionEngine.suggestCellSizeKm() : undefined;
 }
 
 function effectiveSenses(

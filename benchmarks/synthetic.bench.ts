@@ -208,6 +208,41 @@ async function publishUtterances(listeners: number, utterances: number): Promise
   }
 }
 
+describe("Who hears 200 sounds among 1,000 agents who hear at 50 m", () => {
+  for (const [name, sideKm] of [["sparse, 5 km wide", 5], ["medium, 500 m wide", 0.5], ["dense, 50 m wide", 0.05]] as const) {
+    const world = createSquare(1000, sideKm);
+    bench(name, () => world.publish(200), { iterations: 20, warmupIterations: 5 });
+    bench(`${name}: move everyone`, () => world.moveAll(), { iterations: 20, warmupIterations: 5 });
+  }
+});
+
+function createSquare(agents: number, sideKm: number): { publish: (sounds: number) => void; moveAll: () => void } {
+  let seed = 7;
+  const next = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const locationIndex = new LocationIndex();
+  const engine = new PerceptionEngine({ locationIndex, defaultSenses: [{ channel: "sound", radiusKm: 0.05 }] });
+  const moveAll = (): void => {
+    for (let i = 0; i < agents; i++) {
+      locationIndex.update(`agent-${i}`, {
+        latitude: 45 + (next() * sideKm) / 111,
+        longitude: 9 + (next() * sideKm) / 78,
+      });
+    }
+  };
+  moveAll();
+  for (let i = 0; i < agents; i++) engine.registerAgent(`agent-${i}`);
+  locationIndex.setCellSize(engine.suggestCellSizeKm()!);
+  const publish = (sounds: number): void => {
+    for (let i = 0; i < sounds; i++) {
+      engine.recordReception({
+        id: `sound-${i}`, kind: "sound", channel: "sound", source: { kind: "agent", id: `agent-${i}` },
+        tick: 1, intensity: 0.7, payload: "",
+      });
+    }
+  };
+  return { publish, moveAll };
+}
+
 describe("Relationship lookup", async () => {
   const store = new InMemoryGraphStore();
   for (let i = 0; i < 50_000; i++) {

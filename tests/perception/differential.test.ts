@@ -28,7 +28,7 @@ function random(seed: number): () => number {
 
 const CHANNELS = ["sound", "sight", "smell", "signal", "event"] as const;
 
-function drawWorld(seed: number, spreadKm: number) {
+function drawWorld(seed: number, spreadKm: number, cellSizeKm: number) {
   const next = random(seed);
   const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)]!;
   const place = () => ({
@@ -36,7 +36,7 @@ function drawWorld(seed: number, spreadKm: number) {
     longitude: 9 + (next() * spreadKm) / 111,
     label: pick(["kitchen", "office", "corridor"]),
   });
-  const locations = new LocationIndex();
+  const locations = new LocationIndex(cellSizeKm);
   const entities = new Map(Array.from({ length: 5 }, (_, i) => [`entity-${i}`, place()]));
   const engine = new PerceptionEngine({
     locationIndex: locations,
@@ -59,8 +59,6 @@ function drawWorld(seed: number, spreadKm: number) {
     engine.registerAgent(id, senses());
   }
   for (const id of entities.keys()) engine.registerEntity(id, senses());
-  // Entities perceive from the position in the index.
-  for (const [id, position] of entities) locations.update(id, position);
 
   const stimulus = (i: number): Stimulus => {
     const channel: PerceptionChannel = pick(CHANNELS);
@@ -87,7 +85,9 @@ describe("one stimulus against the whole tick", () => {
     ...[1, 2, 3, 4, 5].map((seed) => ({ seed, world: "dense", spreadKm: 0.05 })),
     ...[6, 7, 8, 9, 10].map((seed) => ({ seed, world: "sparse", spreadKm: 2 })),
   ])("gives what perceiveAll gives, $world world $seed", ({ seed, spreadKm }) => {
-    const { engine, stimulus, moveSome } = drawWorld(seed, spreadKm);
+    const { engine, stimulus, moveSome } = drawWorld(seed, spreadKm, 0.05);
+    // A single cell holds this world, so every perceiver is evaluated.
+    const fullScan = drawWorld(seed, spreadKm, 1e6);
     const policy = new AttentionPolicy();
     const prompt = (percept: Percept, agentId: string) => buildPerceptsPrompt(policy.rank([percept], {
       agentId, currentTick: 1,
@@ -106,7 +106,10 @@ describe("one stimulus against the whole tick", () => {
       expect(result).toEqual(reference);
       expect(result.map(([id, p]) => prompt(p, id))).toEqual(reference.map(([id, p]) => prompt(p, id)));
       received += result.length;
+      fullScan.engine.recordReception(fullScan.stimulus(i));
       moveSome();
+      fullScan.moveSome();
+      expect(engine.getReceptionStats()).toEqual(fullScan.engine.getReceptionStats());
     }
     expect(received).toBeGreaterThan(0);
   });
