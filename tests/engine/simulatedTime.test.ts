@@ -92,6 +92,13 @@ describe("needs of agents that do not act", () => {
   });
 });
 
+describe("the hourly quota", () => {
+  it("renews for an agent that has used it up", async () => {
+    const { calls } = await run([person("a", { schedule: { actionsPerHour: 2 } })], { world: { maxTicks: 63 } });
+    expect(calls).toEqual({ a: 4 });
+  });
+});
+
 describe("sleep", () => {
   const always = { activeFrom: 0, activeTo: 100, period: 100 };
   const never = { activeFrom: 90, activeTo: 100, period: 100 };

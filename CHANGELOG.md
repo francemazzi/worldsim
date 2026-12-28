@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent that has used its `actionsPerHour` acts again when the next hour begins. It used to stay
+  inactive for the rest of the run ([#27](https://github.com/francemazzi/worldsim/issues/27)).
+
 ## [1.8.0] - 2026-12-28
 
 **Please upgrade from 1.7.0.** In a new installation of 1.7.0 agents do nothing, without an error. See
