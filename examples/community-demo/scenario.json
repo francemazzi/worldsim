@@ -1,11 +1,23 @@
 {
   "name": "Villaggio del Sole — Razionamento Idrico",
-  "description": "Un piccolo villaggio italiano affronta una crisi idrica. Un giornalista locale scopre dalle previsioni meteo che non pioverà per settimane. Una contadina osserva che il pozzo si sta prosciugando. Le notizie si diffondono nel villaggio attraverso la fiducia tra le persone. Il sindaco dovrà decidere se e quando intervenire.",
-  "maxTicks": 1,
+  "description": "Un piccolo villaggio italiano affronta una crisi idrica. Un giornalista locale scopre dalle previsioni meteo che non pioverà per settimane. Una contadina osserva che il pozzo si sta prosciugando. Le notizie si diffondono nel villaggio attraverso la fiducia tra le persone. Al tick 4 il sindaco annuncia il razionamento.",
+  "maxTicks": 6,
   "tickIntervalMs": 2000,
+  "rules": { "json": ["./rules/community-rules.json"] },
+  "lifeSkills": ["farming", "cooking", "social", "technology", "crafting", "spiritual", "academic"],
+  "interventions": [
+    {
+      "id": "rationing",
+      "atTick": 4,
+      "cause": "mayor",
+      "publicEvent": { "text": "ANNUNCIO DEL SINDACO: A causa della grave siccità, da oggi entra in vigore il razionamento idrico. Ogni famiglia potrà usare massimo 50 litri d'acqua al giorno. L'irrigazione è limitata a 2 ore al mattino. Chi viola sarà multato." },
+      "rulesPatch": { "json": ["./rules/water-rationing.json"] }
+    }
+  ],
   "dataSources": {
     "weather": {
       "provider": "open-meteo",
+      "recording": "./data/weather.json",
       "latitude": 43.77,
       "longitude": 11.25,
       "description": "Meteo per la zona di Firenze e dintorni"
@@ -310,6 +322,12 @@
           }
         }
       }
+    },
+    {
+      "id": "governance",
+      "role": "control",
+      "name": "Governance Agent",
+      "systemPrompt": "Sei l'agente di governance del Villaggio del Sole. Monitora che le regole della comunità vengano rispettate. Usa 'pause' per violazioni moderate (linguaggio irrispettoso, minacce). Usa 'stop' solo per violazioni gravi e ripetute. Dopo l'annuncio del razionamento, monitora anche il rispetto del razionamento idrico."
     }
   ]
 }

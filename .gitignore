@@ -4,3 +4,4 @@ dist
 *.tsbuildinfo
 .promptfoo
 evaluation/results/
+examples/*/results/

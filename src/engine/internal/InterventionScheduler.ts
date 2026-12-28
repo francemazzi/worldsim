@@ -8,6 +8,7 @@ import type {
   InterventionRecord,
   WorldIntervention,
 } from "../../types/InterventionTypes.js";
+import type { EntityState } from "../../types/EntityTypes.js";
 import type { Rule, RulesContext } from "../../types/RulesTypes.js";
 import type { Stimulus } from "../../types/StimulusTypes.js";
 import { parseIntervention } from "../interventions.js";
@@ -96,12 +97,32 @@ export class InterventionScheduler {
     if (unknown.length > 0) {
       throw new Error(`Intervention "${intervention.id}" is addressed to unknown person agents: ${unknown.join(", ")}.`);
     }
+    this.checkEntities(intervention);
+  }
+
+  private checkEntities({ id, entityState }: WorldIntervention): void {
+    const unknown = Object.keys(entityState ?? {}).filter((entity) => !this.runtime.entityRegistry.get(entity));
+    if (unknown.length > 0) {
+      throw new Error(`Intervention "${id}" changes entities that do not exist: ${unknown.join(", ")}.`);
+    }
+  }
+
+  private changeEntities(changes: Record<string, EntityState>): NonNullable<InterventionRecord["entityState"]> {
+    return Object.entries(changes).map(([entityId, after]) => {
+      const entity = this.runtime.entityRegistry.get(entityId)!;
+      const current = entity.state ?? {};
+      entity.state = { ...current, ...after };
+      const before = Object.fromEntries(Object.keys(after).filter((key) => key in current).map((key) => [key, current[key]]));
+      return { entityId, before, after };
+    });
   }
 
   private async apply(scheduled: Scheduled, tick: number): Promise<InterventionRecord> {
     // Everything that can fail comes first, so that a failure leaves the world unchanged.
     const intervention = await loadRules(scheduled);
-    const { privateMessage, publicEvent, rulesPatch } = intervention;
+    // An entity may have been removed since the start.
+    this.checkEntities(intervention);
+    const { privateMessage, publicEvent, entityState, rulesPatch } = intervention;
     const rules = rulesPatch ? patchRules(this.runtime.rulesContext!, intervention) : undefined;
     const stimulus = publicEvent?.channel && this.runtime.perceptionEnabled
       ? await this.runtime.pluginRegistry.runStimulusEmitHooks(
@@ -115,6 +136,7 @@ export class InterventionScheduler {
       tick,
       ...(intervention.cause ? { cause: intervention.cause } : {}),
     };
+    if (entityState) record.entityState = this.changeEntities(entityState);
     if (rules) {
       this.runtime.rulesContext = rules;
       record.rulesPatch = {

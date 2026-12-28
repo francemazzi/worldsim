@@ -2,7 +2,7 @@ import { realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative } from "node:path";
 import { resolveGlobs } from "../rules/RulesLoader.js";
 import type { WorldIntervention } from "../types/InterventionTypes.js";
-import type { ScenarioAgentConfig, ScenarioConfig } from "./ScenarioLoader.js";
+import type { ScenarioAgentConfig, ScenarioConfig } from "../types/ScenarioTypes.js";
 
 /** A scenario or model setting that a caller of the Studio API may not send. */
 export class CallerScenarioError extends Error {}
@@ -47,6 +47,11 @@ export async function checkCallerScenario(input: unknown): Promise<ScenarioConfi
   if (scenario.trigger?.addRules !== undefined) {
     const { json } = await checkRuleFiles({ json: scenario.trigger.addRules });
     scenario.trigger = { ...scenario.trigger, addRules: json! };
+  }
+  const recording = scenario.dataSources?.weather?.recording;
+  if (recording !== undefined) {
+    const { json } = await checkRuleFiles({ json: [recording] });
+    scenario.dataSources = { ...scenario.dataSources, weather: { ...scenario.dataSources!.weather!, recording: json![0] } };
   }
   if (input.interventions !== undefined) {
     if (!Array.isArray(input.interventions)) {

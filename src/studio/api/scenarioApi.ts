@@ -1,6 +1,7 @@
 import type { StudioRouter } from "../StudioRouter.js";
 import { json, readBody } from "../StudioRouter.js";
-import { type ScenarioConfig } from "../ScenarioLoader.js";
+import { compileScenario, ScenarioError } from "../../scenario/compileScenario.js";
+import type { ScenarioConfig, ScenarioPlan } from "../../types/ScenarioTypes.js";
 import { CallerScenarioError, checkCallerScenario } from "../callerScenario.js";
 import type { LLMConfig } from "../../types/WorldTypes.js";
 import { hasLlmApiKey, resolveLlmEnv } from "../../llm/resolveLlmEnv.js";
@@ -12,12 +13,14 @@ export interface ScenarioPreset {
   agentCount: number;
   maxTicks: number;
   scenario: ScenarioConfig;
+  /** Folder that the paths of the scenario start from. Default: the working directory. */
+  baseDir?: string | undefined;
 }
 
 export function registerScenarioApi(
   router: StudioRouter,
   getPresets: () => ScenarioPreset[],
-  onStartScenario: (scenarioConfig: ScenarioConfig, llmConfig: LLMConfig) => Promise<{ started: boolean; error?: string }>,
+  onStartScenario: (plan: ScenarioPlan, llmConfig: LLMConfig) => Promise<{ started: boolean; error?: string }>,
 ): void {
   router.get("/api/scenarios", async (_req, res) => {
     const presets = getPresets();
@@ -56,7 +59,7 @@ export function registerScenarioApi(
         return;
       }
 
-      let scenario: ScenarioConfig;
+      let plan: ScenarioPlan;
 
       if (body.presetId) {
         const preset = getPresets().find((p) => p.id === body.presetId);
@@ -64,18 +67,18 @@ export function registerScenarioApi(
           json(res, { started: false, error: `Preset '${body.presetId}' not found.` }, 404);
           return;
         }
-        scenario = preset.scenario;
+        plan = compileScenario(preset.scenario, { baseDir: preset.baseDir });
       } else if (body.scenario) {
-        scenario = await checkCallerScenario(body.scenario);
+        plan = compileScenario(await checkCallerScenario(body.scenario));
       } else {
         json(res, { started: false, error: "Provide either presetId or scenario." }, 400);
         return;
       }
 
-      const result = await onStartScenario(scenario, llmConfig);
+      const result = await onStartScenario(plan, llmConfig);
       json(res, result, result.started ? 200 : 500);
     } catch (err) {
-      json(res, { started: false, error: (err as Error).message }, err instanceof CallerScenarioError ? 400 : 500);
+      json(res, { started: false, error: (err as Error).message }, err instanceof CallerScenarioError || err instanceof ScenarioError ? 400 : 500);
     }
   });
 }

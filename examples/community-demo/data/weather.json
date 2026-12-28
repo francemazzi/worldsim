@@ -1,0 +1,50 @@
+{
+  "source": "Weather data by Open-Meteo.com (CC BY 4.0), historical forecast for Florence, noon of 2022-07-15 and the week from it",
+  "current": {
+    "time": "2022-07-15T12:00",
+    "temperature_2m": 33.4,
+    "apparent_temperature": 36.5,
+    "precipitation": 0.0,
+    "relative_humidity_2m": 36,
+    "wind_speed_10m": 8.0,
+    "weather_code": 0
+  },
+  "daily": {
+    "time": [
+      "2022-07-15",
+      "2022-07-16",
+      "2022-07-17",
+      "2022-07-18",
+      "2022-07-19",
+      "2022-07-20",
+      "2022-07-21"
+    ],
+    "temperature_2m_max": [
+      36.4,
+      37.2,
+      38.7,
+      37.5,
+      38.0,
+      38.9,
+      38.5
+    ],
+    "temperature_2m_min": [
+      21.9,
+      22.1,
+      23.5,
+      23.8,
+      23.0,
+      23.0,
+      24.6
+    ],
+    "precipitation_sum": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}

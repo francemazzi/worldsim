@@ -123,10 +123,10 @@ export LLM_MODEL=openai/gpt-4o-mini
 
 ```bash
 # Headless — recommended for report and export
-npx tsx examples/meta-ads-demo/index.ts
+npx tsx examples/meta-ads-demo/index.mts
 
 # With live dashboard for client demos
-STUDIO=1 npx tsx examples/meta-ads-demo/index.ts
+STUDIO=1 npx tsx examples/meta-ads-demo/index.mts
 # → http://localhost:4400
 ```
 
@@ -176,8 +176,8 @@ For quick tests on sales calls: set `agentCount: 20` in `scenario.json`.
 ```
 examples/meta-ads-demo/
 ├── scenario.json       # campaign brief, copy, segments
-├── generate-agents.ts  # 100 profiles + social groups
-├── index.ts            # runner + ad broadcast + report
+├── generate-agents.mts # 100 profiles + social groups
+├── index.mts           # runner + ad broadcast + report
 ├── results/            # report.json (generated)
 └── README.md
 ```

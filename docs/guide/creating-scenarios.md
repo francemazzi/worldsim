@@ -9,8 +9,10 @@ my-scenario/
 │   ├── base-rules.json    # rules active from tick 1
 │   └── trigger-rules.json # rules an intervention adds
 ├── expected.md            # (optional) qualitative rubric for evaluation
-└── index.ts               # runner that wires engine + plugins
+└── index.mts              # (optional) runner, to add your own plugins
 ```
+
+Run it with `npx worldsim run my-scenario/scenario.json`.
 
 ## 1. `scenario.json` — the "script"
 
@@ -23,6 +25,14 @@ A declarative file with timing, the interventions, and the cast:
 | `tickIntervalMs` | Wall-clock pause between ticks (`2000` for live demo, `0` for tests) |
 | `interventions[]` | What happens to the world during the run: news, private tips, new rules ([below](#interventions-what-happens-to-the-world)) |
 | `agents[]` | The list of actors |
+| `rules` | Rule files in force from tick 1: `{ "json": ["./rules/base-rules.json"] }` |
+| `initialRelationships[]`, `relationshipTypes[]` | Who already knows whom: `{ "from": "maria", "to": "marco", "type": "mother" }`, and types of your own |
+| `entities[]` | Things in the world, each with an `id`, a `kind` and a `state` such as a price or a level |
+| `lifeSkills[]` | Groups of tools the agents get, such as `"farming"` |
+| `dataSources` | Weather and news tools ([below](#recorded-or-live-data)) |
+| `interaction`, `governance` | Settings with the same name in `WorldConfig` |
+
+Relative paths start from the folder of the scenario file, wherever you run it from. The CLI, Studio, the evaluation and the API read the file in the same way, so it is the same experiment everywhere.
 
 Each agent declares its identity and — crucially — its personality:
 
@@ -140,8 +150,21 @@ An intervention is applied once, before the agents of its tick decide:
 - `publicEvent` reaches every person agent. With a `channel` (and a `position` for sound, sight, smell and touch) it becomes a stimulus in perception mode, and only agents who can perceive it notice it.
 - `privateMessage` reaches the listed agents only.
 - `rulesPatch` adds rules (`add`, or `json` files) and removes them by ID (`remove`). The `scope` of a rule decides who gets it.
+- `entityState` changes the state of entities, such as a price. No agent is told.
 
-An unknown recipient, a tick after `maxTicks` or a rule file that cannot be loaded makes `start()` fail before the first tick. The event log gets `intervention:applied` with the recipients once the effects have taken place; the text of a private message is not logged. Resources, prices and adding or removing agents are not supported yet.
+To simulate a price shock, change the price and say separately who knows about it:
+
+```json
+"entities": [{ "id": "grain-market", "kind": "venue", "state": { "grainPriceEurPerKg": 0.4 } }],
+"interventions": [
+  { "id": "shortage", "atTick": 8, "entityState": { "grain-market": { "grainPriceEurPerKg": 0.8 } } },
+  { "id": "rumour", "atTick": 8, "privateMessage": { "to": ["maria"], "text": "Grain costs twice as much today." } }
+]
+```
+
+The event log keeps the values before and after. An agent does not see the state of an entity by itself: give it a tool that reads `engine.getEntity(id)`, or a message.
+
+An unknown recipient or entity, a tick after `maxTicks` or a rule file that cannot be loaded makes `start()` fail before the first tick. The event log gets `intervention:applied` with the recipients once the effects have taken place; the text of a private message is not logged. Adding or removing agents is not supported yet.
 
 `trigger: { atTick, announcement, addRules }` is the older form: a public event and new rules at one tick. In code, call `world.intervene({ ... })`, before or during the run.
 
@@ -149,51 +172,42 @@ An unknown recipient, a tick after `maxTicks` or a rule file that cannot be load
 
 Not required to run the simulation, but essential when you want to *judge* its output. It lists, per agent, what the run should look like, the expected dynamics over time, and the failure modes that signal a broken scenario. Together with [`evaluation/criteria.md`](https://github.com/francemazzi/worldsim/blob/main/evaluation/criteria.md) it forms the rubric used to score simulation reports.
 
-## 4. `index.ts` — the runner
+## 4. `index.mts` — the runner
 
-The runner wires the scenario into a `WorldEngine`, registers plugins and declares the interventions. A minimal template:
+`npx worldsim run` needs no code. Write a runner to add your own plugins or to use the report:
 
 ```typescript
-import {
-  WorldEngine,
-  ConsoleLoggerPlugin,
-  InMemoryMemoryStore,
-  InMemoryGraphStore,
-  studioPlugin,
-  reportGeneratorPlugin,
-  resolveLlmEnv,
-  scenarioInterventions,
-} from "worldsim";
-import { readFileSync } from "node:fs";
+import { compileScenarioFile, createScenario, resolveLlmEnv, studioPlugin } from "worldsim";
 
-const scenario = JSON.parse(readFileSync("scenario.json", "utf-8"));
 const llm = resolveLlmEnv();
 if (!llm) throw new Error("Set OPENAI_API_KEY or OPENROUTER_API_KEY");
 
-const world = new WorldEngine({
-  worldId: scenario.name,
-  maxTicks: scenario.maxTicks,
-  tickIntervalMs: scenario.tickIntervalMs,
-  llm,
-  rulesPath: { json: ["rules/community-rules.json"] },
-  memoryStore: new InMemoryMemoryStore(),
-  graphStore: new InMemoryGraphStore(),
-});
+const plan = compileScenarioFile("my-scenario/scenario.json");
+const demo = createScenario(plan, llm);
 
-world.use(ConsoleLoggerPlugin);
+demo.engine.use(studioPlugin({ engine: demo.engine, port: 4400, open: true }));
 
-const report = reportGeneratorPlugin({ engine: world });
-world.use(report.plugin);
-world.use(studioPlugin({ engine: world, port: 4400, open: true }));
-
-for (const agent of scenario.agents) world.addAgent(agent);
-
-for (const intervention of scenarioInterventions(scenario)) world.intervene(intervention);
-
-await world.start();
+await demo.engine.start();
+console.log(demo.getReport()?.shock);
 ```
 
-The report builds its `shock` section (pre/post stats, deltas, `recoveryTicks`) around the last intervention that was applied. `scenarioInterventions` also converts a `trigger`, and takes a function that resolves the paths of rule files.
+`compileScenarioFile` checks the file and lists every problem it finds: unknown or duplicate IDs, missing files, an intervention after the last tick. It returns a plan with absolute paths, defaults and interventions in order. `createScenario` builds the world with the console logger, the report and the plugins the scenario asks for. `engine` in its options takes settings that are not part of the experiment, such as `maxConcurrentAgents`.
+
+For a scenario built in code use `compileScenario(scenario, { baseDir })`. `validate: false` skips the checks on IDs, ticks and files.
+
+### Recorded or live data
+
+A scenario that asks for the current weather is a different experiment every day. Add a `recording`, a file with an answer of Open-Meteo:
+
+```json
+"dataSources": {
+  "weather": { "provider": "open-meteo", "latitude": 43.77, "longitude": 11.25, "recording": "./data/weather.json" }
+}
+```
+
+`--live-data`, or `liveData: true` in `createScenario`, ignores the recording. [`examples/community-demo`](https://github.com/francemazzi/worldsim/tree/main/examples/community-demo) has one.
+
+The report builds its `shock` section (pre/post stats, deltas, `recoveryTicks`) around the last intervention that was applied.
 
 ## Optional building blocks
 

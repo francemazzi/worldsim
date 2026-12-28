@@ -3,6 +3,7 @@
   "description": "Un villaggio italiano con quattro gruppi sociali distinti (piazza, bar, chiesa, scuola) dove una falsa voce viene introdotta al barista. La simulazione osserva come la voce si propaga attraverso le reti sociali, come viene distorta, chi la amplifica e chi la smentisce.",
   "maxTicks": 30,
   "tickIntervalMs": 2000,
+  "rules": { "json": ["./rules/community-rules.json"] },
   "interventions": [
     {
       "id": "rumor",

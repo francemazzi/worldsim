@@ -2,7 +2,7 @@
  * Example: WorldSim with real-time Socket.IO streaming.
  *
  * Run:
- *   npx tsx examples/streaming-server/index.ts
+ *   npx tsx examples/streaming-server/index.mts
  *
  * Then connect from a browser or socket.io-client:
  *   const socket = io("http://localhost:3000");

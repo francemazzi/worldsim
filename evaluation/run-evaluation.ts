@@ -9,25 +9,12 @@
  *   npx tsx evaluation/run-evaluation.ts water-rationing   # Run a single scenario
  */
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  WorldEngine,
-  ConsoleLoggerPlugin,
-  InMemoryMemoryStore,
-  InMemoryGraphStore,
-} from "worldsim";
-import type {
-  InteractionConfig,
-  WorldConfig,
-} from "../src/types/WorldTypes.js";
-import type { Entity } from "../src/types/EntityTypes.js";
-import type { SenseConfig, AttentionConfig } from "../src/types/PerceptionTypes.js";
-import type { NeedsState } from "../src/types/NeedsTypes.js";
-import { reportGeneratorPlugin } from "../src/plugins/built-in/ReportGeneratorPlugin.js";
-import { scenarioInterventions, type ScenarioTrigger } from "../src/engine/interventions.js";
-import type { WorldIntervention } from "../src/types/InterventionTypes.js";
+import { compileScenarioFile } from "../src/scenario/compileScenario.js";
+import { createScenario } from "../src/scenario/createScenario.js";
+import type { InteractionConfig, WorldConfig } from "../src/types/WorldTypes.js";
 import { resolveLlmEnv } from "../src/llm/resolveLlmEnv.js";
 
 // ---------------------------------------------------------------------------
@@ -57,106 +44,23 @@ const PERCEPTION_SCENARIOS = new Set<ScenarioName>([
 ]);
 
 // ---------------------------------------------------------------------------
-// Types (matching ScenarioLoader.ScenarioConfig shape)
-// ---------------------------------------------------------------------------
-
-interface ScenarioAgentConfig {
-  id: string;
-  role: "person" | "control";
-  name: string;
-  iterationsPerTick?: number;
-  systemPrompt?: string;
-  profile?: {
-    name: string;
-    age?: number;
-    profession?: string;
-    personality: string[];
-    goals: string[];
-    backstory?: string;
-    skills?: string[];
-    location?: {
-      home?: { latitude: number; longitude: number; label?: string };
-      current?: { latitude: number; longitude: number; label?: string };
-    };
-  };
-  senses?: SenseConfig[];
-  attention?: AttentionConfig;
-  needs?: NeedsState;
-}
-
-interface ScenarioConfig {
-  name: string;
-  description?: string;
-  maxTicks?: number;
-  tickIntervalMs?: number;
-  agents: ScenarioAgentConfig[];
-  rules?: { json?: string[]; pdf?: string[] };
-  trigger?: ScenarioTrigger;
-  interventions?: WorldIntervention[];
-  interaction?: InteractionConfig;
-  entities?: Entity[];
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function loadScenarioFile(scenarioName: string): ScenarioConfig {
-  const scenarioPath = join(SCENARIOS_DIR, scenarioName, "scenario.json");
-  if (!existsSync(scenarioPath)) {
-    throw new Error(`Scenario file not found: ${scenarioPath}`);
-  }
-  return JSON.parse(readFileSync(scenarioPath, "utf-8")) as ScenarioConfig;
-}
-
-function resolveRulePaths(
-  scenarioName: string,
-): { json?: string[]; pdf?: string[] } {
-  const scenarioDir = join(SCENARIOS_DIR, scenarioName);
-
-  // Collect all rule paths: base rules (from rules/ directory) + trigger rules
-  const jsonPaths: string[] = [];
-
-  // Always load community/market rules from the rules/ directory
-  const rulesDir = join(scenarioDir, "rules");
-  if (existsSync(rulesDir)) {
-    const baseRuleFiles: Record<string, string> = {
-      "water-rationing": "community-rules.json",
-      "price-shock": "market-rules.json",
-      "rumor-spread": "community-rules.json",
-      "village-realistic": "community-rules.json",
-      "enclosure-animals": "community-rules.json",
-      "office-floor": "community-rules.json",
-    };
-    const baseRule = baseRuleFiles[scenarioName];
-    if (baseRule) {
-      const baseRulePath = join(rulesDir, baseRule);
-      if (existsSync(baseRulePath)) {
-        jsonPaths.push(baseRulePath);
-      }
-    }
-  }
-
-  return jsonPaths.length > 0 ? { json: jsonPaths } : {};
-}
-
-// ---------------------------------------------------------------------------
 // Run a single scenario
 // ---------------------------------------------------------------------------
 
 interface RunOptions {
   /** Override the scenario's `interaction` config. Useful for the legacy/perception comparison runner. */
   interaction?: InteractionConfig | undefined;
-  /** Override the output filename. Default: `<scenarioName>.json`. */
+  /** Override the output filename. Default: `<scenarioName>.json`. Needed when a path is given. */
   outputName?: string | undefined;
   /** Suppress per-agent printout in the console. Default: false. */
   silent?: boolean | undefined;
   /** Engine settings that replace the scenario's, for instance another model adapter. */
-  engine?: Partial<WorldConfig> | undefined;
+  engine?: Partial<Omit<WorldConfig, "memoryStore" | "graphStore">> | undefined;
   /** Where the report is written. Default: `evaluation/results`. */
   resultsDir?: string | undefined;
 }
 
+/** Runs one of the evaluation scenarios, or any scenario given the path of its `.json` file. */
 async function runScenario(
   scenarioName: string,
   options: RunOptions = {},
@@ -165,67 +69,30 @@ async function runScenario(
   console.log(`  SCENARIO: ${scenarioName}`);
   console.log(`${"=".repeat(70)}\n`);
 
-  const scenario = loadScenarioFile(scenarioName);
-  const rulesPath = resolveRulePaths(scenarioName);
+  const plan = compileScenarioFile(
+    scenarioName.endsWith(".json") ? scenarioName : join(SCENARIOS_DIR, scenarioName, "scenario.json"),
+  );
 
-  console.log(`  Name:    ${scenario.name}`);
-  console.log(`  Agents:  ${scenario.agents.length}`);
-  console.log(`  Ticks:   ${scenario.maxTicks ?? 30}`);
-  for (const { id, atTick } of scenarioInterventions(scenario)) {
+  console.log(`  Name:    ${plan.name}`);
+  console.log(`  Agents:  ${plan.agents.length}`);
+  console.log(`  Ticks:   ${plan.maxTicks}`);
+  for (const { id, atTick } of plan.interventions) {
     console.log(`  Intervention: ${id} at tick ${atTick}`);
   }
-  const interaction = options.interaction ?? scenario.interaction;
+  const interaction = options.interaction ?? plan.interaction;
   if (interaction) {
     console.log(`  Mode:    ${interaction.mode ?? "legacy"}`);
   }
   console.log();
-
-  // Create stores
-  const memoryStore = new InMemoryMemoryStore();
-  const graphStore = new InMemoryGraphStore();
 
   const llmConfig = options.engine?.llm ?? resolveLlmEnv();
   if (!llmConfig) {
     throw new Error("LLM API key is required (OPENAI_API_KEY or OPENROUTER_API_KEY)");
   }
 
-  const engineConfig: WorldConfig = {
-    worldId: scenario.name,
-    maxTicks: scenario.maxTicks ?? 30,
-    tickIntervalMs: scenario.tickIntervalMs ?? 2000,
-    llm: llmConfig,
-    ...(Object.keys(rulesPath).length > 0 ? { rulesPath } : {}),
-    memoryStore,
-    graphStore,
-    ...(interaction ? { interaction } : {}),
-    ...options.engine,
-  };
-  const engine = new WorldEngine(engineConfig);
-
-  // Register plugins
-  engine.use(ConsoleLoggerPlugin);
-
-  const report = reportGeneratorPlugin({ engine });
-  engine.use(report.plugin);
-
-  // Seed entities (perception scenarios typically declare a few)
-  if (Array.isArray(scenario.entities)) {
-    for (const entity of scenario.entities) {
-      engine.addEntity(entity);
-    }
-  }
-
-  // Add agents
-  for (const agent of scenario.agents) {
-    engine.addAgent(agent);
-  }
-
-  engine.ensureNeedsSatisfier();
-
-  const inScenario = (path: string): string => resolve(SCENARIOS_DIR, scenarioName, path);
-  for (const intervention of scenarioInterventions(scenario, inScenario)) {
-    engine.intervene(intervention);
-  }
+  const { engine, getReport } = createScenario(plan, llmConfig, {
+    engine: { interaction, ...options.engine },
+  });
 
   // Run simulation
   const startTime = Date.now();
@@ -236,7 +103,7 @@ async function runScenario(
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
   // Collect report
-  const reportData = report.getReport();
+  const reportData = getReport();
 
   if (reportData) {
     // Ensure results directory exists
@@ -282,7 +149,7 @@ async function runScenario(
   }
 }
 
-export { runScenario, loadScenarioFile, type RunOptions, SCENARIO_NAMES, PERCEPTION_SCENARIOS };
+export { runScenario, type RunOptions, SCENARIO_NAMES, PERCEPTION_SCENARIOS };
 
 // ---------------------------------------------------------------------------
 // Main

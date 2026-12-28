@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `compileScenario()` and `compileScenarioFile()` check a scenario and return a plan, and
+  `createScenario()` runs it. `npx worldsim run <scenario.json>` runs a file, with `--headless`
+  and `--live-data` ([#43](https://github.com/francemazzi/worldsim/issues/43)).
+- Interventions can change the state of entities with `entityState`, apart from who is told
+  ([#43](https://github.com/francemazzi/worldsim/issues/43)).
+- `dataSources.weather.recording` replaces the network with a recorded answer
+  ([#43](https://github.com/francemazzi/worldsim/issues/43)).
 - Tools declare an `effect`. External calls go through a ledger (`tools.ledger`), so a repeated
   run does not send twice, and `tools.external: "replay"` makes none
   ([#41](https://github.com/francemazzi/worldsim/issues/41)).
@@ -36,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- `npx worldsim demo` lasts 6 ticks, announces the rationing at tick 4, uses recorded weather
+  and prints a before and after ([#43](https://github.com/francemazzi/worldsim/issues/43)).
 - An external call that fails or times out, MCP included, is reported to the agent as
   uncertain and is not made again ([#41](https://github.com/francemazzi/worldsim/issues/41)).
 - The built-in plugins that react to actions implement `afterCommit` instead of
@@ -65,6 +74,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- The CLI, Studio, the evaluation and the examples run a scenario file in the same way. Before,
+  each handled rules, relationships and plugins differently
+  ([#43](https://github.com/francemazzi/worldsim/issues/43)).
+- Five examples did not start with `npx tsx`: they are now `index.mts`
+  ([#43](https://github.com/francemazzi/worldsim/issues/43)).
+- The weather of one place is no longer reused for another
+  ([#43](https://github.com/francemazzi/worldsim/issues/43)).
 - `PgVectorStore.search` applies `filter`, and `PgPersistenceStore.getMemoryEntries` applies
   `offset` also without `limit`. The shipped stores are now tested against real databases on
   every pull request ([#45](https://github.com/francemazzi/worldsim/issues/45)).

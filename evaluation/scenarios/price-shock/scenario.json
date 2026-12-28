@@ -3,11 +3,30 @@
   "description": "Un mercato di paese italiano dove venditori, compratori, un regolatore e un giornalista interagiscono quotidianamente. Un improvviso raddoppio del prezzo del grano a causa di una carenza nelle forniture scatena tensioni economiche, alleanze e conflitti tra tutti i partecipanti.",
   "maxTicks": 25,
   "tickIntervalMs": 2000,
-  "trigger": {
-    "atTick": 8,
-    "addRules": ["./rules/price-shock.json"],
-    "announcement": "EMERGENZA MERCATO: A causa di una grave carenza nelle forniture dalla pianura, il prezzo del grano è raddoppiato da oggi. I fornitori hanno comunicato che la situazione potrebbe durare settimane. Tutti i commercianti devono adeguare i prezzi."
-  },
+  "rules": { "json": ["./rules/market-rules.json"] },
+  "entities": [
+    {
+      "id": "grain-market",
+      "kind": "venue",
+      "name": "Mercato del grano",
+      "state": { "grainPriceEurPerKg": 0.4 }
+    }
+  ],
+  "interventions": [
+    {
+      "id": "supply-shortage",
+      "atTick": 8,
+      "cause": "supply shortage",
+      "entityState": { "grain-market": { "grainPriceEurPerKg": 0.8 } },
+      "rulesPatch": { "json": ["./rules/price-shock.json"] }
+    },
+    {
+      "id": "market-notice",
+      "atTick": 8,
+      "cause": "supply shortage",
+      "publicEvent": { "text": "EMERGENZA MERCATO: A causa di una grave carenza nelle forniture dalla pianura, il prezzo del grano è raddoppiato da oggi. I fornitori hanno comunicato che la situazione potrebbe durare settimane. Tutti i commercianti devono adeguare i prezzi." }
+    }
+  ],
   "agents": [
     {
       "id": "roberto",

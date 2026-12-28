@@ -13,7 +13,7 @@ import { MovementPlugin } from "../../src/plugins/built-in/MovementPlugin.js";
 import { reportGeneratorPlugin } from "../../src/plugins/built-in/ReportGeneratorPlugin.js";
 import { MessageRouter } from "../../src/agents/internal/MessageRouter.js";
 import { PluginRegistry } from "../../src/plugins/PluginRegistry.js";
-import { loadScenario } from "../../src/studio/ScenarioLoader.js";
+import { loadScenario } from "../../src/scenario/createScenario.js";
 import type { AffordanceResolver } from "../../src/entities/AffordanceResolver.js";
 import type { LLMAdapter, LLMResponse } from "../../src/llm/LLMAdapter.js";
 import type { AgentMessage } from "../../src/types/AgentTypes.js";
