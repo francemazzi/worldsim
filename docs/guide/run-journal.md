@@ -120,6 +120,31 @@ The checkpoint is the journal itself, up to its last complete tick. The ticks be
 
 The ticks before the interruption take no calls but some work of the engine, which grows with the length of the run.
 
+## Trying another future
+
+To compare two choices, simulate the common past once and go on from there in different ways. Each branch is a run of its own, with its `runId`, journal and stores:
+
+```ts no-check
+async function branch(name: string, change?: WorldIntervention) {
+  const engine = buildTheSameWorld({
+    runId: name,
+    journal: { directory: "./runs" },
+    replay: { from: "./runs/base", untilTick: 7, then: "live" },
+  });
+  if (change) engine.intervene(change);
+  await engine.start();
+}
+
+await branch("equal-turns", { id: "turns", atTick: 8, rulesPatch: { add: [equalTurns] } });
+await branch("by-area", { id: "turns", atTick: 8, rulesPatch: { add: [turnsByArea] } });
+```
+
+- Up to tick 7 the branches are identical and call nobody, however many they are. The manifest says where they come from, in `replayOf`.
+- An intervention before the end of the common past is a difference from the recording, so it is refused.
+- The dice go on as in the recorded run: with the same `seed` two branches differ only by your change and by what the model answers. Give a branch another `seed` for other dice after the origin.
+- A journal holds its run from the start, so a branch can have branches, and you can delete a run without touching the others.
+- Two branches that differ show what happened in one case each. With a hosted model they would differ also without your change: run several of each before you call it an effect.
+
 ## Reading a run tick by tick
 
 `JournalReader.ticks()` gives the state of agents and entities, the relationships, the rules and the events at the end of each tick, without running anything:
