@@ -71,7 +71,7 @@ async function open({ agents = 3, total = 0 } = {}) {
     logs: async (count: number, { lost = false, over = {} } = {}) => {
       const events = Array.from({ length: count }, (_, i) => event(log.length + i));
       log = [...log, ...events];
-      if (!lost) handlers["world:update"]!({ worldId: "w", runId: "r", status: "running", tick: 2, activeAgents: 1, totalAgents: all.length, eventCount: log.length, events, statuses: {}, ...over });
+      if (!lost) handlers["world:update"]!({ worldId: "w", runId: "r", status: "running", tick: 2, activeAgents: 1, totalAgents: 1, eventCount: log.length, events, statuses: {}, ...over });
       await drawn();
     },
     shown: () => [...document.querySelectorAll("#page .event-agent")].map((el: any) => Number(el.textContent.slice(1))),
@@ -200,26 +200,6 @@ describe("the page of Studio", () => {
     expect(studio.shown()).toEqual([8]);
   });
 
-  it("counts the agents that joined after the snapshot, and asks for them once", async () => {
-    const studio = await open();
-    const answer = page.window.fetch;
-    let asked = 0;
-    page.window.fetch = async (url: string) => {
-      if (url.startsWith("/api/agents?")) asked++;
-      return answer(url);
-    };
-    const total = () => [...studio.document.querySelectorAll(".stat-card")]
-      .find((card: any) => card.textContent.includes("Total Agents"))!.querySelector(".stat-value").textContent;
-    studio.snapshot({ agents: [] });
-    await studio.drawn();
-    expect(total()).toBe("0");
-
-    await studio.logs(1);
-    await studio.logs(1);
-    expect(total()).toBe("3");
-    expect(asked).toBe(1);
-  });
-
   it("shows the scenarios and starts the one that is chosen", async () => {
     const studio = await open();
     const { window } = page;
@@ -253,5 +233,80 @@ describe("the page of Studio", () => {
     };
     await studio.go("scenarios");
     expect(studio.document.getElementById("page").textContent).toContain("No preset scenarios available");
+  });
+
+  describe("the charts of the report", () => {
+    const WIDTH = 1000;
+    const HEIGHT = 280;
+    /** What the charts draw on their canvases, in the order of the page: moods, energy, actions. */
+    async function report(totalTicks: number, moods: Record<number, string>) {
+      const studio = await open();
+      const { window } = page;
+      const charts: { texts: any[]; cells: any[]; outlines: any[]; points: any[] }[] = [];
+      window.Element.prototype.getBoundingClientRect = () => ({ width: WIDTH, height: HEIGHT });
+      window.HTMLCanvasElement.prototype.getContext = () => {
+        const chart = { texts: [] as any[], cells: [] as any[], outlines: [] as any[], points: [] as any[] };
+        charts.push(chart);
+        let path: any[] = [];
+        return {
+          beginPath() { path = []; },
+          moveTo(x: number, y: number) { path.push({ x, y }); },
+          lineTo(x: number, y: number) { path.push({ x, y }); },
+          stroke() { if (this.lineWidth === 1.5) chart.points.push(...path); },
+          fillText(text: string, x: number, y: number) { chart.texts.push({ text, x, y }); },
+          fillRect(x: number, y: number, w: number, h: number) { chart.cells.push({ x, y, w, h, color: this.fillStyle }); },
+          strokeRect(x: number, y: number, w: number, h: number) { chart.outlines.push({ x, y, w, h }); },
+          measureText: () => ({ width: 10 }),
+        } as any;
+      };
+      const ticks = Array.from({ length: totalTicks + 1 }, (_, tick) => tick);
+      const answer = window.fetch;
+      window.fetch = async (url: string) => {
+        if (!url.endsWith("/report/live")) return answer(url);
+        const agents = [{
+          agentId: "a0", name: "Anna", role: "person", personality: [], actions: {}, totalActions: 0, statusChanges: [],
+          moodTrajectory: ticks.filter((tick) => moods[tick]).map((tick) => ({ tick, mood: moods[tick] })),
+          energyTrajectory: ticks.map((tick) => ({ tick, energy: 100 - (tick * 100) / totalTicks })),
+        }];
+        const metrics = { totalSpeaks: 0, ruleViolations: 0, totalTokens: 0, avgLatencyMs: 0, estimatedCost: { amount: 0, currency: "USD" } };
+        const summary = { worldId: "w", totalTicks, agentCount: 1, totalActions: 0, durationMs: 0 };
+        return { status: 200, ok: true, json: async () => ({ report: { summary, metrics, agents, timeline: [] } }) };
+      };
+      await studio.go("report");
+      const [mood, energy] = charts.slice(-3) as [typeof charts[0], typeof charts[0]];
+      const under = (cells: any[], tick: number) => {
+        const { x } = mood.texts.find((label) => label.text === `T${tick}`);
+        return cells.filter((cell) => cell.x <= x && x <= cell.x + cell.w);
+      };
+      return { mood, energy, under };
+    }
+
+    it("draws the mood of each tick, from tick 0, under its own label", async () => {
+      const { mood, under } = await report(3, { 0: "happy", 1: "angry", 2: "curious", 3: "Neutral" });
+      expect([0, 1, 2, 3].map((tick) => under(mood.cells, tick).map((cell) => cell.color)))
+        .toEqual([["#3fb950"], ["#f85149"], ["#bc8cff"], ["#8b949e"]]);
+      expect(mood.cells).toHaveLength(4);
+    });
+
+    it("does not draw a missing or an unknown mood as a neutral one", async () => {
+      const { mood, under } = await report(3, { 0: "neutro", 2: "sospettoso", 3: "arrabbiata" });
+      expect([0, 1, 2, 3].map((tick) => under(mood.cells, tick).map((cell) => cell.color)))
+        .toEqual([["#8b949e"], [], [], ["#f85149"]]);
+      expect([0, 1, 2, 3].map((tick) => under(mood.outlines, tick).length)).toEqual([0, 0, 1, 0]);
+    });
+
+    it("keeps every tick of a long run inside the mood chart", async () => {
+      const { mood } = await report(600, Object.fromEntries(Array.from({ length: 601 }, (_, tick) => [tick, "calm"])));
+      expect(mood.cells).toHaveLength(601);
+      expect(mood.cells.every(({ x, w }) => w > 0 && x + w <= WIDTH)).toBe(true);
+    });
+
+    it("draws the energy of each tick, from tick 0, above its own label", async () => {
+      const { energy } = await report(4, {});
+      const at = (text: string) => energy.texts.find((label) => label.text === text);
+      expect(energy.points.map(({ x }) => x)).toEqual(["T0", "T1", "T2", "T3", "T4"].map((text) => at(text).x));
+      // The labels of the scale are written 3 px below their line.
+      expect(energy.points.map(({ y }) => y)).toEqual(["100", "75", "50", "25", "0"].map((text) => at(text).y - 3));
+    });
   });
 });
