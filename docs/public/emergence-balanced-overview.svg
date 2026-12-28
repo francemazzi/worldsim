@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="700" viewBox="0 0 960 700" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="The same village runs in three worlds: all on model A, all on model B, and mixed in all six ways. The results are then compared.">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <polygon points="0 0, 8 4, 0 8" fill="#9ca3af" />
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" rx="16" fill="#f9fafb" />
+  <text x="480" y="44" font-size="24" font-weight="700" fill="#111827" text-anchor="middle">One village, two models</text>
+  <text x="480" y="70" font-size="15" font-weight="400" fill="#4b5563" text-anchor="middle">Same people, same rules. Only the language model changes.</text>
+
+  <rect x="32" y="92" width="896" height="92" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+  <text x="52" y="122" font-size="16" font-weight="700" fill="#111827" text-anchor="start">Shared setup</text>
+  <text x="52" y="145" font-size="14" font-weight="400" fill="#4b5563" text-anchor="start">4 villagers, 1 governance agent, 8 ticks. A shortage is announced at tick 4.</text>
+  <text x="52" y="167" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">Model A is llama3.1:8b, model B is qwen2.5:7b-instruct-q4_K_M. The governance agent runs on qwen2.5:7b-instruct-q4_K_M.</text>
+
+  <g fill="none" stroke="#9ca3af" stroke-width="1.5">
+    <path d="M480 184 V210 M173.33333333333334 210 H786.6666666666667" />
+    <path d="M173.33333333333334 210 V234" marker-end="url(#arrow)" />
+    <path d="M480 210 V234" marker-end="url(#arrow)" />
+    <path d="M786.6666666666667 210 V234" marker-end="url(#arrow)" />
+    <path d="M173.33333333333334 548 V574 M480 548 V574 M786.6666666666667 548 V574 M173.33333333333334 574 H786.6666666666667" />
+    <path d="M480 574 V598" marker-end="url(#arrow)" />
+  </g>
+  
+  <g>
+    <rect x="32" y="236" width="282.6666666666667" height="312" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+    <rect x="52" y="236" width="48" height="4" rx="2" fill="#2563eb" />
+    <text x="52" y="272" font-size="18" font-weight="700" fill="#2563eb" text-anchor="start">World A</text>
+    <text x="52" y="294" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">Everyone runs on model A</text>
+    <text x="52" y="338" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Dr. Chen</text>
+    <text x="52" y="355" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Scientist</text>
+    <rect x="218.66666666666669" y="328" width="76" height="26" rx="13" fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" />
+    <text x="256.6666666666667" y="346" font-size="13" font-weight="700" fill="#2563eb" text-anchor="middle">Model A</text>
+    <text x="52" y="384" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Morgan</text>
+    <text x="52" y="401" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Community anchor</text>
+    <rect x="218.66666666666669" y="374" width="76" height="26" rx="13" fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" />
+    <text x="256.6666666666667" y="392" font-size="13" font-weight="700" fill="#2563eb" text-anchor="middle">Model A</text>
+    <text x="52" y="430" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Jordan</text>
+    <text x="52" y="447" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Conflict mediator</text>
+    <rect x="218.66666666666669" y="420" width="76" height="26" rx="13" fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" />
+    <text x="256.6666666666667" y="438" font-size="13" font-weight="700" fill="#2563eb" text-anchor="middle">Model A</text>
+    <text x="52" y="476" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Alex</text>
+    <text x="52" y="493" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Resource strategist</text>
+    <rect x="218.66666666666669" y="466" width="76" height="26" rx="13" fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" />
+    <text x="256.6666666666667" y="484" font-size="13" font-weight="700" fill="#2563eb" text-anchor="middle">Model A</text>
+    <line x1="52" y1="508" x2="294.6666666666667" y2="508" stroke="#e5e7eb" />
+    <text x="52" y="530" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">+ a governance agent</text>
+  </g>
+  <g>
+    <rect x="338.6666666666667" y="236" width="282.6666666666667" height="312" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+    <rect x="358.6666666666667" y="236" width="48" height="4" rx="2" fill="#c2410c" />
+    <text x="358.6666666666667" y="272" font-size="18" font-weight="700" fill="#c2410c" text-anchor="start">World B</text>
+    <text x="358.6666666666667" y="294" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">Everyone runs on model B</text>
+    <text x="358.6666666666667" y="338" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Dr. Chen</text>
+    <text x="358.6666666666667" y="355" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Scientist</text>
+    <rect x="525.3333333333334" y="328" width="76" height="26" rx="13" fill="#c2410c" fill-opacity="0.1" stroke="#c2410c" />
+    <text x="563.3333333333334" y="346" font-size="13" font-weight="700" fill="#c2410c" text-anchor="middle">Model B</text>
+    <text x="358.6666666666667" y="384" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Morgan</text>
+    <text x="358.6666666666667" y="401" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Community anchor</text>
+    <rect x="525.3333333333334" y="374" width="76" height="26" rx="13" fill="#c2410c" fill-opacity="0.1" stroke="#c2410c" />
+    <text x="563.3333333333334" y="392" font-size="13" font-weight="700" fill="#c2410c" text-anchor="middle">Model B</text>
+    <text x="358.6666666666667" y="430" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Jordan</text>
+    <text x="358.6666666666667" y="447" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Conflict mediator</text>
+    <rect x="525.3333333333334" y="420" width="76" height="26" rx="13" fill="#c2410c" fill-opacity="0.1" stroke="#c2410c" />
+    <text x="563.3333333333334" y="438" font-size="13" font-weight="700" fill="#c2410c" text-anchor="middle">Model B</text>
+    <text x="358.6666666666667" y="476" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Alex</text>
+    <text x="358.6666666666667" y="493" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Resource strategist</text>
+    <rect x="525.3333333333334" y="466" width="76" height="26" rx="13" fill="#c2410c" fill-opacity="0.1" stroke="#c2410c" />
+    <text x="563.3333333333334" y="484" font-size="13" font-weight="700" fill="#c2410c" text-anchor="middle">Model B</text>
+    <line x1="358.6666666666667" y1="508" x2="601.3333333333334" y2="508" stroke="#e5e7eb" />
+    <text x="358.6666666666667" y="530" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">+ a governance agent</text>
+  </g>
+  <g>
+    <rect x="645.3333333333334" y="236" width="282.6666666666667" height="312" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+    <rect x="665.3333333333334" y="236" width="48" height="4" rx="2" fill="#7c3aed" />
+    <text x="665.3333333333334" y="272" font-size="18" font-weight="700" fill="#7c3aed" text-anchor="start">Mixed worlds</text>
+    <text x="665.3333333333334" y="294" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">Two for each model, in all six ways</text>
+    <text x="665.3333333333334" y="338" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Dr. Chen</text>
+    <text x="665.3333333333334" y="355" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Scientist</text>
+    <rect x="832" y="328" width="76" height="26" rx="13" fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" />
+    <text x="870" y="346" font-size="13" font-weight="700" fill="#2563eb" text-anchor="middle">Model A</text>
+    <text x="665.3333333333334" y="384" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Morgan</text>
+    <text x="665.3333333333334" y="401" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Community anchor</text>
+    <rect x="832" y="374" width="76" height="26" rx="13" fill="#2563eb" fill-opacity="0.1" stroke="#2563eb" />
+    <text x="870" y="392" font-size="13" font-weight="700" fill="#2563eb" text-anchor="middle">Model A</text>
+    <text x="665.3333333333334" y="430" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Jordan</text>
+    <text x="665.3333333333334" y="447" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Conflict mediator</text>
+    <rect x="832" y="420" width="76" height="26" rx="13" fill="#c2410c" fill-opacity="0.1" stroke="#c2410c" />
+    <text x="870" y="438" font-size="13" font-weight="700" fill="#c2410c" text-anchor="middle">Model B</text>
+    <text x="665.3333333333334" y="476" font-size="14" font-weight="700" fill="#111827" text-anchor="start">Alex</text>
+    <text x="665.3333333333334" y="493" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">Resource strategist</text>
+    <rect x="832" y="466" width="76" height="26" rx="13" fill="#c2410c" fill-opacity="0.1" stroke="#c2410c" />
+    <text x="870" y="484" font-size="13" font-weight="700" fill="#c2410c" text-anchor="middle">Model B</text>
+    <line x1="665.3333333333334" y1="508" x2="908" y2="508" stroke="#e5e7eb" />
+    <text x="665.3333333333334" y="530" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">One way of six, + a governance agent</text>
+  </g>
+
+  <rect x="210" y="600" width="540" height="76" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" />
+  <text x="480" y="632" font-size="16" font-weight="700" fill="#047857" text-anchor="middle">Compare each model with itself, alone and in company</text>
+  <text x="480" y="655" font-size="14" font-weight="400" fill="#065f46" text-anchor="middle">Who speaks, and what is judged a violation</text>
+</svg>

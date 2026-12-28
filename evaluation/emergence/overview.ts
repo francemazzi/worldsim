@@ -1,4 +1,4 @@
-import type { EmergenceChartData } from "../tests/integration/helpers/emergenceStudyHarness.js";
+import type { RunManifest } from "./experiment.js";
 
 type Condition = "homogeneous_a" | "homogeneous_b" | "mixed";
 
@@ -11,7 +11,7 @@ const MODEL_B = "#c2410c";
 const CARDS: { condition: Condition; title: string; subtitle: string; color: string }[] = [
   { condition: "homogeneous_a", title: "World A", subtitle: "Everyone runs on model A", color: MODEL_A },
   { condition: "homogeneous_b", title: "World B", subtitle: "Everyone runs on model B", color: MODEL_B },
-  { condition: "mixed", title: "Mixed world", subtitle: "Two villagers for each model", color: "#7c3aed" },
+  { condition: "mixed", title: "Mixed worlds", subtitle: "Two for each model, in all six ways", color: "#7c3aed" },
 ];
 
 const PERSON_AGENTS = [
@@ -78,7 +78,7 @@ function worldCard(card: (typeof CARDS)[number], x: number): string {
     ${text(x + 20, CARD_Y + 58, card.subtitle, { size: 13, color: MUTED })}
     ${rows}
     <line x1="${x + 20}" y1="${footerY - 22}" x2="${x + CARD_WIDTH - 20}" y2="${footerY - 22}" stroke="#e5e7eb" />
-    ${text(x + 20, footerY, "+ a governance agent", { size: 13, color: MUTED })}
+    ${text(x + 20, footerY, card.condition === "mixed" ? "One way of six, + a governance agent" : "+ a governance agent", { size: 13, color: MUTED })}
   </g>`;
 }
 
@@ -99,26 +99,25 @@ function cardX(index: number): number {
   return MARGIN + index * (CARD_WIDTH + GAP);
 }
 
-export function renderEmergenceStudyOverviewSvg(data: EmergenceChartData): string {
-  const { modelA, modelB, maxTicks, triggerTick } = data.meta;
+export function renderOverview({ models, ticks, shockTick }: RunManifest): string {
   const center = WIDTH / 2;
   const inner = WIDTH - 2 * MARGIN;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" font-family="${FONT}" role="img" aria-label="The same village runs in three worlds: all on model A, all on model B, and mixed. The results are then compared.">
+<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" font-family="${FONT}" role="img" aria-label="The same village runs in three worlds: all on model A, all on model B, and mixed in all six ways. The results are then compared.">
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
       <polygon points="0 0, 8 4, 0 8" fill="#9ca3af" />
     </marker>
   </defs>
   <rect width="100%" height="100%" rx="16" fill="#f9fafb" />
-  ${text(center, 44, "One village, three worlds", { size: 24, weight: 700, anchor: "middle" })}
+  ${text(center, 44, "One village, two models", { size: 24, weight: 700, anchor: "middle" })}
   ${text(center, 70, "Same people, same rules. Only the language model changes.", { size: 15, color: MUTED, anchor: "middle" })}
 
   <rect x="${MARGIN}" y="92" width="${inner}" height="92" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
   ${text(MARGIN + 20, 122, "Shared setup", { size: 16, weight: 700 })}
-  ${text(MARGIN + 20, 145, `4 villagers, 1 governance agent, ${maxTicks} ticks. A resource shock is planned at tick ${triggerTick ?? 4}.`, { color: MUTED })}
-  ${text(MARGIN + 20, 167, `Model A is ${modelA}, model B is ${modelB}.`, { size: 13, color: MUTED })}
+  ${text(MARGIN + 20, 145, `4 villagers, 1 governance agent, ${ticks} ticks. A shortage is announced at tick ${shockTick}.`, { color: MUTED })}
+  ${text(MARGIN + 20, 167, `Model A is ${models.A.name}, model B is ${models.B.name}. The governance agent runs on ${models.governance.name}.`, { size: 13, color: MUTED })}
 
   <g fill="none" stroke="#9ca3af" stroke-width="1.5">
     ${connectors(184, CARD_Y, true)}
@@ -127,7 +126,7 @@ export function renderEmergenceStudyOverviewSvg(data: EmergenceChartData): strin
   ${CARDS.map((card, index) => worldCard(card, cardX(index))).join("")}
 
   <rect x="${center - 270}" y="${RESULT_Y}" width="540" height="76" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" />
-  ${text(center, RESULT_Y + 32, "Compare the three worlds", { size: 16, color: "#047857", weight: 700, anchor: "middle" })}
-  ${text(center, RESULT_Y + 55, "Rule violations, conversations, relationships", { color: "#065f46", anchor: "middle" })}
+  ${text(center, RESULT_Y + 32, "Compare each model with itself, alone and in company", { size: 16, color: "#047857", weight: 700, anchor: "middle" })}
+  ${text(center, RESULT_Y + 55, "Who speaks, and what is judged a violation", { color: "#065f46", anchor: "middle" })}
 </svg>`;
 }

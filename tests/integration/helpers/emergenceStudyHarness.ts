@@ -65,33 +65,6 @@ export interface EmergenceRunResult {
   awiLite: AwiLiteMetrics;
 }
 
-export interface EmergenceChartPoint {
-  tick: number;
-  cumulative: number;
-}
-
-export interface EmergenceChartSeries {
-  condition: EmergenceCondition;
-  label: string;
-  points: EmergenceChartPoint[];
-}
-
-/** Data of the first chart, from July 2026. New studies use evaluation/emergence. */
-export interface EmergenceChartData {
-  meta: {
-    generatedAt: string;
-    modelA: string;
-    modelB: string;
-    maxTicks: number;
-    triggerTick: number | null;
-    /** False for data recorded before 1.7, when the harness logged the shock without applying it. */
-    shockApplied?: boolean | undefined;
-    metric: "governance_blocks";
-    disclaimer: string;
-  };
-  series: EmergenceChartSeries[];
-}
-
 const DEFAULT_MODEL_A = "google/gemini-2.5-flash";
 const DEFAULT_MODEL_B = "anthropic/claude-3-haiku";
 
