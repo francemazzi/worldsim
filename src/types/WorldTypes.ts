@@ -1,3 +1,4 @@
+import type { ToolsConfig } from "./ToolTypes.js";
 import type { GovernanceConfig } from "./GovernanceTypes.js";
 import type { MemoryStore } from "./MemoryTypes.js";
 import type { GraphStore } from "./GraphTypes.js";
@@ -104,6 +105,8 @@ export interface WorldConfig {
    * Ignored in `enforce` mode, where every action needs a verdict.
    */
   controlSamplingRate?: number | undefined;
+  /** How the tools of agents run, above all the ones that reach outside the simulation. */
+  tools?: ToolsConfig | undefined;
   /** Whether verdicts are only recorded (`observe`, the default) or decide what happens (`enforce`). */
   governance?: GovernanceConfig | undefined;
   /**

@@ -1,3 +1,4 @@
+import type { ToolEffect } from "./ToolTypes.js";
 import type { WorldContext, WorldEvent } from "./WorldTypes.js";
 import type {
   AgentAction,
@@ -153,10 +154,18 @@ export interface AgentTool {
   description: string;
   inputSchema: Record<string, unknown>;
   /**
-   * The tool only reads: it changes nothing in the world or outside it. In `enforce` mode it runs
-   * without asking a control agent. Leave it out when in doubt. MCP tools never have it.
+   * What the tool does. A `read` runs without asking a control agent. An `external` call is recorded
+   * and made once for the same agent, tick and input. The engine warns about tools without it.
+   */
+  effect?: ToolEffect | undefined;
+  /**
+   * The tool changes nothing, in the world or outside it. Implied by `effect: "read"`. Set it on an
+   * `external` tool that only fetches data, so that it needs no approval and can be retried. Leave
+   * it out when in doubt. MCP tools never have it.
    */
   readOnly?: boolean | undefined;
+  /** For an `external` tool: how long to wait before the outcome counts as uncertain. Default: no limit. */
+  timeoutMs?: number | undefined;
   /**
    * Why this call cannot work, for instance an unknown recipient or a missing resource. Called in
    * `enforce` mode before a control agent is asked. It must not change anything.

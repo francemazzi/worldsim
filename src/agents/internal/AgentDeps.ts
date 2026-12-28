@@ -1,3 +1,4 @@
+import type { ToolRunner } from "../../tools/ToolRunner.js";
 import type { ActionGate } from "./ActionGate.js";
 import type { MemoryStore } from "../../types/MemoryTypes.js";
 import type { GraphStore } from "../../types/GraphTypes.js";
@@ -106,6 +107,7 @@ export interface AgentControlDeps {
 /** Present in `enforce` mode: the agent does nothing the gate has not allowed. */
 export interface AgentGovernanceDeps {
   actionGate?: ActionGate | undefined;
+  toolRunner?: ToolRunner | undefined;
 }
 
 /** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */

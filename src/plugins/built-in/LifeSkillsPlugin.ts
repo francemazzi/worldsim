@@ -37,6 +37,7 @@ function randFloat(min: number, max: number, decimals = 1): number {
 const movementTools: AgentTool[] = [
   {
     name: "walk_to",
+    effect: "simulated-write",
     description:
       "Cammina verso una destinazione specifica. Consuma energia ma permette di esplorare il mondo.",
     inputSchema: {
@@ -66,7 +67,7 @@ const movementTools: AgentTool[] = [
   },
   {
     name: "look_around",
-    readOnly: true,
+    effect: "read",
     description:
       "Osserva l'ambiente circostante. Puoi specificare un focus per concentrarti su qualcosa di specifico.",
     inputSchema: {
@@ -107,6 +108,7 @@ const movementTools: AgentTool[] = [
 const socialTools: AgentTool[] = [
   {
     name: "greet",
+    effect: "simulated-write",
     description:
       "Saluta qualcuno. Puoi scegliere lo stile: formale, informale o caloroso.",
     inputSchema: {
@@ -141,6 +143,7 @@ const socialTools: AgentTool[] = [
   },
   {
     name: "argue",
+    effect: "simulated-write",
     description:
       "Discuti animatamente con qualcuno su un argomento, sostenendo una posizione precisa.",
     inputSchema: {
@@ -173,6 +176,7 @@ const socialTools: AgentTool[] = [
   },
   {
     name: "compliment",
+    effect: "simulated-write",
     description:
       "Fai un complimento a qualcuno su un argomento specifico. Rafforza il legame sociale.",
     inputSchema: {
@@ -203,6 +207,7 @@ const socialTools: AgentTool[] = [
   },
   {
     name: "insult",
+    effect: "simulated-write",
     description:
       "Insulta qualcuno. Azione rischiosa che puo' danneggiare le relazioni sociali.",
     inputSchema: {
@@ -239,6 +244,7 @@ const socialTools: AgentTool[] = [
   },
   {
     name: "ask_question",
+    effect: "simulated-write",
     description:
       "Fai una domanda a qualcuno. Stimola la conversazione e dimostra interesse.",
     inputSchema: {
@@ -266,6 +272,7 @@ const socialTools: AgentTool[] = [
   },
   {
     name: "tell_story",
+    effect: "simulated-write",
     description:
       "Racconta una storia su un argomento. Rafforza la coesione del gruppo e intrattiene.",
     inputSchema: {
@@ -300,6 +307,7 @@ const socialTools: AgentTool[] = [
   },
   {
     name: "gossip",
+    effect: "simulated-write",
     description:
       "Diffondi un pettegolezzo su qualcuno. Puo' essere utile o pericoloso a seconda del contesto.",
     inputSchema: {
@@ -345,6 +353,7 @@ const socialTools: AgentTool[] = [
 const physicalTools: AgentTool[] = [
   {
     name: "eat",
+    effect: "simulated-write",
     description:
       "Mangia qualcosa per recuperare energia. Diversi cibi danno diversi benefici.",
     inputSchema: {
@@ -374,6 +383,7 @@ const physicalTools: AgentTool[] = [
   },
   {
     name: "sleep",
+    effect: "simulated-write",
     description:
       "Dormi per un certo numero di ore. Essenziale per recuperare energia e mantenere il buon umore.",
     inputSchema: {
@@ -397,6 +407,7 @@ const physicalTools: AgentTool[] = [
   },
   {
     name: "rest",
+    effect: "simulated-write",
     description:
       "Riposati brevemente, magari con un'attivita' leggera. Recupera poca energia ma migliora l'umore.",
     inputSchema: {
@@ -424,6 +435,7 @@ const physicalTools: AgentTool[] = [
   },
   {
     name: "work",
+    effect: "simulated-write",
     description:
       "Lavora su un compito specifico. La durata influisce sul risultato e sull'energia consumata.",
     inputSchema: {
@@ -459,6 +471,7 @@ const physicalTools: AgentTool[] = [
   },
   {
     name: "exercise",
+    effect: "simulated-write",
     description:
       "Fai esercizio fisico. Costa energia ma migliora la salute e l'umore a lungo termine.",
     inputSchema: {
@@ -489,6 +502,7 @@ const physicalTools: AgentTool[] = [
 const farmingTools: AgentTool[] = [
   {
     name: "plant",
+    effect: "simulated-write",
     description:
       "Pianta un raccolto in un'area specifica. Il risultato dipende dalle condizioni del terreno e dal clima.",
     inputSchema: {
@@ -520,6 +534,7 @@ const farmingTools: AgentTool[] = [
   },
   {
     name: "harvest",
+    effect: "simulated-write",
     description:
       "Raccogli un raccolto maturo. La quantita' e qualita' dipendono dalle cure prestate.",
     inputSchema: {
@@ -545,6 +560,7 @@ const farmingTools: AgentTool[] = [
   },
   {
     name: "water_crops",
+    effect: "simulated-write",
     description:
       "Irriga le colture in un'area specifica. L'acqua e' essenziale per la crescita.",
     inputSchema: {
@@ -575,7 +591,7 @@ const farmingTools: AgentTool[] = [
   },
   {
     name: "check_weather",
-    readOnly: true,
+    effect: "read",
     description:
       "Controlla le condizioni meteo attuali. Utile per decidere quando seminare o raccogliere.",
     inputSchema: {
@@ -611,6 +627,7 @@ const farmingTools: AgentTool[] = [
   },
   {
     name: "tend_animals",
+    effect: "simulated-write",
     description:
       "Prenditi cura degli animali della fattoria. Puoi dar loro da mangiare, mungerli o controllarli.",
     inputSchema: {
@@ -661,6 +678,7 @@ const farmingTools: AgentTool[] = [
 const technologyTools: AgentTool[] = [
   {
     name: "code",
+    effect: "simulated-write",
     description:
       "Scrivi codice per un progetto. Simula una sessione di programmazione con possibili bug.",
     inputSchema: {
@@ -701,6 +719,7 @@ const technologyTools: AgentTool[] = [
   },
   {
     name: "browse_internet",
+    effect: "simulated-write",
     description:
       "Naviga su internet cercando informazioni su un argomento specifico.",
     inputSchema: {
@@ -732,6 +751,7 @@ const technologyTools: AgentTool[] = [
   },
   {
     name: "check_email",
+    effect: "simulated-write",
     description:
       "Controlla la posta elettronica. Restituisce un elenco di email simulate.",
     inputSchema: {
@@ -769,6 +789,7 @@ const technologyTools: AgentTool[] = [
   },
   {
     name: "build_app",
+    effect: "simulated-write",
     description:
       "Costruisci un'applicazione o aggiungi una funzionalita'. Simula il processo di sviluppo software.",
     inputSchema: {
@@ -814,6 +835,7 @@ const technologyTools: AgentTool[] = [
   },
   {
     name: "fix_device",
+    effect: "simulated-write",
     description:
       "Ripara un dispositivo malfunzionante. Esegue una diagnosi e tenta la riparazione.",
     inputSchema: {
@@ -863,6 +885,7 @@ const technologyTools: AgentTool[] = [
 const spiritualTools: AgentTool[] = [
   {
     name: "pray",
+    effect: "simulated-write",
     description:
       "Prega con un'intenzione specifica o in silenzio. Porta pace interiore e recupera energia spirituale.",
     inputSchema: {
@@ -898,6 +921,7 @@ const spiritualTools: AgentTool[] = [
   },
   {
     name: "counsel",
+    effect: "simulated-write",
     description:
       "Offri consiglio e guida spirituale a una persona su un problema specifico.",
     inputSchema: {
@@ -935,6 +959,7 @@ const spiritualTools: AgentTool[] = [
   },
   {
     name: "organize_event",
+    effect: "simulated-write",
     description:
       "Organizza un evento comunitario o spirituale. Coinvolge i partecipanti e rafforza la comunita'.",
     inputSchema: {
@@ -972,6 +997,7 @@ const spiritualTools: AgentTool[] = [
   },
   {
     name: "meditate",
+    effect: "simulated-write",
     description:
       "Medita per ritrovare la calma e la chiarezza mentale. La durata influisce sull'effetto.",
     inputSchema: {
@@ -1010,6 +1036,7 @@ const spiritualTools: AgentTool[] = [
   },
   {
     name: "bless",
+    effect: "simulated-write",
     description:
       "Benedici una persona o un'occasione. Gesto di grande significato spirituale e sociale.",
     inputSchema: {
@@ -1057,6 +1084,7 @@ const spiritualTools: AgentTool[] = [
 const academicTools: AgentTool[] = [
   {
     name: "study",
+    effect: "simulated-write",
     description:
       "Studia un argomento per approfondire le conoscenze. La durata influisce sulla comprensione.",
     inputSchema: {
@@ -1105,6 +1133,7 @@ const academicTools: AgentTool[] = [
   },
   {
     name: "research",
+    effect: "simulated-write",
     description:
       "Conduci una ricerca su un argomento usando un metodo specifico: letteratura, sperimentale o sondaggio.",
     inputSchema: {
@@ -1156,6 +1185,7 @@ const academicTools: AgentTool[] = [
   },
   {
     name: "take_notes",
+    effect: "simulated-write",
     description:
       "Prendi appunti su un argomento. Utile per organizzare le idee e ricordare informazioni importanti.",
     inputSchema: {
@@ -1189,6 +1219,7 @@ const academicTools: AgentTool[] = [
   },
   {
     name: "present_findings",
+    effect: "simulated-write",
     description:
       "Presenta i risultati di una ricerca o studio a un pubblico. Genera reazioni e domande.",
     inputSchema: {

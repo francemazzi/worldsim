@@ -171,6 +171,7 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
     const weatherSource = dataSources.weather;
     tools.push({
       name: "check_weather",
+      effect: "external",
       readOnly: true,
       description:
         "Controlla le previsioni meteo della zona. Restituisce temperatura attuale, condizioni e previsioni per i prossimi 7 giorni. Utile per capire se ci sarà siccità, pioggia, caldo estremo.",
@@ -247,6 +248,7 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
     const newsSource = dataSources.news;
     tools.push({
       name: "read_news",
+      effect: "external",
       readOnly: true,
       description:
         "Legge le ultime notizie dai feed locali. Restituisce i titoli e i riassunti delle notizie più recenti. Utile per un giornalista che vuole informare la comunità.",
@@ -314,6 +316,7 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
     const weatherSource = dataSources.weather;
     tools.push({
       name: "observe_environment",
+      effect: "external",
       readOnly: true,
       description:
         "Osserva le condizioni ambientali locali: livello dell'acqua nel pozzo, stato dei raccolti, flusso del fiume, umidità del terreno. Dati basati sulle condizioni meteo reali della zona.",

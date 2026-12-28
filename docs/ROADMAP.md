@@ -47,6 +47,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-047 | Costs that match the invoice | [issue 31](https://github.com/francemazzi/worldsim/issues/31) | — | S | done | Two equal requests are paid once, and unknown usage is reported as unknown |
 | RM-048 | Token budgets that hold | [issue 32](https://github.com/francemazzi/worldsim/issues/32) | RM-047 | S | done | No request is sent beyond the limit, also inside a tool loop, and `degrade` reduces context before it |
 | RM-049 | An agent loop without preparation | [issue 34](https://github.com/francemazzi/worldsim/issues/34) | — | S | done | No graph is compiled during a run, and agents without tools use none |
+| RM-056 | Tool effects, and external calls made once | [issue 41](https://github.com/francemazzi/worldsim/issues/41) | ADR 007 | M | done | Repeating a run with its ledger sends nothing twice |
 | RM-055 | Plugin phases: validate, after the commit, rejected | [issue 42](https://github.com/francemazzi/worldsim/issues/42) | ADR 007 | M | done | A rejected action changes no resource and no need |
 | RM-054 | Familiarity, trust and agreement kept apart | [issue 37](https://github.com/francemazzi/worldsim/issues/37) | — | S | done | Hearing someone often does not raise trust |
 | RM-053 | Isolated storage | AUD-024, [issue 39](https://github.com/francemazzi/worldsim/issues/39) | RM-015 | M | done | Clearing one run leaves the others intact, on every store |

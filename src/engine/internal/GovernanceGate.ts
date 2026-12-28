@@ -10,6 +10,7 @@ import type { AgentAction, AgentState } from "../../types/AgentTypes.js";
 import type { ActionProposal } from "../../types/GovernanceTypes.js";
 import type { AgentTool } from "../../types/PluginTypes.js";
 import type { TimelineMetadata } from "../../types/TimelineTypes.js";
+import { isReadOnly } from "../../tools/toolEffects.js";
 import { askControlAgents } from "./askControlAgents.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
@@ -36,7 +37,7 @@ export class GovernanceGate implements ActionGate {
     const reviews: Review[] = [];
     for (const item of items) reviews.push(await this.check(item));
 
-    const open = reviews.filter((review) => !isRejected(review.results) && !review.tool?.readOnly);
+    const open = reviews.filter((review) => !isRejected(review.results) && !(review.tool && isReadOnly(review.tool)));
     const answers = await this.ask(open.map((review) => review.action));
 
     const decisions: GateDecision[] = [];
@@ -124,7 +125,7 @@ export class GovernanceGate implements ActionGate {
 
   private async decide({ action, tool, results }: Review): Promise<GateDecision> {
     const { verdict, reason, suggestion } = strictest(results)
-      ?? evaluationOf(action, "not_evaluated", { reason: tool?.readOnly ? "read-only tool" : "nothing to evaluate" });
+      ?? evaluationOf(action, "not_evaluated", { reason: tool && isReadOnly(tool) ? "read-only tool" : "nothing to evaluate" });
     const rejected = isRejected(results);
     const type = rejected ? "action:blocked" : verdict === "warned" ? "action:warned" : "action:executed";
     this.logEvent(type, action.agentId, {

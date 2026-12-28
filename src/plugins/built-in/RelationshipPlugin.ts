@@ -88,6 +88,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
     // ── Tool: declare_relationship ────────────────────────────────
     const declareRelationship: AgentTool = {
       name: "declare_relationship",
+      effect: "simulated-write",
       description:
         "Dichiara una relazione con un altro agente. Puoi usare un tipo predefinito (friend, partner, father, mother, child, sibling, grandparent, spouse, rival, mentor, ally) o descriverne uno nuovo. La relazione diventa 'proposta' e deve essere confermata dall'altro agente per diventare reciproca.",
       inputSchema: {
@@ -227,6 +228,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
     // ── Tool: witness_relationship ───────────────────────────────
     const witnessRelationship: AgentTool = {
       name: "witness_relationship",
+      effect: "simulated-write",
       description:
         "Testimonia una relazione che osservi tra due agenti. Se la relazione è già reciproca, la tua testimonianza la rende 'validata' dalla comunità.",
       inputSchema: {
@@ -306,6 +308,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
     // ── Tool: break_relationship ─────────────────────────────────
     const breakRelationship: AgentTool = {
       name: "break_relationship",
+      effect: "simulated-write",
       description:
         "Rompi una relazione con un altro agente. Puoi rompere amicizie, alleanze, relazioni sentimentali o altre relazioni. L'altro agente non saprà immediatamente della rottura.",
       inputSchema: {
@@ -365,7 +368,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
     // ── Tool: check_relationship_status ──────────────────────────
     const checkRelationshipStatus: AgentTool = {
       name: "check_relationship_status",
-      readOnly: true,
+      effect: "read",
       description:
         "Verifica lo stato di una relazione tra te e un altro agente, o tra due agenti qualsiasi. Mostra se la relazione è proposta, reciproca, validata o interrotta.",
       inputSchema: {

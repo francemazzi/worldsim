@@ -23,23 +23,26 @@ export class McpClientManager {
   async connectAgent(
     agentId: string,
     configs: McpServerConfig[],
+    /** Called for each server, to record the tools it has. */
+    record: (server: string, connect: () => Promise<AgentTool[]>) => Promise<AgentTool[]> = (_server, connect) => connect(),
   ): Promise<AgentTool[]> {
     const clients: ManagedMcpClient[] = [];
     const allTools: AgentTool[] = [];
 
     for (const config of configs) {
       try {
-        const { client, transport } = await this.createClient(config);
-
-        const tools = await listAndWrapMcpTools(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          client as any,
-          config.name,
-          config.toolFilter,
-          config.toolCallTimeoutMs,
-        );
-
-        clients.push({ serverName: config.name, client, transport, tools });
+        const tools = await record(config.name, async () => {
+          const { client, transport } = await this.createClient(config);
+          const listed = await listAndWrapMcpTools(
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            client as any,
+            config.name,
+            config.toolFilter,
+            config.toolCallTimeoutMs,
+          );
+          clients.push({ serverName: config.name, client, transport, tools: listed });
+          return listed;
+        });
         allTools.push(...tools);
 
         console.log(

@@ -252,7 +252,9 @@ interface AgentTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>; // JSON Schema
+  effect?: "read" | "simulated-write" | "external";
   readOnly?: boolean;
+  timeoutMs?: number;
   validate?(input: unknown, ctx: WorldContext): Promise<string | undefined>;
   execute(input: unknown, ctx: WorldContext): Promise<unknown>;
 }
@@ -262,10 +264,45 @@ interface AgentTool {
 - `description` — shown to the LLM so agents understand when to use the tool.
 - `inputSchema` — JSON Schema object describing the expected input shape.
 - `execute` — runs when an agent calls the tool. Receives the parsed input and the current `WorldContext`.
-- `readOnly` — the tool changes nothing, in the world or outside it. In `enforce` mode it runs without asking a control agent. Leave it out when in doubt.
+- `effect` — what the tool does. See [Tools that reach outside](#tools-that-reach-outside).
+- `readOnly` — the tool changes nothing, in the world or outside it. In `enforce` mode it runs without asking a control agent. `effect: "read"` implies it. Set it on an `external` tool that only fetches data. Leave it out when in doubt.
+- `timeoutMs` — for an `external` tool, how long to wait before the outcome counts as uncertain. Default: no limit.
 - `validate` — returns why the call cannot work, for instance an unknown recipient. Used in `enforce` mode before a control agent is asked. It must not change anything.
 
 In `enforce` mode `onAgentAction` runs only for actions that were allowed, before others can notice them.
+
+### Tools that reach outside
+
+| `effect` | The tool | In `enforce` mode | Repeated call |
+|---|---|---|---|
+| `read` | Only looks at the simulated world | Runs without approval | Runs again |
+| `simulated-write` | Changes the simulated world | Waits for the decision | Runs again |
+| `external` | Reaches a service, a person or a file | Waits for the decision, unless `readOnly` | Returns the recorded result |
+
+The engine warns at the start about tools that declare nothing, and does not record their calls. `tools.undeclared: "reject"` refuses to start instead. For a tool you cannot change use `declareToolEffect(tool, "external")`. MCP tools are always `external`.
+
+External calls go through a ledger. The record is saved before the call and again when the outcome is known. A call is the same when world, agent, tick, tool and input are the same:
+
+```ts
+import { FileToolLedger, WorldEngine } from "worldsim";
+
+const engine = new WorldEngine({
+  // The ledger recognises the calls of an earlier run by the id of the world.
+  worldId: "village-2027-01",
+  llm: { baseURL: "...", apiKey: "...", model: "gpt-4o" },
+  tools: { ledger: new FileToolLedger("./runs/village-2027-01.jsonl") },
+});
+```
+
+- **The same call again**, also in a later run, returns the recorded result. Nothing is sent. For a new experiment use a new `worldId` or a new file.
+- **A call that fails or times out** may have taken effect. It is recorded as uncertain, the agent is told, and the same call is not made again. A `readOnly` tool can be retried.
+- **After a crash** during a call its outcome is unknown, so it is not made again.
+- **`tools.external: "replay"`** makes no external call and connects to no MCP server. It answers from the ledger, and a call that is not there fails. Model calls are still made: a model that asks for something else gets an error from the tool.
+- The tool finds the key in `ctx.metadata.idempotencyKey`. Send it to a service that supports idempotency keys: it also covers what the ledger cannot know.
+
+Without `tools.ledger` the records stay in memory for that run. `FileToolLedger` stores the results as they are, which can include personal data, and one process at a time may use the file. For another storage implement `ToolLedger`.
+
+The event log has `tool:repeated`, `tool:uncertain`, `tool:not_retried` and `tool:not_recorded`.
 
 ### How agents get tools
 

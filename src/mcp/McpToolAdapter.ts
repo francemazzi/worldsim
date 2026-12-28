@@ -46,6 +46,8 @@ export function wrapMcpTool(
     name: `mcp_${serverName}_${tool.name}`,
     description: tool.description ?? `MCP tool: ${tool.name}`,
     inputSchema: tool.inputSchema as Record<string, unknown>,
+    // Also when the server says that a tool only reads: its word is not enough.
+    effect: "external",
 
     async execute(input: unknown, _ctx: WorldContext): Promise<unknown> {
       const abortController = new AbortController();
@@ -75,13 +77,10 @@ export function wrapMcpTool(
         return convertMcpContent(result.content);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
-          return {
-            error: `MCP tool "${tool.name}" timed out after ${timeoutMs}ms`,
-          };
+          throw new Error(`MCP tool "${tool.name}" timed out after ${timeoutMs}ms`, { cause: err });
         }
-        return {
-          error: `MCP tool "${tool.name}" failed: ${(err as Error).message}`,
-        };
+        // The server may have received the call: only it can say that nothing happened.
+        throw new Error(`MCP tool "${tool.name}" failed: ${(err as Error).message}`, { cause: err });
       } finally {
         clearTimeout(timer);
       }

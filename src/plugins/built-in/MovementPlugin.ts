@@ -72,7 +72,7 @@ function buildTools(
   return [
     {
       name: "get_my_location",
-      readOnly: true,
+      effect: "read",
       description:
         "Controlla la tua posizione attuale (coordinate GPS e nome del luogo).",
       inputSchema: {
@@ -96,6 +96,7 @@ function buildTools(
 
     {
       name: "move_to_coordinates",
+      effect: "simulated-write",
       description:
         "Spostati in una posizione specifica indicando le coordinate GPS. Puoi anche dare un nome al luogo.",
       inputSchema: {
@@ -143,6 +144,7 @@ function buildTools(
 
     {
       name: "move_toward_agent",
+      effect: "simulated-write",
       description:
         "Avvicinati a un altro agente. Puoi specificare a che distanza fermarti (in km).",
       inputSchema: {
@@ -208,6 +210,7 @@ function buildTools(
 
     {
       name: "move_to_home",
+      effect: "simulated-write",
       description: "Torna a casa tua.",
       inputSchema: {
         type: "object",
@@ -243,7 +246,7 @@ function buildTools(
 
     {
       name: "find_nearby_agents",
-      readOnly: true,
+      effect: "read",
       description:
         "Trova gli agenti vicini a te entro un certo raggio (in km). Utile per sapere chi c'è nelle vicinanze.",
       inputSchema: {
