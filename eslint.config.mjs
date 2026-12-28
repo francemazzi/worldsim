@@ -32,6 +32,17 @@ export default [
     },
   },
   {
+    // The page of Studio is plain JavaScript: no compiler finds a function that does not exist.
+    files: ["src/studio/ui/**/*.js"],
+    languageOptions: {
+      globals: Object.fromEntries([
+        "Blob", "FileReader", "URL", "URLSearchParams", "alert", "document", "fetch", "history", "location",
+        "requestAnimationFrame", "sessionStorage", "setInterval",
+      ].map((name) => [name, "readonly"])),
+    },
+    rules: { "no-undef": "error" },
+  },
+  {
     files: ["tests/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },

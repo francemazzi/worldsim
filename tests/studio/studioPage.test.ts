@@ -199,4 +199,39 @@ describe("the page of Studio", () => {
     await studio.logs(0, { over: { eventCount: 9, events: [event(8, "agent:paused")] } });
     expect(studio.shown()).toEqual([8]);
   });
+
+  it("shows the scenarios and starts the one that is chosen", async () => {
+    const studio = await open();
+    const { window } = page;
+    const answer = window.fetch;
+    const started: unknown[] = [];
+    window.fetch = async (url: string, options: { method?: string; body?: string } = {}) => {
+      if (url === "/api/scenarios") {
+        const presets = [{ id: "well", name: "The village well", description: "", agentCount: 5, maxTicks: 6 }];
+        return { status: 200, ok: true, json: async () => ({ presets, hasApiKey: true }) };
+      }
+      if (url === "/api/scenario/start") {
+        started.push([options.method, JSON.parse(options.body!)]);
+        return { status: 200, ok: true, json: async () => ({ started: true, worldId: "w" }) };
+      }
+      return answer(url);
+    };
+    studio.snapshot({ status: "stopped" });
+
+    await studio.go("scenarios");
+    expect(studio.document.getElementById("page").textContent).toContain("The village well");
+    await studio.click("[data-start-scenario=well]");
+    expect(started).toEqual([["POST", { presetId: "well" }]]);
+  });
+
+  it("says so when the scenarios cannot be loaded", async () => {
+    const studio = await open();
+    const answer = page.window.fetch;
+    page.window.fetch = async (url: string) => {
+      if (url === "/api/scenarios") throw new Error("offline");
+      return answer(url);
+    };
+    await studio.go("scenarios");
+    expect(studio.document.getElementById("page").textContent).toContain("No preset scenarios available");
+  });
 });
