@@ -88,7 +88,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-016 | Prompt locale packs | AUD-045 | ADR 012 (ships in 2.0) | M | todo | `en` and `it` are complete; no mixed-language prompts |
 | RM-017 | Traceable releases | AUD-043 | ADR 015 | S | todo | Tag, version and changelog agree on every release |
 | RM-018 | Validated agent state | AUD-016 | — | S | todo | Out-of-range or mistyped values are clamped or refused, and logged |
-| RM-019 | Docs checked against the code | AUD-044, AUD-046 | RM-002 (the Docker image starts and its Studio can be reached with a token) | M | doing | Snippets compile in CI, dead links fail the build, the Docker image starts and its Studio can be reached (it needs a host and a token since RM-003) |
+| RM-019 | Docs checked against the code | AUD-044, AUD-046 | RM-002 | M | doing | Snippets compile in CI, dead links fail the build, the Docker image starts and its Studio can be reached (it needs a host and a token since RM-003) |
 | RM-020 | Privacy checks before execution | AUD-033 | ADR 007, RM-006 (done in `enforce` mode, `observe` still redacts afterwards) | M | doing | Without consent, nothing is executed, published or stored |
 | RM-021 | Guardrails for tools | AUD-034 | ADR 016 | M | todo | Arguments are validated; time, size and destination limits apply; results are not re-broadcast as speech |
 
