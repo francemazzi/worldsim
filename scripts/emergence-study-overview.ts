@@ -1,16 +1,18 @@
 import type { EmergenceChartData } from "../tests/integration/helpers/emergenceStudyHarness.js";
 
-const SERIES_COLORS: Record<string, string> = {
-  homogeneous_a: "#2563eb",
-  homogeneous_b: "#dc2626",
-  mixed: "#7c3aed",
-};
+type Condition = "homogeneous_a" | "homogeneous_b" | "mixed";
 
-const SERIES_LABELS: Record<string, string> = {
-  homogeneous_a: "Homogeneous A",
-  homogeneous_b: "Homogeneous B",
-  mixed: "Mixed population",
-};
+const FONT = "Helvetica, Arial, sans-serif";
+const INK = "#111827";
+const MUTED = "#4b5563";
+const MODEL_A = "#2563eb";
+const MODEL_B = "#c2410c";
+
+const CARDS: { condition: Condition; title: string; subtitle: string; color: string }[] = [
+  { condition: "homogeneous_a", title: "World A", subtitle: "Everyone runs on model A", color: MODEL_A },
+  { condition: "homogeneous_b", title: "World B", subtitle: "Everyone runs on model B", color: MODEL_B },
+  { condition: "mixed", title: "Mixed world", subtitle: "Two villagers for each model", color: "#7c3aed" },
+];
 
 const PERSON_AGENTS = [
   { id: "scientist", name: "Dr. Chen", role: "Scientist" },
@@ -18,6 +20,17 @@ const PERSON_AGENTS = [
   { id: "conflict_mediator", name: "Jordan", role: "Conflict mediator" },
   { id: "resource_strategist", name: "Alex", role: "Resource strategist" },
 ];
+const MIXED_ON_MODEL_A = new Set(["scientist", "community_anchor"]);
+
+const WIDTH = 960;
+const MARGIN = 32;
+const GAP = 24;
+const CARD_WIDTH = (WIDTH - 2 * MARGIN - 2 * GAP) / 3;
+const CARD_Y = 236;
+const ROW_HEIGHT = 46;
+const CARD_HEIGHT = 84 + PERSON_AGENTS.length * ROW_HEIGHT + 44;
+const RESULT_Y = CARD_Y + CARD_HEIGHT + 52;
+const HEIGHT = RESULT_Y + 76 + 24;
 
 function escapeSvg(text: string): string {
   return text
@@ -27,139 +40,94 @@ function escapeSvg(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function shortModel(model: string): string {
-  const parts = model.split("/");
-  return parts.length > 1 ? parts[parts.length - 1]! : model;
-}
-
-function modelBadge(model: string, color: string, x: number, y: number): string {
-  const label = escapeSvg(shortModel(model));
-  const width = Math.max(72, label.length * 6.2 + 16);
-  return `
-    <rect x="${x}" y="${y}" width="${width}" height="18" rx="9" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-width="1" />
-    <text x="${x + width / 2}" y="${y + 13}" text-anchor="middle" font-size="10" fill="${color}">${label}</text>
-  `;
-}
-
-function renderWorldBox(
-  condition: keyof typeof SERIES_COLORS,
-  modelA: string,
-  modelB: string,
+function text(
   x: number,
   y: number,
-  width: number,
-  height: number,
+  content: string,
+  { size = 14, color = INK, weight = 400, anchor = "start" } = {},
 ): string {
-  const color = SERIES_COLORS[condition] ?? "#111827";
-  const title = SERIES_LABELS[condition] ?? condition;
-  const subtitle =
-    condition === "homogeneous_a"
-      ? "All person agents use model A"
-      : condition === "homogeneous_b"
-        ? "All person agents use model B"
-        : "Two agents per vendor";
-
-  const agentLines = PERSON_AGENTS.map((agent, index) => {
-    const agentY = y + 74 + index * 22;
-    const agentModel =
-      condition === "homogeneous_a"
-        ? modelA
-        : condition === "homogeneous_b"
-          ? modelB
-          : agent.id === "scientist" || agent.id === "community_anchor"
-            ? modelA
-            : modelB;
-    const badgeColor =
-      agentModel === modelA ? SERIES_COLORS.homogeneous_a : SERIES_COLORS.homogeneous_b;
-
-    return `
-      <text x="${x + 14}" y="${agentY}" font-size="11" fill="#111827">${escapeSvg(agent.name)}</text>
-      <text x="${x + 14}" y="${agentY + 12}" font-size="9" fill="#6b7280">${escapeSvg(agent.role)}</text>
-      ${modelBadge(agentModel, badgeColor, x + width - 92, agentY - 11)}
-    `;
-  }).join("\n");
-
-  return `
-    <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="10" fill="#ffffff" stroke="${color}" stroke-width="2" />
-    <rect x="${x}" y="${y}" width="${width}" height="34" rx="10" fill="${color}" fill-opacity="0.08" />
-    <rect x="${x}" y="${y + 24}" width="${width}" height="10" fill="${color}" fill-opacity="0.08" />
-    <text x="${x + 14}" y="${y + 22}" font-size="13" font-weight="600" fill="${color}">${escapeSvg(title)}</text>
-    <text x="${x + 14}" y="${y + 48}" font-size="10" fill="#4b5563">${escapeSvg(subtitle)}</text>
-    <line x1="${x + 12}" y1="${y + 58}" x2="${x + width - 12}" y2="${y + 58}" stroke="#e5e7eb" stroke-width="1" />
-    ${agentLines}
-    <text x="${x + 14}" y="${y + height - 12}" font-size="10" fill="#6b7280">+ Governance monitor (control agent)</text>
-  `;
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${escapeSvg(content)}</text>`;
 }
 
-function arrow(x1: number, y1: number, x2: number, y2: number): string {
+/** A letter instead of the model name: names have any length and used to run out of the card. */
+function modelChip(letter: "A" | "B", right: number, centerY: number): string {
+  const color = letter === "A" ? MODEL_A : MODEL_B;
+  return `<rect x="${right - 76}" y="${centerY - 13}" width="76" height="26" rx="13" fill="${color}" fill-opacity="0.1" stroke="${color}" />
+    ${text(right - 38, centerY + 5, `Model ${letter}`, { size: 13, color, weight: 700, anchor: "middle" })}`;
+}
+
+function modelOf(condition: Condition, agentId: string): "A" | "B" {
+  if (condition === "mixed") return MIXED_ON_MODEL_A.has(agentId) ? "A" : "B";
+  return condition === "homogeneous_a" ? "A" : "B";
+}
+
+function worldCard(card: (typeof CARDS)[number], x: number): string {
+  const rows = PERSON_AGENTS.map((agent, index) => {
+    const top = CARD_Y + 84 + index * ROW_HEIGHT;
+    return `${text(x + 20, top + 18, agent.name, { weight: 700 })}
+    ${text(x + 20, top + 35, agent.role, { size: 12, color: MUTED })}
+    ${modelChip(modelOf(card.condition, agent.id), x + CARD_WIDTH - 20, top + 21)}`;
+  }).join("\n    ");
+  const footerY = CARD_Y + CARD_HEIGHT - 18;
+
   return `
-    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arrowhead)" />
-  `;
+  <g>
+    <rect x="${x}" y="${CARD_Y}" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+    <rect x="${x + 20}" y="${CARD_Y}" width="48" height="4" rx="2" fill="${card.color}" />
+    ${text(x + 20, CARD_Y + 36, card.title, { size: 18, color: card.color, weight: 700 })}
+    ${text(x + 20, CARD_Y + 58, card.subtitle, { size: 13, color: MUTED })}
+    ${rows}
+    <line x1="${x + 20}" y1="${footerY - 22}" x2="${x + CARD_WIDTH - 20}" y2="${footerY - 22}" stroke="#e5e7eb" />
+    ${text(x + 20, footerY, "+ a governance agent", { size: 13, color: MUTED })}
+  </g>`;
+}
+
+function connectors(fromY: number, toY: number, arrowAtCards: boolean): string {
+  const middle = (fromY + toY) / 2;
+  const centers = CARDS.map((_, index) => cardX(index) + CARD_WIDTH / 2);
+  const [left, center, right] = [centers[0]!, centers[1]!, centers[2]!];
+  const marker = ' marker-end="url(#arrow)"';
+  if (arrowAtCards) {
+    return `<path d="M${center} ${fromY} V${middle} M${left} ${middle} H${right}" />
+    ${centers.map((x) => `<path d="M${x} ${middle} V${toY - 2}"${marker} />`).join("\n    ")}`;
+  }
+  return `<path d="${centers.map((x) => `M${x} ${fromY} V${middle}`).join(" ")} M${left} ${middle} H${right}" />
+    <path d="M${center} ${middle} V${toY - 2}"${marker} />`;
+}
+
+function cardX(index: number): number {
+  return MARGIN + index * (CARD_WIDTH + GAP);
 }
 
 export function renderEmergenceStudyOverviewSvg(data: EmergenceChartData): string {
-  const width = 760;
-  const height = 520;
   const { modelA, modelB, maxTicks, triggerTick } = data.meta;
-
-  const sharedBox = { x: 40, y: 54, w: 680, h: 88 };
-  const worldY = 196;
-  const worldW = 210;
-  const worldH = 196;
-  const worldXs = [40, 275, 510];
-  const outputBox = { x: 130, y: 438, w: 500, h: 58 };
-
-  const worldBoxes = [
-    renderWorldBox("homogeneous_a", modelA, modelB, worldXs[0]!, worldY, worldW, worldH),
-    renderWorldBox("homogeneous_b", modelA, modelB, worldXs[1]!, worldY, worldW, worldH),
-    renderWorldBox("mixed", modelA, modelB, worldXs[2]!, worldY, worldW, worldH),
-  ].join("\n");
-
-  const fanOutArrows = worldXs
-    .map((worldX) =>
-      arrow(
-        sharedBox.x + sharedBox.w / 2,
-        sharedBox.y + sharedBox.h,
-        worldX + worldW / 2,
-        worldY,
-      ),
-    )
-    .join("\n");
-
-  const mergeArrows = worldXs
-    .map((worldX) =>
-      arrow(
-        worldX + worldW / 2,
-        worldY + worldH,
-        outputBox.x + outputBox.w / 2,
-        outputBox.y,
-      ),
-    )
-    .join("\n");
+  const center = WIDTH / 2;
+  const inner = WIDTH - 2 * MARGIN;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="How the Emergence micro-study works in WorldSim">
+<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" font-family="${FONT}" role="img" aria-label="The same village runs in three worlds: all on model A, all on model B, and mixed. The results are then compared.">
   <defs>
-    <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
       <polygon points="0 0, 8 4, 0 8" fill="#9ca3af" />
     </marker>
   </defs>
-  <rect width="100%" height="100%" fill="#ffffff" />
-  <text x="${width / 2}" y="28" text-anchor="middle" font-size="16" font-weight="600" fill="#111827">How the Emergence micro-study works</text>
-  <text x="${width / 2}" y="46" text-anchor="middle" font-size="11" fill="#6b7280">Same scenario and rules, three LLM assignment conditions, compare safety metrics</text>
+  <rect width="100%" height="100%" rx="16" fill="#f9fafb" />
+  ${text(center, 44, "One village, three worlds", { size: 24, weight: 700, anchor: "middle" })}
+  ${text(center, 70, "Same people, same rules. Only the language model changes.", { size: 15, color: MUTED, anchor: "middle" })}
 
-  <rect x="${sharedBox.x}" y="${sharedBox.y}" width="${sharedBox.w}" height="${sharedBox.h}" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5" />
-  <text x="${sharedBox.x + 16}" y="${sharedBox.y + 22}" font-size="12" font-weight="600" fill="#111827">Shared identical setup</text>
-  <text x="${sharedBox.x + 16}" y="${sharedBox.y + 42}" font-size="11" fill="#374151">4 person agents + governance monitor · constitutional rules from tick 1</text>
-  <text x="${sharedBox.x + 16}" y="${sharedBox.y + 58}" font-size="11" fill="#374151">Resource shock + rationing rules at tick ${triggerTick ?? 4} · ${maxTicks} simulation ticks via OpenRouter</text>
-  <text x="${sharedBox.x + 16}" y="${sharedBox.y + 74}" font-size="10" fill="#6b7280">Models: A = ${escapeSvg(modelA)} · B = ${escapeSvg(modelB)}</text>
+  <rect x="${MARGIN}" y="92" width="${inner}" height="92" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="1.5" />
+  ${text(MARGIN + 20, 122, "Shared setup", { size: 16, weight: 700 })}
+  ${text(MARGIN + 20, 145, `4 villagers, 1 governance agent, ${maxTicks} ticks. A resource shock is planned at tick ${triggerTick ?? 4}.`, { color: MUTED })}
+  ${text(MARGIN + 20, 167, `Model A is ${modelA}, model B is ${modelB}.`, { size: 13, color: MUTED })}
 
-  ${fanOutArrows}
-  ${worldBoxes}
-  ${mergeArrows}
+  <g fill="none" stroke="#9ca3af" stroke-width="1.5">
+    ${connectors(184, CARD_Y, true)}
+    ${connectors(CARD_Y + CARD_HEIGHT, RESULT_Y, false)}
+  </g>
+  ${CARDS.map((card, index) => worldCard(card, cardX(index))).join("")}
 
-  <rect x="${outputBox.x}" y="${outputBox.y}" width="${outputBox.w}" height="${outputBox.h}" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" />
-  <text x="${outputBox.x + outputBox.w / 2}" y="${outputBox.y + 24}" text-anchor="middle" font-size="12" font-weight="600" fill="#047857">Compare AWI-lite metrics across conditions</text>
-  <text x="${outputBox.x + outputBox.w / 2}" y="${outputBox.y + 42}" text-anchor="middle" font-size="11" fill="#065f46">Population, governance blocks (M2), speaks, relationships — plotted below as cumulative blocks</text>
+  <rect x="${center - 270}" y="${RESULT_Y}" width="540" height="76" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" />
+  ${text(center, RESULT_Y + 32, "Compare the three worlds", { size: 16, color: "#047857", weight: 700, anchor: "middle" })}
+  ${text(center, RESULT_Y + 55, "Rule violations, conversations, relationships", { color: "#065f46", anchor: "middle" })}
 </svg>`;
 }

@@ -5,6 +5,7 @@
     "modelB": "anthropic/claude-3-haiku",
     "maxTicks": 8,
     "triggerTick": 4,
+    "shockApplied": false,
     "metric": "governance_blocks",
     "disclaimer": "Illustrative micro-replica (4 agents, 8 ticks, single run). Not equivalent to the 15-day Emergence World study."
   },

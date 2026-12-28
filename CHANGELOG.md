@@ -19,6 +19,22 @@ This is the work towards 2.0, which changes default behaviour. Read
 - Messages wait for an agent that is paused. `messageRouting.speechTtlTicks` and `maxUnread` limit them.
 - In `enforce` mode `validate` is asked again before the action takes effect when others acted in the
   meantime, so two agents cannot both be allowed to take the last unit.
+- `docker compose up` needs `WORLDSIM_STUDIO_TOKEN` and publishes Studio on this machine only.
+- New README, with the offline demo and a real run at the top, and more npm keywords
+  ([#68](https://github.com/francemazzi/worldsim/issues/68)).
+- The cross-vendor diagram has a new layout, because labels ran out of their boxes. The chart now says
+  that its shock was not applied, and draws no conclusion
+  ([#64](https://github.com/francemazzi/worldsim/issues/64)).
+
+### Added
+
+- `examples/water-rationing`: a short scenario in English that prints a readable transcript and runs on a
+  local model. `npm run readme:demo` draws the README animation from its saved output.
+- `engines` in `package.json`: WorldSim needs Node.js 22 or later, which was true but not declared.
+
+### Fixed
+
+- The Docker image builds and starts, and runs the same demo as `npx worldsim demo`.
 
 ## [1.9.0] - 2026-12-28
 
