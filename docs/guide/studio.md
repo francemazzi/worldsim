@@ -22,6 +22,12 @@ npx worldsim studio
 - **Relationship Graph** — visualize who influences whom and how social ties evolve
 - **Report** — review post-run metrics, trends, and behavior distribution
 
+## With a keyboard or a phone
+
+Everything can be reached with Tab and used with Enter. The first Tab on a page shows a link that skips the menu, and a page that you open takes the focus, so that the next Tab goes into it. Charts are pictures with a short description. The numbers behind those of the report are in the file that **Download JSON** saves.
+
+On a screen narrower than 720 px the menu is behind the **Menu** button. Wide charts and tables scroll sideways inside their box.
+
 ## Pause, resume and stop
 
 The buttons under the state of the world, at the bottom of the side bar, act on the run on screen and on no other, also when several runs share a world.

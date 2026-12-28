@@ -78,6 +78,23 @@ async function open({ agents = 3, total = 0 } = {}) {
     nodes: () => document.querySelectorAll("#page *").length,
   };
 }
+/** The report of a run with one agent. */
+function reportOf(totalTicks: number, moods: Record<number, string>) {
+  const ticks = Array.from({ length: totalTicks + 1 }, (_, tick) => tick);
+  const agents = [{
+    agentId: "a0", name: "Anna", role: "person", personality: [], actions: {}, totalActions: 0, statusChanges: [],
+    moodTrajectory: ticks.filter((tick) => moods[tick]).map((tick) => ({ tick, mood: moods[tick] })),
+    energyTrajectory: ticks.map((tick) => ({ tick, energy: 100 - (tick * 100) / totalTicks })),
+  }];
+  const metrics = { totalSpeaks: 0, ruleViolations: 0, totalTokens: 0, avgLatencyMs: 0, estimatedCost: { amount: 0, currency: "USD" } };
+  const summary = { worldId: "w", totalTicks, agentCount: 1, totalActions: 0, durationMs: 0 };
+  return { summary, metrics, agents, timeline: [] };
+}
+function serveReport(report: unknown): void {
+  const answer = page.window.fetch;
+  page.window.fetch = async (url: string) =>
+    url.endsWith("/report/live") ? { status: 200, ok: true, json: async () => ({ runId: "r", report }) } : answer(url);
+}
 const down = (from: number, count: number) => Array.from({ length: count }, (_, i) => from - i);
 
 describe("the page of Studio", () => {
@@ -159,15 +176,15 @@ describe("the page of Studio", () => {
   it("does not draw again a part that has not changed", async () => {
     const studio = await open({ total: 5 });
     await studio.go("agents");
-    const card = studio.document.querySelector("[data-agent-detail]");
+    const card = studio.document.querySelector(".agent-card");
     const nav = studio.document.querySelector("#nav [data-nav]");
     await studio.logs(5);
     expect(studio.document.getElementById("status").textContent).toContain("Tick: 2");
-    expect(studio.document.querySelector("[data-agent-detail]")).toBe(card);
+    expect(studio.document.querySelector(".agent-card")).toBe(card);
     expect(studio.document.querySelector("#nav [data-nav]")).toBe(nav);
 
     await studio.logs(1, { over: { statuses: { a0: "paused" } } });
-    expect(studio.document.querySelector("[data-agent-detail]").textContent).toContain("paused");
+    expect(studio.document.querySelector(".agent-card").textContent).toContain("paused");
   });
 
   it("draws once per frame, however many updates come in", async () => {
@@ -320,6 +337,175 @@ describe("the page of Studio", () => {
     });
   });
 
+  describe("without a mouse", () => {
+    const ACTIONS = { "action:executed": { actionId: "act-1", actionType: "speak", payload: "Hello" } };
+    /** Studio with an action to explain and a report, and a keyboard that does what a browser does with native controls. */
+    async function keyboard() {
+      const clickedInVain: string[] = [];
+      const studio = await open({ total: 3 });
+      const { window } = page;
+      window.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: () => () => ({ width: 10 }), set: () => true });
+      const listen = window.EventTarget.prototype.addEventListener;
+      window.EventTarget.prototype.addEventListener = function (type: string, ...rest: unknown[]) {
+        if (type === "click" && !this.matches?.("button, a[href], input, select")) clickedInVain.push(this.outerHTML?.slice(0, 80));
+        return listen.call(this, type, ...rest);
+      };
+      serveReport({
+        ...reportOf(3, { 0: "calm" }),
+        network: { centrality: [], density: [{ tick: 0, value: 0.1 }, { tick: 3, value: 0.4 }], reciprocity: 0, communities: [], homophily: [], relationshipChanges: [], sociogramFinal: { edges: [] } },
+        dialogue: { conversationStats: { total: 1, avgTurns: 1 }, voiceGini: 0, responseRate: [], avgMessageChars: [], voiceByAgent: [{ agentId: "a0", speaks: 4 }], speakMatrix: [{ from: "a0", to: "a1", count: 4 }] },
+        archetypes: { perAgent: [{ agentId: "a0", archetype: "skeptic", score: 1, rationale: "", subScores: { compliant: 0, skeptic: 1, resistant: 0, apathetic: 0 } }], moodVarianceByTick: [], emotionalContagion: [] },
+      });
+      const answer = window.fetch;
+      window.fetch = async (url: string) => {
+        const { pathname } = new URL(url, "http://localhost");
+        const found: unknown = {
+          "/api/actions/why": {
+            agentId: "a0", tick: 1, actionType: "speak", payload: "Hello", read: [], missed: [], rules: [], changedInTick: [], outcome: { tookEffect: true },
+            effects: { tools: [], messages: [] }, cost: { models: [], requests: 0, cached: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
+          },
+          "/api/scenarios": { presets: [{ id: "well", name: "The well", description: "", agentCount: 1, maxTicks: 1 }], hasApiKey: true },
+          "/api/graph": { nodes: [{ id: "a0", name: "Anna" }, { id: "a1", name: "Bruno" }], relationships: [{ from: "a0", to: "a1", type: "knows", strength: 1 }] },
+          "/api/perception/status": { enabled: true, currentTick: 1 },
+        }[pathname];
+        return found ? { status: 200, ok: true, json: async () => structuredClone(found) } : answer(url);
+      };
+      const { document } = studio;
+      const stops = (): any[] => [...document.querySelectorAll("a[href], button, input, select, [tabindex='0']")].filter((el: any) => !el.disabled);
+      const nameOf = (el: any): string => (el.getAttribute("aria-label") ?? el.labels?.[0]?.textContent ?? el.textContent).replace(/\s+/g, " ").trim();
+      return {
+        ...studio, clickedInVain, stops, nameOf,
+        heading: () => document.querySelector("#page h1")?.textContent.trim(),
+        /** Tab, from where the focus is to what has this name, then Enter. */
+        enter: async (name: string | RegExp) => {
+          const all = stops();
+          const from = all.findIndex((el) => el.compareDocumentPosition(document.activeElement) & 2 || el === document.activeElement);
+          const at = document.activeElement === document.body ? 0 : Math.max(0, from);
+          const next = [...all.slice(at), ...all.slice(0, at)].find((el) => (typeof name === "string" ? nameOf(el) === name : name.test(nameOf(el))));
+          if (!next) throw new Error(`Nothing to press for ${name}: ${all.map(nameOf).join(" | ")}`);
+          next.focus();
+          expect(document.activeElement).toBe(next);
+          next.click();
+          await studio.drawn();
+        },
+      };
+    }
+    const PAGES = ["dashboard", "agents", "events", "perception", "graph", "scenarios", "report", "worlds", "setup"];
+
+    it("goes from the menu to an agent, an action and a report", async () => {
+      const studio = await keyboard();
+      await studio.enter("Agents");
+      expect(studio.heading()).toBe("Agents");
+      expect(studio.document.activeElement.id).toBe("page");
+      await studio.enter("Agent 0");
+      expect(studio.heading()).toBe("Agent 0");
+      expect(studio.document.activeElement.id).toBe("page");
+      await studio.enter(/Back to Agents/);
+      expect(studio.heading()).toBe("Agents");
+
+      await studio.enter("Event Log");
+      await studio.logs(0, { over: { eventCount: 4, events: [{ ...event(3), agentName: "Anna", payload: ACTIONS["action:executed"] }] } });
+      await studio.enter("Why? Anna, speak, T0");
+      expect(studio.heading()).toBe("Why did they act?");
+      await studio.enter("Back");
+      expect(studio.heading()).toBe("Event Log");
+
+      await studio.enter("Report");
+      expect(studio.heading()).toBe("Simulation Report");
+      await studio.enter("Rete");
+      expect(studio.document.activeElement.textContent).toBe("Rete");
+      expect(studio.document.activeElement.getAttribute("aria-pressed")).toBe("true");
+      expect(studio.clickedInVain).toEqual([]);
+    });
+
+    it("gives every page one title, headings in order, landmarks and a name for each control", async () => {
+      const studio = await keyboard();
+      const { document } = studio;
+      const check = (where: string) => {
+        const levels = [...document.querySelectorAll("#page h1, #page h2, #page h3, #page h4")].map((el: any) => Number(el.tagName[1]));
+        expect(levels.filter((level) => level === 1), where).toHaveLength(1);
+        expect(levels[0], where).toBe(1);
+        levels.forEach((level, i) => expect(level - (levels[i - 1] ?? 0), where).toBeLessThanOrEqual(1));
+        expect(document.title, where).toBe(`${studio.heading()} - WorldSim Studio`);
+        expect(document.getElementById(document.querySelector("main").getAttribute("aria-labelledby")).tagName, where).toBe("H1");
+        const unnamed = studio.stops().filter((el) => !studio.nameOf(el));
+        expect(unnamed.map((el) => el.outerHTML), where).toEqual([]);
+        const names = studio.stops().filter((el) => el.tagName === "BUTTON").map(studio.nameOf);
+        expect(names.filter((name, i) => names.indexOf(name) !== i), where).toEqual([]);
+        for (const canvas of document.querySelectorAll("canvas")) expect(canvas.getAttribute("aria-label"), where).toBeTruthy();
+      };
+      for (const name of PAGES) {
+        await studio.go(name);
+        check(name);
+        expect(document.querySelector("#nav [aria-current=page]").textContent.trim(), name).toBe(
+          document.querySelector(`#nav [data-nav=${name}]`).textContent.trim());
+      }
+      await studio.go("report");
+      for (const tab of ["overview", "network", "dialogue", "shock", "archetypes", "narrative"]) {
+        await studio.click(`[data-report-subtab=${tab}]`);
+        check(tab);
+      }
+      await studio.go("agents");
+      await studio.click("[data-agent-detail=a0]");
+      check("agent");
+      expect(document.querySelectorAll("main, header, nav")).toHaveLength(3);
+      expect(document.querySelector("header section").getAttribute("aria-label")).toBe("World");
+      expect(studio.clickedInVain).toEqual([]);
+    });
+
+    it("keeps the focus while the world goes on", async () => {
+      const studio = await keyboard();
+      await studio.go("events");
+      await studio.logs(0, { over: { eventCount: 4, events: [{ ...event(3), payload: ACTIONS["action:executed"] }] } });
+      studio.document.querySelector("[data-why=act-1]").focus();
+      await studio.logs(2);
+      expect(studio.document.activeElement.getAttribute("data-why")).toBe("act-1");
+
+      studio.document.getElementById("world-selector").focus();
+      page.window.fetch = async () => ({ status: 200, ok: true, json: async () => ({ worlds: [{ worldId: "w", status: "stopped" }], runs: [] }) });
+      studio.handlers["world:status"]!({ worldId: "w", runId: "r", status: "stopped" });
+      await studio.drawn();
+      expect(studio.document.getElementById("world-selector").textContent).toContain("stopped");
+      expect(studio.document.activeElement.id).toBe("world-selector");
+    });
+
+    it("moves the focus to the page when what had it is gone, and never takes it unasked", async () => {
+      const studio = await keyboard();
+      expect(studio.document.activeElement).toBe(studio.document.body);
+      await studio.go("worlds");
+      const { document } = studio;
+      page.window.fetch = async () => ({ status: 200, ok: true, json: async () => ({ runs: [{ runId: "r", worldId: "w", tick: 1, totalActions: 1, status: "stopped", canBranch: true }], worlds: [{ worldId: "w", status: "stopped" }] }) });
+      await studio.click("#worlds-refresh");
+      await studio.enter("Branch run r");
+      await studio.enter("Cancel");
+      expect(document.getElementById("branch-form")).toBeNull();
+      expect(document.activeElement.id).toBe("page");
+    });
+
+    it("does not show the agent that was open before while another one loads", async () => {
+      const studio = await keyboard();
+      await studio.go("agents");
+      await studio.click("[data-agent-detail=a0]");
+      await studio.go("agents");
+      const answer = page.window.fetch;
+      page.window.fetch = async (url: string) => (url.startsWith("/api/agents/a1") ? new Promise(() => {}) : answer(url));
+      await studio.click("[data-agent-detail=a1]");
+      expect(studio.heading()).toBe("a1");
+    });
+
+    it("opens the menu of a small screen, and closes it after a choice", async () => {
+      const studio = await keyboard();
+      const toggle = studio.document.getElementById("menu-toggle");
+      const open = () => [toggle.getAttribute("aria-expanded"), studio.document.querySelector(".app").classList.contains("menu-open")];
+      expect(toggle.getAttribute("aria-controls")).toBe("nav");
+      expect(open()).toEqual(["false", false]);
+      await studio.enter("Menu");
+      expect(open()).toEqual(["true", true]);
+      await studio.enter("Report");
+      expect(open()).toEqual(["false", false]);
+    });
+  });
+
   describe("the charts of the report", () => {
     const WIDTH = 1000;
     const HEIGHT = 280;
@@ -344,19 +530,7 @@ describe("the page of Studio", () => {
           measureText: () => ({ width: 10 }),
         } as any;
       };
-      const ticks = Array.from({ length: totalTicks + 1 }, (_, tick) => tick);
-      const answer = window.fetch;
-      window.fetch = async (url: string) => {
-        if (!url.endsWith("/report/live")) return answer(url);
-        const agents = [{
-          agentId: "a0", name: "Anna", role: "person", personality: [], actions: {}, totalActions: 0, statusChanges: [],
-          moodTrajectory: ticks.filter((tick) => moods[tick]).map((tick) => ({ tick, mood: moods[tick] })),
-          energyTrajectory: ticks.map((tick) => ({ tick, energy: 100 - (tick * 100) / totalTicks })),
-        }];
-        const metrics = { totalSpeaks: 0, ruleViolations: 0, totalTokens: 0, avgLatencyMs: 0, estimatedCost: { amount: 0, currency: "USD" } };
-        const summary = { worldId: "w", totalTicks, agentCount: 1, totalActions: 0, durationMs: 0 };
-        return { status: 200, ok: true, json: async () => ({ report: { summary, metrics, agents, timeline: [] } }) };
-      };
+      serveReport(reportOf(totalTicks, moods));
       await studio.go("report");
       const [mood, energy] = charts.slice(-3) as [typeof charts[0], typeof charts[0]];
       const under = (cells: any[], tick: number) => {

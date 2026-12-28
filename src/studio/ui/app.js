@@ -28,6 +28,8 @@
     scenarioStarting: false,
     worlds: [],
     selectedWorldId: "",
+    /** Only small screens hide the menu. */
+    menuOpen: false,
     // About the run with this id: whether to ask before stopping it, and what went wrong
     control: { runId: null, confirming: false, error: null, sending: false },
     worldRuns: [],
@@ -97,12 +99,12 @@
 
   function renderTokenForm() {
     return `
-      <div style="max-width:360px;margin:15vh auto;padding:0 16px">
-        <div class="section-title">WorldSim Studio</div>
+      <main style="max-width:360px;margin:15vh auto;padding:0 16px">
+        <h1 class="section-title" id="page-title">WorldSim Studio</h1>
         <div class="section-subtitle">${token ? "This token was not accepted." : "This Studio is protected by a token."}</div>
         <input class="filter-input" type="password" id="token-input" aria-label="Access token" placeholder="Access token" autocomplete="off" style="width:100%;margin:12px 0">
         <button class="btn btn-primary" id="token-submit">Open Studio</button>
-      </div>
+      </main>
     `;
   }
 
@@ -133,11 +135,12 @@
     if (total <= PAGE_ROWS && !more) return "";
     const first = state.firstRow[list] || 0;
     const last = Math.min(first + PAGE_ROWS, total);
+    const what = list.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
     return `
       <div class="pager">
-        <button class="btn btn-sm" data-list="${list}" data-first="${Math.max(0, first - PAGE_ROWS)}" ${first === 0 ? "disabled" : ""}>Previous</button>
+        <button class="btn btn-sm" id="${list}-previous" aria-label="Previous ${what}" data-list="${list}" data-first="${Math.max(0, first - PAGE_ROWS)}" ${first === 0 ? "disabled" : ""}>Previous</button>
         <span>${first + 1}–${last} of ${total}${more ? "+" : ""}</span>
-        <button class="btn btn-sm" data-list="${list}" data-first="${first + PAGE_ROWS}" ${last >= total && !more ? "disabled" : ""}>Next</button>
+        <button class="btn btn-sm" id="${list}-next" aria-label="Next ${what}" data-list="${list}" data-first="${first + PAGE_ROWS}" ${last >= total && !more ? "disabled" : ""}>Next</button>
       </div>
     `;
   }
@@ -404,6 +407,7 @@
   function navigate(page, detail) {
     state.page = page;
     state.agentDetailId = detail || null;
+    state.menuOpen = false;
     state.firstRow = {};
     render();
 
@@ -431,13 +435,8 @@
     const container = document.getElementById("graph-canvas");
     if (!container || !state.graph) return;
 
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
-    container.innerHTML = "";
-    container.appendChild(canvas);
-
+    const canvas = addCanvas(container, `Graph of ${state.graph.nodes.length} agents and ${state.graph.relationships.length} relationships. The page of each agent lists its own.`, 0);
+    const rect = canvas;
     const ctx = canvas.getContext("2d");
     const nodes = state.graph.nodes.map((n, i) => ({
       ...n,
@@ -489,8 +488,9 @@
         node.vy += (rect.height / 2 - node.y) * 0.001;
         node.vx *= 0.9;
         node.vy *= 0.9;
-        node.x += node.vx;
-        node.y += node.vy;
+        // Inside, with room for the name.
+        node.x = Math.min(Math.max(node.x + node.vx, 40), rect.width - 40);
+        node.y = Math.min(Math.max(node.y + node.vy, 24), rect.height - 40);
       }
     }
 
@@ -619,20 +619,31 @@
     }
     if (!document.getElementById("page")) {
       app.innerHTML = `
+        <a class="skip-link" href="#page">Skip to the page</a>
         <div class="app">
-          <div class="sidebar">
-            <div class="sidebar-header"><span class="logo">&#x1F30D;</span> WorldSim Studio</div>
-            <div class="sidebar-nav" id="nav"></div>
-            <div class="sidebar-status">
-              <div style="margin-bottom:8px" id="worlds"></div>
-              <div id="status"></div>
-              <div id="controls"></div>
+          <header class="sidebar">
+            <div class="sidebar-header">
+              <span class="logo" aria-hidden="true">&#x1F30D;</span> WorldSim Studio
+              <button class="btn btn-sm btn-quiet" id="menu-toggle" aria-controls="nav" aria-expanded="false">Menu</button>
             </div>
-          </div>
-          <div class="main" id="page"></div>
+            <nav class="sidebar-nav" id="nav" aria-label="Pages"></nav>
+            <section class="sidebar-status" aria-label="World">
+              <div id="worlds"></div>
+              <div class="world-status" id="status"></div>
+              <div id="controls"></div>
+            </section>
+          </header>
+          <main class="main" id="page" tabindex="-1" aria-labelledby="page-title"></main>
         </div>
       `;
+      document.getElementById("menu-toggle").addEventListener("click", () => {
+        state.menuOpen = !state.menuOpen;
+        render();
+      });
     }
+    const focused = document.activeElement;
+    document.querySelector(".app").classList.toggle("menu-open", state.menuOpen);
+    document.getElementById("menu-toggle").setAttribute("aria-expanded", state.menuOpen);
     if (setPart("nav", renderNav())) attachNav(document.getElementById("nav"));
     if (setPart("worlds", renderWorldSelector())) {
       document.getElementById("world-selector").addEventListener("change", (event) => selectWorld(event.target.value));
@@ -644,16 +655,37 @@
     const changed = setPart("page", renderPage());
     if (changed) {
       if (paintedPage === state.page) restoreText(typed);
-      else document.getElementById("page").scrollTop = 0;
       attachHandlers();
+      document.title = `${document.getElementById("page-title").textContent.trim()} - WorldSim Studio`;
     }
-    if (changed || redrawCharts) drawCharts();
+    if (paintedPage !== null && paintedPage !== state.page) startOfPage();
+    else restoreFocus(focused);
     paintedPage = state.page;
+    const redraw = changed || redrawCharts;
     redrawCharts = false;
+    if (redraw) drawCharts();
   }
 
   let paintedPage = null;
   const painted = {};
+
+  /** A page that was asked for is read from its title, and the next Tab goes into it. */
+  function startOfPage() {
+    const page = document.getElementById("page");
+    page.scrollTop = 0;
+    // On a small screen the whole document scrolls.
+    document.documentElement.scrollTop = 0;
+    page.focus({ preventScroll: true });
+  }
+
+  /** What had the focus may have been drawn again. The browser would go back to the start of the document. */
+  function restoreFocus(focused) {
+    if (focused === document.body || document.activeElement !== document.body) return;
+    const names = [...focused.attributes].filter(({ name }) => name === "id" || name.startsWith("data-"));
+    const same = names.map(({ name, value }) => `[${name}="${value.replace(/["\\]/g, "\\$&")}"]`).join("");
+    if (same) document.querySelector(same)?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) document.getElementById("page").focus({ preventScroll: true });
+  }
 
   /** Replaces a part of the page, only if it is different. */
   function setPart(id, html) {
@@ -684,6 +716,35 @@
         input.setSelectionRange(...focus);
       }
     }
+  }
+
+  /** Narrower than this, the names and the legends of a chart do not fit: it scrolls instead. */
+  const CHART_WIDTH = 480;
+  const listed = (items) => items.slice(0, 20).join(", ") + (items.length > 20 ? ` and ${items.length - 20} more` : "");
+
+  /** An empty canvas in place of what the container has. `label` is all that a screen reader gets of it. */
+  function addCanvas(container, label, minWidth = CHART_WIDTH) {
+    const { width, height } = container.getBoundingClientRect();
+    const scrolled = container.scrollLeft;
+    const canvas = document.createElement("canvas");
+    // Without the border.
+    const room = container.clientWidth || width;
+    canvas.width = Math.max(room, minWidth);
+    // Before the height is read: the scroll bar takes some of it.
+    container.style.overflowX = canvas.width > room ? "scroll" : "hidden";
+    canvas.height = container.clientHeight || height;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", label);
+    container.replaceChildren(canvas);
+    container.scrollLeft = scrolled;
+    if (canvas.width > room) {
+      container.tabIndex = 0;
+      container.setAttribute("role", "region");
+      container.setAttribute("aria-label", container.closest(".card").querySelector("h2").textContent);
+    } else {
+      for (const name of ["tabindex", "role", "aria-label"]) container.removeAttribute(name);
+    }
+    return canvas;
   }
 
   function drawCharts() {
@@ -744,10 +805,10 @@
     const control = state.control.runId === state.world?.runId ? state.control : {};
     const error = control.error ? `<div class="world-controls-error" role="alert">${esc(control.error)}</div>` : "";
     if (!isLive()) return error;
-    const button = (action, label, style = "") => `<button class="btn btn-sm ${style}" data-control="${action}">${label}</button>`;
+    const button = (action, label, style = "") => `<button class="btn btn-sm ${style}" data-control="${action}" ${control.confirming ? 'aria-describedby="stop-question"' : ""}>${label}</button>`;
     if (control.confirming) {
       return `
-        <div class="world-controls-question">Stop this world? It cannot be resumed.</div>
+        <div class="world-controls-question" id="stop-question">Stop this world? It cannot be resumed.</div>
         <div class="world-controls">${button("stop", "Stop world", "btn-danger")}${button("cancel", "Cancel")}</div>
       `;
     }
@@ -791,12 +852,13 @@
   }
 
   function navItem(page, label, disabled) {
-    const active = state.page === page ? "active" : "";
-    const cls = disabled ? "disabled" : "";
-    return `<div class="nav-item ${active} ${cls}" data-nav="${disabled ? "" : page}">
+    // An agent and the reasons of an action belong to the page that they were opened from.
+    const { page: at } = state;
+    const current = at === page || (at === "agentDetail" && page === "agents") || (at === "why" && page === state.whyFrom?.[0]);
+    return `<button class="nav-item ${current ? "active" : ""}" data-nav="${page}" ${current ? 'aria-current="page"' : ""} ${disabled ? "disabled" : ""}>
       ${label}
       ${disabled ? '<span class="badge">N/A</span>' : ""}
-    </div>`;
+    </button>`;
   }
 
   function renderPage() {
@@ -830,7 +892,7 @@
     const tuningOutliers = (state.tuningAgents || []).filter((a) => (a.warnings || []).length > 0);
 
     return `
-      <div class="section-title">Dashboard</div>
+      <h1 class="section-title" id="page-title">Dashboard</h1>
       <div class="stats-row">
         <div class="stat-card">
           <div class="stat-value">${tick}</div>
@@ -856,7 +918,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Recent Activity</span>
+          <h2 class="card-title">Recent Activity</h2>
         </div>
         <div class="event-list">
           ${state.events.slice(0, 10).map(renderEventRow).join("")}
@@ -866,14 +928,14 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Connected Stores</span>
+          <h2 class="card-title">Connected Stores</h2>
         </div>
         ${renderStoresSummary()}
       </div>
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Cost & Latency Tuning</span>
+          <h2 class="card-title">Cost & Latency Tuning</h2>
           <span class="badge">${tuningOutliers.length} outliers</span>
         </div>
         <div class="event-list">
@@ -905,13 +967,13 @@
 
   function renderAgents() {
     return `
-      <div class="section-title">Agents</div>
+      <h1 class="section-title" id="page-title">Agents</h1>
       <div class="section-subtitle">${state.agents.length} agents registered</div>
       <div class="agent-grid">
         ${pageOf("agents", state.agents).map((agent) => `
-          <div class="agent-card" data-agent-detail="${esc(agent.id)}">
+          <div class="agent-card">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <div class="agent-name">${esc(agent.name || agent.id)}</div>
+              <h2 class="agent-name"><button class="card-button" data-agent-detail="${esc(agent.id)}">${esc(agent.name || agent.id)}</button></h2>
               <span class="status status-${esc(agent.status)}">${esc(agent.status)}</span>
             </div>
             <div class="agent-role">${esc(agent.role)}</div>
@@ -940,18 +1002,19 @@
   }
 
   function renderAgentDetail() {
-    if (!agentDetail) return "<div>Loading...</div>";
+    // Until this one comes, the last one that was open is still here.
+    if (agentDetail?.id !== state.agentDetailId) return `<h1 class="section-title" id="page-title">${esc(state.agentDetailId)}</h1><div>Loading...</div>`;
     const a = agentDetail;
 
     return `
-      <div class="back-link" data-nav="agents">&larr; Back to Agents</div>
-      <div class="section-title">${esc(a.profile?.name || a.id)}</div>
+      <button class="back-link" data-nav="agents"><span aria-hidden="true">&larr;</span> Back to Agents</button>
+      <h1 class="section-title" id="page-title">${esc(a.profile?.name || a.id)}</h1>
       <div class="section-subtitle">${esc(a.role)} &middot; <span class="status status-${esc(a.status)}">${esc(a.status)}</span></div>
 
       ${a.profile ? `
         <div class="card">
-          <div class="card-title">Profile</div>
-          <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px">
+          <h2 class="card-title">Profile</h2>
+          <div class="fact-grid">
             ${a.profile.age ? `<div><span class="agent-state-label">Age:</span> ${esc(a.profile.age)}</div>` : ""}
             ${a.profile.profession ? `<div><span class="agent-state-label">Profession:</span> ${esc(a.profile.profession)}</div>` : ""}
             ${a.profile.personality?.length ? `<div style="grid-column:1/-1"><span class="agent-state-label">Personality:</span> ${a.profile.personality.map((p) => esc(p)).join(", ")}</div>` : ""}
@@ -962,7 +1025,7 @@
       ` : ""}
 
       <div class="card">
-        <div class="card-title">Internal State</div>
+        <h2 class="card-title">Internal State</h2>
         <div style="margin-top:8px;font-size:13px">
           <div><span class="agent-state-label">Mood:</span> ${esc(a.state?.mood || "—")}</div>
           <div><span class="agent-state-label">Energy:</span> ${esc(a.state?.energy ?? "—")}</div>
@@ -972,8 +1035,8 @@
 
       ${agentObservability ? `
         <div class="card">
-          <div class="card-title">Observability</div>
-          <div style="margin-top:8px;font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <h2 class="card-title">Observability</h2>
+          <div class="fact-grid">
             <div><span class="agent-state-label">Tick tokens:</span> ${agentObservability.tokenUsage?.tickTokens ?? 0}</div>
             <div><span class="agent-state-label">Hour tokens:</span> ${agentObservability.tokenUsage?.hourTokens ?? 0}</div>
             <div><span class="agent-state-label">Lifetime tokens:</span> ${agentObservability.tokenUsage?.lifetimeTokens ?? 0}</div>
@@ -989,7 +1052,7 @@
       ${agentMemories !== null ? `
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Memories</span>
+            <h2 class="card-title">Memories</h2>
             <span class="badge">${agentMemories.length}</span>
           </div>
           ${pageOf("memories", agentMemories).map((m) => `
@@ -1006,7 +1069,7 @@
       ${agentRelationships !== null ? `
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Relationships</span>
+            <h2 class="card-title">Relationships</h2>
             <span class="badge">${agentRelationships.length}</span>
           </div>
           ${pageOf("relationships", agentRelationships).map((r) => `
@@ -1024,7 +1087,7 @@
       ${agentSnapshots !== null ? `
         <div class="card">
           <div class="card-header">
-            <span class="card-title">State History</span>
+            <h2 class="card-title">State History</h2>
             <span class="badge">${agentSnapshots.length}</span>
           </div>
           ${agentSnapshots.map((s) => `
@@ -1041,12 +1104,12 @@
 
   function renderEvents() {
     return `
-      <div class="section-title">Event Log</div>
+      <h1 class="section-title" id="page-title">Event Log</h1>
       <div class="filters">
-        <input class="filter-input" id="filter-type" placeholder="Filter by type..." value="${esc(state.eventTypeFilter)}">
-        <input class="filter-input" id="filter-agent" placeholder="Filter by agent ID..." value="${esc(state.eventAgentFilter)}">
+        <input class="filter-input" id="filter-type" aria-label="Event type" placeholder="Filter by type..." value="${esc(state.eventTypeFilter)}">
+        <input class="filter-input" id="filter-agent" aria-label="Agent ID" placeholder="Filter by agent ID..." value="${esc(state.eventAgentFilter)}">
         <button class="btn btn-sm" id="filter-apply">Apply</button>
-        <button class="btn btn-sm" id="filter-clear" style="background:var(--border)">Clear</button>
+        <button class="btn btn-sm btn-quiet" id="filter-clear">Clear</button>
       </div>
       <div class="card">
         <div class="event-list">
@@ -1068,15 +1131,15 @@
         <span class="event-type">${esc(event.type)}</span>
         <span class="event-agent">${esc(event.agentName || event.agentId || "—")}</span>
         <span class="event-payload">${esc(payload)}</span>
-        ${whyButton(String(event.type).startsWith("action:") && event.payload?.actionId)}
+        ${whyButton(String(event.type).startsWith("action:") && event.payload?.actionId, `${event.agentName || event.agentId}, ${actionType}, ${formatSimTime(event)}`)}
       </div>
     `;
   }
 
   // ── Why did they act? ──────────────────────────────────────────────
   // What the journal recorded: nothing here is computed again or guessed.
-  function whyButton(actionId, text = "Why?") {
-    return actionId ? `<button class="btn btn-sm why-button" data-why="${esc(actionId)}">${esc(text)}</button>` : "";
+  function whyButton(actionId, about) {
+    return actionId ? `<button class="btn btn-sm why-button" data-why="${esc(actionId)}" aria-label="Why? ${esc(about)}">Why?</button>` : "";
   }
 
   async function loadWhy(actionId, { back = false } = {}) {
@@ -1112,13 +1175,13 @@
       return value.startsWith('"') ? value.slice(1, -1) : value;
     };
     const head = `
-      <button class="btn btn-sm" id="why-back" style="background:var(--border)">Back</button>
-      <div class="section-title" style="margin-top:12px">Why did they act?</div>`;
+      <button class="btn btn-sm btn-quiet" id="why-back">Back</button>
+      <h1 class="section-title" id="page-title" style="margin-top:12px">Why did they act?</h1>`;
     if (error) return `${head}<div class="card"><div class="empty-state"><div class="empty-state-text">${esc(error)}</div></div></div>`;
     if (!a) return `${head}<div class="card">Loading ${esc(actionId)}...</div>`;
     const card = (id, title, body, empty) => `
       <div class="card" id="why-${id}">
-        <div class="card-header"><span class="card-title">${title}</span></div>
+        <div class="card-header"><h2 class="card-title">${title}</h2></div>
         ${body || `<div class="empty-state-text">${empty}</div>`}
       </div>`;
     const row = (what, content, extra = "") => `
@@ -1134,9 +1197,9 @@
     return `${head}
       <div class="section-subtitle">Only what was recorded: what was in front of the agent, not what the model was thinking.</div>
       ${card("action", `${esc(a.agentId)}, tick ${esc(a.tick)}`, row(a.actionType, text(a.payload)))}
-      ${card("read", "1. What it read", pageOf("whyRead", a.read).map((item) => row(source(item), text(item.content), mark(item) + whyButton(item.actionId))).join("")
+      ${card("read", "1. What it read", pageOf("whyRead", a.read).map((item) => row(source(item), text(item.content), mark(item) + whyButton(item.actionId, source(item)))).join("")
         + renderPager("whyRead", a.read.length), "Nothing new: it acted on its own initiative.")}
-      ${card("missed", "2. What did not reach it", pageOf("whyMissed", a.missed).map((item) => row(source(item), item.reason.replaceAll("_", " "), whyButton(item.actionId))).join("")
+      ${card("missed", "2. What did not reach it", pageOf("whyMissed", a.missed).map((item) => row(source(item), item.reason.replaceAll("_", " "), whyButton(item.actionId, source(item)))).join("")
         + renderPager("whyMissed", a.missed.length), "Nothing.")}
       ${card("rules", "3. Rules and verdict", row(outcome.tookEffect ? "took effect" : "blocked", [outcome.verdict?.replaceAll("_", " "), outcome.reason, outcome.suggestion].filter(Boolean).join(" - "))
         + a.rules.map((rule) => row(rule.id, [rule.enforcement, rule.instruction].filter(Boolean).join(": "))).join(""))}
@@ -1189,7 +1252,7 @@
       ? `<div class="card">${p.error ? esc(p.error) : "Connecting..."}</div>`
       : enabled
         ? `<div class="card" style="border-left:3px solid #3fb950">
-            <div style="font-weight:600;margin-bottom:6px">Perception layer is ON</div>
+            <h2 class="card-title" style="margin-bottom:6px">Perception layer is ON</h2>
             <div style="font-size:13px;color:var(--text-muted)">
               Mode: <code>${esc(status.mode || "perception")}</code> &middot;
               Topic window: ${status.topicWindowTicks ?? 5} ticks &middot;
@@ -1198,7 +1261,7 @@
             </div>
           </div>`
         : `<div class="card" style="border-left:3px solid #d29922">
-            <div style="font-weight:600;margin-bottom:6px">Perception layer is OFF (legacy mode)</div>
+            <h2 class="card-title" style="margin-bottom:6px">Perception layer is OFF (legacy mode)</h2>
             <div style="font-size:13px;color:var(--text-muted)">
               Set <code>WorldConfig.interaction.mode = "perception"</code> to enable the realistic-simulation primitives.
             </div>
@@ -1225,12 +1288,12 @@
     const stimuliSection = `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <div style="font-weight:600">Stimuli on this tick</div>
+          <h2 class="card-title">Stimuli on this tick</h2>
           <div style="font-size:12px;color:var(--text-muted)">${(p.stimuli || []).length} total</div>
         </div>
         ${(p.stimuli || []).length === 0
           ? '<div class="empty-state"><div class="empty-state-text">No stimuli emitted yet.</div></div>'
-          : `<div style="overflow-x:auto"><table class="data-table">
+          : `<div class="scroll-x" ${scrolls("Stimuli on this tick")}><table class="data-table">
               <thead>
                 <tr><th>Kind</th><th>Channel</th><th>Source</th><th>Intensity</th><th>Topic</th><th>Payload</th></tr>
               </thead>
@@ -1251,12 +1314,12 @@
     const topicsSection = `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <div style="font-weight:600">Open topics</div>
+          <h2 class="card-title">Open topics</h2>
           <div style="font-size:12px;color:var(--text-muted)">${(p.topics || []).length} active</div>
         </div>
         ${(p.topics || []).length === 0
           ? '<div class="empty-state"><div class="empty-state-text">No active topics.</div></div>'
-          : `<div style="overflow-x:auto"><table class="data-table">
+          : `<div class="scroll-x" ${scrolls("Open topics")}><table class="data-table">
               <thead><tr><th>ID</th><th>Label</th><th>Window</th><th>Participants</th><th>Stimuli</th></tr></thead>
               <tbody>${topicsRows}</tbody>
             </table></div>${renderPager("topics", p.topics.length)}`}
@@ -1312,16 +1375,16 @@
       ? `<div class="card"><div class="empty-state"><div class="empty-state-text">Select an agent to inspect their percepts and needs.</div></div></div>`
       : `<div class="perception-grid">
           <div class="card">
-            <div style="font-weight:600;margin-bottom:8px">Attended percepts</div>
+            <h2 class="card-title" style="margin-bottom:8px">Attended percepts</h2>
             ${(p.percepts || []).length === 0
               ? '<div class="empty-state"><div class="empty-state-text">No percepts above the floor on this tick.</div></div>'
-              : `<div style="overflow-x:auto"><table class="data-table">
+              : `<div class="scroll-x" ${scrolls("Attended percepts")}><table class="data-table">
                   <thead><tr><th>Kind</th><th>Via</th><th>From</th><th>Distance</th><th>Intensity</th><th>Lang</th><th>Topic</th><th>Content</th></tr></thead>
                   <tbody>${perceptsRows}</tbody>
                 </table></div>${renderPager("percepts", p.percepts.length)}`}
           </div>
           <div class="card">
-            <div style="font-weight:600;margin-bottom:8px">Active needs</div>
+            <h2 class="card-title" style="margin-bottom:8px">Active needs</h2>
             ${(p.needs || []).length === 0
               ? '<div class="empty-state"><div class="empty-state-text">This agent has no needs configured.</div></div>'
               : needBars}
@@ -1329,7 +1392,7 @@
         </div>`;
 
     return `
-      <div class="section-title">Perception</div>
+      <h1 class="section-title" id="page-title">Perception</h1>
       ${banner}
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -1355,7 +1418,7 @@
       return renderStoreRequired("graph", "Relationships");
     }
     return `
-      <div class="section-title">Relationship Graph</div>
+      <h1 class="section-title" id="page-title">Relationship Graph</h1>
       <div class="section-subtitle">Force-directed visualization of agent relationships</div>
       <div class="graph-container" id="graph-canvas">
         ${!state.graph ? '<div class="empty-state"><div class="empty-state-text">Loading graph...</div></div>' : ""}
@@ -1369,7 +1432,7 @@
       return renderStoreRequired("persistence", "Conversations");
     }
     return `
-      <div class="section-title">Conversations</div>
+      <h1 class="section-title" id="page-title">Conversations</h1>
       <div class="section-subtitle">Recorded agent conversations from PersistenceStore</div>
       <div id="conversations-container">
         <div class="empty-state"><div class="empty-state-text">Loading conversations...</div></div>
@@ -1382,14 +1445,14 @@
       return renderStoreRequired("vector", "Semantic Search");
     }
     return `
-      <div class="section-title">Semantic Search</div>
+      <h1 class="section-title" id="page-title">Semantic Search</h1>
       <div class="section-subtitle">Search agent memories by meaning using vector similarity</div>
       <div class="filters">
-        <input class="filter-input" id="search-query" placeholder="Enter search query..." style="flex:1">
-        <input class="filter-input" id="search-agent" placeholder="Agent ID (optional)" style="width:200px">
+        <input class="filter-input" id="search-query" aria-label="Search query" placeholder="Enter search query..." style="flex:1">
+        <input class="filter-input" id="search-agent" aria-label="Agent ID, optional" placeholder="Agent ID (optional)" style="width:200px">
         <button class="btn" id="search-btn">Search</button>
       </div>
-      <div id="search-results"></div>
+      <div id="search-results" aria-live="polite"></div>
     `;
   }
 
@@ -1398,12 +1461,13 @@
     const selected = state.selectedCompareRuns;
     const status = (r) => r.error !== undefined
       ? `<span class="status status-stopped">failed</span>` : `<span class="status status-${esc(r.status)}">${esc(r.status)}</span>`;
+    const choice = ({ runId }) => (selected.includes(runId) ? `Selected (${selected.indexOf(runId) + 1})` : "Select");
     return `
-      <div class="section-title">World Runs</div>
+      <h1 class="section-title" id="page-title">World Runs</h1>
       <div class="section-subtitle">Go back to a tick, change something, and compare what happens</div>
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Recent Runs</span>
+          <h2 class="card-title">Recent Runs</h2>
           <button class="btn btn-sm" id="worlds-refresh">Refresh</button>
         </div>
         <div class="event-list">
@@ -1412,8 +1476,8 @@
               <span class="event-type">${esc(r.worldId)}</span>
               <span class="event-agent">${esc(r.runId.slice(0, 8))}</span>
               <span class="event-payload">${status(r)} tick ${esc(r.tick)} · actions ${esc(r.totalActions)}${r.branch ? ` · ${esc(r.branch.name)}, from ${esc(r.branch.runId.slice(0, 8))} after tick ${esc(r.branch.afterTick)}` : ""}${r.error ? `<br>${esc(r.error)}` : ""}</span>
-              ${r.canBranch ? `<button class="btn btn-sm" data-branch-run="${esc(r.runId)}">Branch</button>` : ""}
-              <button class="btn btn-sm" data-compare-run="${esc(r.runId)}">${selected.includes(r.runId) ? `Selected (${selected.indexOf(r.runId) + 1})` : "Select"}</button>
+              ${r.canBranch ? `<button class="btn btn-sm" data-branch-run="${esc(r.runId)}" aria-label="Branch run ${esc(r.runId.slice(0, 8))}">Branch</button>` : ""}
+              <button class="btn btn-sm" data-compare-run="${esc(r.runId)}" aria-label="${choice(r)} run ${esc(r.runId.slice(0, 8))}">${choice(r)}</button>
             </div>
           `).join("")}
           ${renderPager("runs", runs.length)}
@@ -1423,15 +1487,15 @@
       ${state.branch ? renderBranchForm(runs.find((r) => r.runId === state.branch.runId)) : ""}
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Compare Runs</span>
+          <h2 class="card-title">Compare Runs</h2>
           <span>
             <button class="btn btn-sm" id="compare-start" ${selected.length < 2 ? "disabled" : ""}>Compare</button>
             <button class="btn btn-sm" id="compare-export" ${state.compare ? "" : "disabled"}>Download</button>
-            <button class="btn btn-sm" id="compare-clear" style="background:var(--border)">Clear</button>
+            <button class="btn btn-sm btn-quiet" id="compare-clear">Clear</button>
           </span>
         </div>
         <div id="compare-results">
-          ${state.compareError ? `<div class="empty-state-text">${esc(state.compareError)}</div>` : ""}
+          ${state.compareError ? `<div class="empty-state-text" role="alert">${esc(state.compareError)}</div>` : ""}
           ${state.compare ? renderComparison(state.compare)
             : '<div class="empty-state"><div class="empty-state-text">Select two runs or more, then Compare. The first is the one the others are compared with.</div></div>'}
         </div>
@@ -1451,7 +1515,7 @@
     const field = (id, label, attributes) => `<label for="${id}">${label}</label><input class="filter-input" id="${id}" ${attributes}>`;
     return `
       <div class="card" id="branch-form">
-        <div class="card-header"><span class="card-title">Branch ${esc(state.branch.runId.slice(0, 8))}</span></div>
+        <div class="card-header"><h2 class="card-title">Branch ${esc(state.branch.runId.slice(0, 8))}</h2></div>
         <div class="section-subtitle">The branch repeats the run up to a tick, without calling the model. From the next one it goes on for real, with the model and the key of the run.</div>
         <div class="form-grid">
           ${field("branch-tick", "Last tick in common", `inputmode="numeric" value="${Math.max(0, (run?.tick || 1) - 1)}"`)}
@@ -1463,10 +1527,10 @@
           ${field("branch-name", "Name", `placeholder="Optional"`)}
           ${field("branch-replicas", "Replicas", `inputmode="numeric" value="1"`)}
         </div>
-        ${error ? `<div id="branch-error" style="color:var(--red);margin-top:8px">${esc(error)}</div>` : ""}
+        ${error ? `<div id="branch-error" role="alert" style="color:var(--red);margin-top:8px">${esc(error)}</div>` : ""}
         <div style="margin-top:12px">
           <button class="btn btn-primary" id="branch-start" ${starting ? "disabled" : ""}>${starting ? "Starting..." : "Start"}</button>
-          <button class="btn" id="branch-cancel" style="background:var(--border)">Cancel</button>
+          <button class="btn btn-quiet" id="branch-cancel">Cancel</button>
         </div>
       </div>
     `;
@@ -1560,13 +1624,13 @@
         <label for="compare-metric">Show</label>
         <select class="filter-select" id="compare-metric">${Object.keys(comparison.metrics).map((name) => `<option ${name === metric ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
       </div>
-      <table class="compare-table">
+      <div class="scroll-x" ${scrolls("Values by tick")}><table class="compare-table">
         <thead><tr><th>Tick</th>${comparison.runs.map(({ runId }) => `<th>${nameOf(runId)}</th>`).join("")}</tr></thead>
         <tbody>
           ${pageOf("compareTicks", ticks).map((tick) => `
             <tr><td>${tick}</td>${comparison.runs.map(({ divergence }, i) => `<td${divergence?.tick === tick ? ' class="diverges" title="First difference"' : ""}>${number(byTick[i][tick])}</td>`).join("")}</tr>`).join("")}
         </tbody>
-      </table>
+      </table></div>
       ${renderPager("compareTicks", ticks.length)}
       ${Object.entries(comparison.groups).map(([name, spreads]) => {
         const spread = spreads[metric];
@@ -1587,18 +1651,18 @@
 
   function renderScenariosPage() {
     const data = state.scenarios;
-    if (!data) return '<div class="section-title">Scenarios</div><div>Loading...</div>';
+    if (!data) return '<h1 class="section-title" id="page-title">Scenarios</h1><div>Loading...</div>';
 
     const presets = data.presets || [];
     const isRunning = isLive();
 
     return `
-      <div class="section-title">Scenarios</div>
+      <h1 class="section-title" id="page-title">Scenarios</h1>
       <div class="section-subtitle">Select a preset scenario or upload your own to start a simulation</div>
 
       ${!data.hasApiKey ? `
         <div class="card" style="border-color:var(--yellow)">
-          <div class="card-title">LLM Configuration Required</div>
+          <h2 class="card-title">LLM Configuration Required</h2>
           <div style="margin-top:8px;font-size:13px;color:var(--text-muted)">
             Set <code>OPENAI_API_KEY</code> or <code>OPENROUTER_API_KEY</code> to start simulations.
             For OpenRouter, optionally set <code>LLM_MODEL</code> (e.g. <code>anthropic/claude-3.5-sonnet</code>),
@@ -1618,13 +1682,13 @@
       <div class="agent-grid">
         ${presets.map((p) => `
           <div class="agent-card scenario-card">
-            <div class="agent-name">${esc(p.name)}</div>
+            <h2 class="agent-name">${esc(p.name)}</h2>
             <div style="font-size:13px;color:var(--text-muted);margin:8px 0">${esc(p.description)}</div>
             <div class="agent-state">
               <div class="agent-state-item"><span class="agent-state-label">Agents:</span> ${p.agentCount}</div>
               <div class="agent-state-item"><span class="agent-state-label">Ticks:</span> ${p.maxTicks}</div>
             </div>
-            ${!isRunning && data.hasApiKey ? `<button class="btn" style="margin-top:12px;width:100%" data-start-scenario="${esc(p.id)}">Start Simulation</button>` : ""}
+            ${!isRunning && data.hasApiKey ? `<button class="btn" style="margin-top:12px;width:100%" data-start-scenario="${esc(p.id)}" aria-label="Start Simulation: ${esc(p.name)}">Start Simulation</button>` : ""}
           </div>
         `).join("")}
         ${presets.length === 0 ? `
@@ -1636,14 +1700,12 @@
 
       ${!isRunning ? `
         <div class="card" style="margin-top:20px">
-          <div class="card-title">Upload Custom Scenario</div>
-          <div class="scenario-upload" id="scenario-dropzone">
-            <div style="font-size:14px;color:var(--text-muted);text-align:center;padding:30px;cursor:pointer">
-              Drop a <strong>scenario.json</strong> file here or click to select
-            </div>
-            <input type="file" id="scenario-file" accept=".json" style="display:none">
-          </div>
-          <div id="scenario-preview"></div>
+          <h2 class="card-title">Upload Custom Scenario</h2>
+          <label class="scenario-upload" id="scenario-dropzone">
+            <input type="file" class="visually-hidden" id="scenario-file" accept=".json">
+            Drop a <strong>scenario.json</strong> file here or click to select
+          </label>
+          <div id="scenario-preview" aria-live="polite"></div>
         </div>
       ` : ""}
     `;
@@ -1730,7 +1792,7 @@
   function renderReportPage() {
     if (!state.report) {
       return `
-        <div class="section-title">Simulation Report</div>
+        <h1 class="section-title" id="page-title">Simulation Report</h1>
         <div class="empty-state" style="padding:60px">
           <div class="empty-state-text">Report not available yet. The simulation must complete first.</div>
           <div style="margin-top:12px"><button class="btn" id="report-refresh">Refresh</button></div>
@@ -1752,8 +1814,8 @@
     ];
 
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="section-title" style="margin-bottom:0">Simulation Report</div>
+      <div class="card-header" style="margin-bottom:8px">
+        <h1 class="section-title" id="page-title" style="margin-bottom:0">Simulation Report</h1>
         <div style="display:flex;gap:8px">
           <button class="btn" id="report-refresh">Refresh</button>
           <button class="btn" id="report-download">Download JSON</button>
@@ -1761,9 +1823,9 @@
       </div>
       <div class="section-subtitle">${esc(s.worldId)} &middot; ${(s.durationMs / 1000).toFixed(1)}s</div>
 
-      <div class="report-subnav" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 16px">
+      <div class="report-subnav" role="group" aria-label="Sections of the report" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 16px">
         ${tabs.map((t) => `
-          <button class="btn btn-sm ${subTab === t.id ? "btn-primary" : ""}" data-report-subtab="${t.id}">${t.label}</button>
+          <button class="btn btn-sm ${subTab === t.id ? "btn-primary" : ""}" data-report-subtab="${t.id}" aria-pressed="${subTab === t.id}">${t.label}</button>
         `).join("")}
       </div>
 
@@ -1820,7 +1882,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Mood Heatmap</span>
+          <h2 class="card-title">Mood Heatmap</h2>
           <span class="badge">agents x ticks</span>
         </div>
         <div class="chart-container" id="mood-heatmap" style="height:${Math.max(200, r.agents.filter(a => a.role !== "control").length * 32 + 60)}px"></div>
@@ -1828,21 +1890,21 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Energy Over Time</span>
+          <h2 class="card-title">Energy Over Time</h2>
         </div>
         <div class="chart-container" id="energy-chart" style="height:280px"></div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Action Distribution</span>
+          <h2 class="card-title">Action Distribution</h2>
         </div>
         <div class="chart-container" id="action-bars" style="height:${Math.max(180, r.agents.filter(a => a.role !== "control").length * 36 + 40)}px"></div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Top Tools</span>
+          <h2 class="card-title">Top Tools</h2>
           <span class="badge">${topTools.length}</span>
         </div>
         <div class="event-list">
@@ -1859,9 +1921,9 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Tematiche</span>
+          <h2 class="card-title">Tematiche</h2>
           <div style="display:flex;gap:6px">
-            <button class="btn btn-sm" id="topics-refresh">Refresh</button>
+            <button class="btn btn-sm" id="topics-refresh" aria-label="Refresh topics">Refresh</button>
           </div>
         </div>
         <div class="event-list">
@@ -1878,13 +1940,13 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Timeline</span>
+          <h2 class="card-title">Timeline</h2>
           <div style="display:flex;gap:6px;align-items:center">
             <span class="badge">${r.timeline.length} events</span>
             ${exportButton("timeline", "timeline")}
           </div>
         </div>
-        <div class="report-timeline">
+        <div class="report-timeline" ${scrolls("Timeline")}>
           ${r.timeline.slice(0, 100).map((t) => `
             <div class="timeline-entry timeline-${esc(t.type)}">
               <span class="event-tick">${formatSimTime(t)}</span>
@@ -1897,7 +1959,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Per-Agent Summary</span>
+          <h2 class="card-title">Per-Agent Summary</h2>
           ${exportButton("agents", "agents")}
         </div>
         <div class="agent-report-grid">
@@ -1906,7 +1968,7 @@
             const lastEnergy = a.energyTrajectory.length ? a.energyTrajectory[a.energyTrajectory.length - 1].energy : 0;
             return `
               <div class="agent-report-card">
-                <div class="agent-name">${esc(a.name)}</div>
+                <h3 class="agent-name">${esc(a.name)}</h3>
                 <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">${a.personality.join(", ")}</div>
                 <div class="agent-state">
                   <div class="agent-state-item"><span class="agent-state-label">Actions:</span> ${a.totalActions}</div>
@@ -1946,7 +2008,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Top agenti per centralità (eigenvector)</span>
+          <h2 class="card-title">Top agenti per centralità (eigenvector)</h2>
           ${exportButton("centrality", "centrality")}
         </div>
         <div class="event-list">
@@ -1962,7 +2024,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Community</span></div>
+        <div class="card-header"><h2 class="card-title">Community</h2></div>
         <div class="event-list">
           ${pageOf("communities", net.communities).map((c) => `
             <div class="event-row">
@@ -1977,7 +2039,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Homophily</span></div>
+        <div class="card-header"><h2 class="card-title">Homophily</h2></div>
         <div class="event-list">
           ${net.homophily.map((h) => `
             <div class="event-row">
@@ -1991,7 +2053,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Cambiamenti di relazioni</span>
+          <h2 class="card-title">Cambiamenti di relazioni</h2>
           <span class="badge">${net.relationshipChanges.length}</span>
           ${exportButton("relationships", "relationships")}
         </div>
@@ -2008,7 +2070,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Densità nel tempo</span></div>
+        <div class="card-header"><h2 class="card-title">Densità nel tempo</h2></div>
         <div class="chart-container" id="density-chart" style="height:240px"></div>
       </div>
     `;
@@ -2030,7 +2092,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Distribuzione dei speak per agente</span>
+          <h2 class="card-title">Distribuzione dei speak per agente</h2>
           ${exportButton("voice", "voice")}
         </div>
         <div class="chart-container" id="voice-chart" style="height:${Math.max(180, d.voiceByAgent.length * 28 + 40)}px"></div>
@@ -2038,7 +2100,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Chi parla a chi (speakMatrix)</span>
+          <h2 class="card-title">Chi parla a chi (speakMatrix)</h2>
           ${exportButton("speakMatrix", "speakMatrix")}
         </div>
         <div class="chart-container" id="speak-heatmap" style="height:${Math.max(220, (new Set(d.speakMatrix.map(e => e.from)).size + 1) * 26 + 80)}px"></div>
@@ -2046,7 +2108,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Response rate</span>
+          <h2 class="card-title">Response rate</h2>
           ${exportButton("responseRate", "responseRate")}
         </div>
         <div class="event-list">
@@ -2062,7 +2124,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Lunghezza media messaggi</span></div>
+        <div class="card-header"><h2 class="card-title">Lunghezza media messaggi</h2></div>
         <div class="event-list">
           ${pageOf("messageChars", d.avgMessageChars).map((m) => `
             <div class="event-row">
@@ -2097,7 +2159,7 @@
       ${s.description ? `<div class="section-subtitle">${esc(s.description)}</div>` : ""}
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Pre / Post trigger</span>
+          <h2 class="card-title">Pre / Post trigger</h2>
           ${exportButton("shock", "shock")}
         </div>
         <div class="event-list">
@@ -2126,13 +2188,13 @@
     return `
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Archetipi per agente</span>
+          <h2 class="card-title">Archetipi per agente</h2>
           ${exportButton("archetypes", "archetypes")}
         </div>
         <div class="agent-report-grid">
           ${pageOf("archetypes", arch.perAgent).map((a) => `
             <div class="agent-report-card">
-              <div class="agent-name">${esc(a.agentId)}</div>
+              <h3 class="agent-name">${esc(a.agentId)}</h3>
               <div style="margin:6px 0 8px"><span class="badge">${esc(a.archetype)}</span> <span style="color:var(--text-muted)">score ${a.score.toFixed(2)}</span></div>
               <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">${esc(a.rationale)}</div>
               <div class="agent-state">
@@ -2149,7 +2211,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Varianza del mood nel tempo</span>
+          <h2 class="card-title">Varianza del mood nel tempo</h2>
           ${exportButton("moodVariance", "moodVariance")}
         </div>
         <div class="chart-container" id="mood-variance-chart" style="height:240px"></div>
@@ -2157,7 +2219,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Contagio emotivo (correlazione con vicini)</span>
+          <h2 class="card-title">Contagio emotivo (correlazione con vicini)</h2>
         </div>
         <div class="chart-container" id="contagion-chart" style="height:240px"></div>
       </div>
@@ -2170,7 +2232,7 @@
     return `
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Narrativa LLM</span>
+          <h2 class="card-title">Narrativa LLM</h2>
           <div style="display:flex;gap:6px">
             <button class="btn btn-sm" id="narrative-generate" ${!state.reportRunId ? "disabled" : ""}>${state.narrativeLoading ? "Generazione..." : (n ? "Rigenera" : "Genera narrativa")}</button>
           </div>
@@ -2190,11 +2252,11 @@
 
       ${n && n.perAgentArc?.length ? `
         <div class="card">
-          <div class="card-header"><span class="card-title">Archi per agente</span></div>
+          <div class="card-header"><h2 class="card-title">Archi per agente</h2></div>
           <div class="agent-report-grid">
             ${pageOf("agentArcs", n.perAgentArc).map((p) => `
               <div class="agent-report-card">
-                <div class="agent-name">${esc(p.agentId)}</div>
+                <h3 class="agent-name">${esc(p.agentId)}</h3>
                 <div style="font-size:13px;color:var(--text-muted)">${esc(p.arc)}</div>
               </div>
             `).join("")}
@@ -2205,7 +2267,7 @@
 
       ${n && quotes.length ? `
         <div class="card">
-          <div class="card-header"><span class="card-title">Citazioni emblematiche</span></div>
+          <div class="card-header"><h2 class="card-title">Citazioni emblematiche</h2></div>
           <div class="event-list">
             ${quotes.map((q) => `
               <div class="event-row">
@@ -2254,13 +2316,7 @@
     const agents = state.report.agents.filter((a) => a.role !== "control");
     if (agents.length === 0) return;
 
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
-    container.innerHTML = "";
-    container.appendChild(canvas);
-
+    const canvas = addCanvas(container, `Mood of ${agents.length} agents from tick 0 to tick ${state.report.summary.totalTicks}. The per-agent summary has the last one.`);
     const ctx = canvas.getContext("2d");
     const labelWidth = 120;
     const topMargin = 30;
@@ -2319,13 +2375,7 @@
     const agents = state.report.agents.filter((a) => a.role !== "control");
     if (agents.length === 0) return;
 
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
-    container.innerHTML = "";
-    container.appendChild(canvas);
-
+    const canvas = addCanvas(container, `Energy of ${agents.length} agents from tick 0 to tick ${state.report.summary.totalTicks}. The per-agent summary has the last value.`);
     const ctx = canvas.getContext("2d");
     const leftMargin = 50;
     const bottomMargin = 30;
@@ -2404,13 +2454,7 @@
     const agents = state.report.agents.filter((a) => a.role !== "control");
     if (agents.length === 0) return;
 
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
-    container.innerHTML = "";
-    container.appendChild(canvas);
-
+    const canvas = addCanvas(container, `Actions of each agent: ${listed(agents.map((a) => `${a.name} ${a.totalActions}`))}`);
     const ctx = canvas.getContext("2d");
     const leftMargin = 120;
     const rightMargin = 100;
@@ -2464,9 +2508,9 @@
 
   function renderStoreRequired(storeName, feature) {
     return `
-      <div class="section-title">${feature}</div>
+      <h1 class="section-title" id="page-title">${feature}</h1>
       <div class="empty-state" style="padding:60px">
-        <div class="empty-state-icon">&#x1F50C;</div>
+        <div class="empty-state-icon" aria-hidden="true">&#x1F50C;</div>
         <div class="empty-state-text">This feature requires a ${storeName} store.</div>
         <div style="margin-top:16px">
           <button class="btn" data-nav="setup">View Setup Guide</button>
@@ -2476,16 +2520,16 @@
   }
 
   function renderSetup() {
-    if (!state.capabilities) return "<div>Loading...</div>";
+    if (!state.capabilities) return '<h1 class="section-title" id="page-title">Store Setup</h1><div>Loading...</div>';
     const stores = state.capabilities.stores;
 
     return `
-      <div class="section-title">Store Setup</div>
+      <h1 class="section-title" id="page-title">Store Setup</h1>
       <div class="section-subtitle">Connect external stores to unlock additional Studio features</div>
       ${Object.entries(stores).map(([name, info]) => `
         <div class="store-guide">
           <div class="store-guide-header">
-            <span class="store-guide-title" style="text-transform:capitalize">${name} Store</span>
+            <h2 class="store-guide-title" style="text-transform:capitalize">${name} Store</h2>
             <span class="store-guide-status ${info.connected ? "connected" : "disconnected"}">
               ${info.connected ? "Connected" : "Not Connected"}
             </span>
@@ -2495,7 +2539,7 @@
             <div style="font-size:12px;font-weight:600;margin-bottom:4px">Enables:</div>
             <ul>${info.enables.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>
           </div>
-          ${!info.connected ? `<div class="code-block">${esc(info.guide)}</div>` : ""}
+          ${!info.connected ? `<div class="code-block" ${scrolls(`Code for the ${name} store`)}>${esc(info.guide)}</div>` : ""}
         </div>
       `).join("")}
     `;
@@ -2505,8 +2549,7 @@
   function attachNav(root) {
     root.querySelectorAll("[data-nav]").forEach((el) => {
       el.addEventListener("click", () => {
-        const page = el.getAttribute("data-nav");
-        if (page) navigate(page);
+        navigate(el.getAttribute("data-nav"));
       });
     });
   }
@@ -2580,7 +2623,6 @@
     const dropzone = document.getElementById("scenario-dropzone");
     const fileInput = document.getElementById("scenario-file");
     if (dropzone && fileInput) {
-      dropzone.addEventListener("click", () => fileInput.click());
       dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.style.borderColor = "var(--accent)"; });
       dropzone.addEventListener("dragleave", () => { dropzone.style.borderColor = ""; });
       dropzone.addEventListener("drop", (e) => {
@@ -2780,7 +2822,7 @@
         if (preview) {
           preview.innerHTML = `
             <div style="margin-top:12px;padding:12px;background:var(--bg);border-radius:var(--radius);border:1px solid var(--border)">
-              <div style="font-weight:600;margin-bottom:8px">${esc(scenario.name || "Custom Scenario")}</div>
+              <h3 style="margin-bottom:8px">${esc(scenario.name || "Custom Scenario")}</h3>
               <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">${esc(scenario.description || "")}</div>
               <div style="font-size:12px;color:var(--text-muted)">
                 Agents: ${scenario.agents?.length ?? 0} &middot; Ticks: ${scenario.maxTicks ?? "?"}
@@ -2830,12 +2872,8 @@
       container.innerHTML = '<div class="empty-state"><div class="empty-state-text">Dati non disponibili.</div></div>';
       return;
     }
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = Math.max(300, rect.width);
-    canvas.height = Math.max(160, rect.height);
-    container.innerHTML = "";
-    container.appendChild(canvas);
+    const fmt = opts.yFormatter || ((v) => v.toFixed(2));
+    const canvas = addCanvas(container, `${opts.label} by tick: ${fmt(points[0].y)} at tick ${points[0].x}, ${fmt(points.at(-1).y)} at tick ${points.at(-1).x}`);
     const ctx = canvas.getContext("2d");
 
     const padding = { top: 20, right: 20, bottom: 28, left: 48 };
@@ -2859,7 +2897,6 @@
 
     ctx.fillStyle = "#8b949e";
     ctx.font = "11px monospace";
-    const fmt = opts.yFormatter || ((v) => v.toFixed(2));
     ctx.fillText(fmt(yMax), 4, padding.top + 8);
     ctx.fillText(fmt(yMin), 4, padding.top + chartH);
     ctx.fillText("t=" + xMin, padding.left, canvas.height - 6);
@@ -2884,12 +2921,7 @@
       container.innerHTML = '<div class="empty-state"><div class="empty-state-text">Nessun dato.</div></div>';
       return;
     }
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = Math.max(300, rect.width);
-    canvas.height = Math.max(160, rect.height);
-    container.innerHTML = "";
-    container.appendChild(canvas);
+    const canvas = addCanvas(container, listed(items.map(({ label, value }) => `${label} ${value}`)));
     const ctx = canvas.getContext("2d");
 
     const labelWidth = 140;
@@ -2925,12 +2957,7 @@
       if (e.count > maxCount) maxCount = e.count;
     }
 
-    const canvas = document.createElement("canvas");
-    const rect = container.getBoundingClientRect();
-    canvas.width = Math.max(300, rect.width);
-    canvas.height = Math.max(200, rect.height);
-    container.innerHTML = "";
-    container.appendChild(canvas);
+    const canvas = addCanvas(container, `Messages: ${listed(edges.map((e) => `${e.from} to ${e.to} ${e.count}`))}`, 136 + 24 * tos.length);
     const ctx = canvas.getContext("2d");
 
     const leftLabel = 120;
@@ -2992,6 +3019,9 @@
       .slice(0, 10);
   }
 
+  /** For a part that scrolls on its own: the keyboard can reach it, and a screen reader says what it is. */
+  const scrolls = (name) => `tabindex="0" role="region" aria-label="${esc(name)}"`;
+
   function esc(str) {
     if (str == null) return "";
     return String(str)
@@ -3000,6 +3030,8 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
+
+  addEventListener("resize", () => render({ redraw: true }));
 
   // ── Init ───────────────────────────────────────────────────────────
   loadCapabilities();
