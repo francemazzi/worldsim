@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { Neo4jGraphStore } from "./stores/Neo4jGraphStore.js";
+import { Neo4jGraphStore } from "../../src/stores/Neo4jGraphStore.js";
+import { describeGraphStoreContract } from "../contracts/graphStoreContract.js";
 
 const NEO4J_URI = process.env.NEO4J_URI ?? "bolt://localhost:7687";
 const NEO4J_USER = process.env.NEO4J_USER ?? "neo4j";
@@ -17,6 +18,11 @@ describe.skipIf(!process.env.NEO4J_URI && !process.env.CI)(
 
     afterAll(async () => {
       await store?.disconnect();
+    });
+
+    describeGraphStoreContract("Neo4jGraphStore", async () => {
+      await store.clearAll();
+      return store;
     });
 
     it("add and get relationship", async () => {

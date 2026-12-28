@@ -46,6 +46,10 @@ export interface GraphStore {
     type: string,
     updates: Partial<Relationship>,
   ): Promise<void>;
+  /**
+   * Relationships from or to the agent, strongest first. Equal strengths are
+   * ordered by `from`, `to` and `type`. `limit` applies after sorting.
+   */
   getRelationships(query: GraphQuery): Promise<Relationship[]>;
   getRelationship(
     from: string,

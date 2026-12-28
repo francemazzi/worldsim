@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- `getRelationships` returns the strongest relationships first, in a stable order, and
+  applies `limit` after sorting, in memory and in Neo4j. A limit used to cut at random. A
+  contact with several relationships counts once towards `maxContacts`
+  ([#35](https://github.com/francemazzi/worldsim/issues/35)).
 - An action satisfies each need once. A `drink` with a structured verb also matched the
   keyword rule, so it counted twice. Custom rules now come first, then structured rules,
   then keywords, and `NeedsSatisfierPlugin` reads tool results too. Sleep no longer

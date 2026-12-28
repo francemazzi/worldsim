@@ -113,32 +113,22 @@ export class Neo4jGraphStore implements GraphStore {
     try {
       const result = await session.run(
         `
-        MATCH (a:Agent {id: $agentId})-[r:RELATES]->(b:Agent)
-        RETURN r, a.id AS fromId, b.id AS toId
-        UNION
-        MATCH (a:Agent)-[r:RELATES]->(b:Agent {id: $agentId})
-        RETURN r, a.id AS fromId, b.id AS toId
+        MATCH (:Agent {id: $agentId})-[r:RELATES]-(:Agent)
+        WITH DISTINCT r, startNode(r).id AS fromId, endNode(r).id AS toId
+        WHERE ($types IS NULL OR r.type IN $types)
+          AND ($minStrength IS NULL OR r.strength >= $minStrength)
+        RETURN r, fromId, toId
+        ORDER BY r.strength DESC, fromId, toId, r.type
+        ${query.limit != null ? "LIMIT $limit" : ""}
         `,
-        { agentId: query.agentId },
+        {
+          agentId: query.agentId,
+          types: query.relationshipTypes?.length ? query.relationshipTypes : null,
+          minStrength: query.minStrength ?? null,
+          ...(query.limit != null ? { limit: this.neo4j.int(query.limit) } : {}),
+        },
       );
-
-      let rels = result.records.map(toRelationship);
-
-      if (query.relationshipTypes && query.relationshipTypes.length > 0) {
-        rels = rels.filter((r) =>
-          query.relationshipTypes!.includes(r.type),
-        );
-      }
-
-      if (query.minStrength != null) {
-        rels = rels.filter((r) => r.strength >= query.minStrength!);
-      }
-
-      if (query.limit != null) {
-        rels = rels.slice(0, query.limit);
-      }
-
-      return rels;
+      return result.records.map(toRelationship);
     } finally {
       await session.close();
     }

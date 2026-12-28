@@ -127,6 +127,29 @@ describe("NeighborhoodManager", () => {
     });
   });
 
+  describe("contacts with several relationships", () => {
+    beforeEach(async () => {
+      manager.configure("a", { maxContacts: 2, decayRate: 0 });
+      for (const [to, type, strength] of [
+        ["b", "knows", 0.9], ["b", "trusts", 0.8], ["c", "knows", 0.7], ["d", "knows", 0.6],
+      ] as const) {
+        await graphStore.addRelationship({ from: "a", to, type, strength, since: 0 });
+      }
+    });
+
+    it("count once towards maxContacts", async () => {
+      expect(await manager.getActiveNeighbors("a", graphStore)).toEqual(["b", "c"]);
+    });
+
+    it("keep all their relationships when the others are pruned", async () => {
+      await manager.decayAndPruneBatch(["a"], 1, graphStore);
+      expect(graphStore.getAll().map((r) => `${r.to}:${r.type}`)).toEqual(["b:knows", "b:trusts", "c:knows"]);
+      manager.configure("a", { maxContacts: 1 });
+      await manager.pruneToMax("a", graphStore);
+      expect(graphStore.getAll().map((r) => r.to)).toEqual(["b", "b"]);
+    });
+  });
+
   describe("decayRelationships", () => {
     it("reduces strength based on inactivity", async () => {
       await graphStore.addRelationship({

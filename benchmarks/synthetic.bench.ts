@@ -3,6 +3,7 @@ import { avg, createBenchEngine, formatMs, formatMB, measureOfflineRun } from ".
 import { LocationIndex } from "../src/location/LocationIndex.js";
 import { PerceptionEngine } from "../src/perception/PerceptionEngine.js";
 import { StimulusBus } from "../src/perception/StimulusBus.js";
+import { InMemoryGraphStore } from "../src/stores/InMemoryGraphStore.js";
 import type { Stimulus } from "../src/types/StimulusTypes.js";
 
 describe("WorldSim Synthetic Benchmark", () => {
@@ -182,4 +183,21 @@ describe("Detailed Stats", () => {
     },
     { iterations: 1, warmupIterations: 0 },
   );
+});
+
+describe("Relationship lookup", async () => {
+  const store = new InMemoryGraphStore();
+  for (let i = 0; i < 50_000; i++) {
+    await store.addRelationship({
+      from: `agent-${i % 1000}`,
+      to: `agent-${(i % 1000 + 1 + Math.floor(i / 1000)) % 1000}`,
+      type: "knows",
+      strength: (i * 7919 % 1000) / 1000,
+      since: 0,
+    });
+  }
+
+  bench("10 strongest contacts of 100 agents, 1,000 agents and 50,000 relationships", async () => {
+    for (let i = 0; i < 100; i++) await store.getRelationships({ agentId: `agent-${i}`, limit: 10 });
+  });
 });
