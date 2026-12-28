@@ -78,7 +78,7 @@ export class WorldLifecycle {
     if (this.runtime.status !== "stopped") this.setStatus("stopped");
     if (this.isInsideRun()) return;
     await this.settled();
-    await this.finalise(true);
+    await this.finalise(true, "stopped");
   }
 
   private async loop(): Promise<void> {
@@ -90,7 +90,7 @@ export class WorldLifecycle {
     if (this.runtime.status === "paused") return;
     const stopped = this.runtime.status === "stopped";
     this.runtime.status = "stopped";
-    await this.finalise(stopped);
+    await this.finalise(stopped, stopped ? "stopped" : "completed");
   }
 
   private track(work: () => Promise<void>): Promise<void> {
@@ -98,7 +98,7 @@ export class WorldLifecycle {
       .catch(async (error: unknown) => {
         this.runtime.status = "stopped";
         this.steps.logEvent("world:failed", "", { error: error instanceof Error ? error.message : String(error) });
-        await this.finalise(false);
+        await this.finalise(false, "failed");
         throw error;
       })
       .finally(() => { this.run = undefined; });
@@ -107,7 +107,7 @@ export class WorldLifecycle {
   }
 
   /** Closes every resource once, whatever ended the world. One failure does not skip the rest. */
-  private finalise(stopAgents: boolean): Promise<void> {
+  private finalise(stopAgents: boolean, outcome: "completed" | "stopped" | "failed"): Promise<void> {
     this.ending ??= this.insideRun(async () => {
       const { runtime } = this;
       if (stopAgents) {
@@ -123,6 +123,8 @@ export class WorldLifecycle {
       if (runtime.pluginsStarted) {
         await runtime.pluginRegistry.runHook("onWorldStop", runtime.context, runtime.eventLog.toArray());
       }
+      runtime.journal?.record("run:end", { facts: { outcome } });
+      await this.attempt("close the journal", () => runtime.journal?.close());
       if (stopAgents) {
         runtime.agentRegistry.clear();
         runtime.messageBus.clear();

@@ -8,6 +8,7 @@ import type { PersistenceStore } from "./PersistenceTypes.js";
 import type { ConsolidationConfig } from "./ConsolidationTypes.js";
 import type { AssetStore } from "./AssetTypes.js";
 import type { GroupStore, GatheringStore } from "./SocialTypes.js";
+import type { JournalConfig } from "./JournalTypes.js";
 import type { WorldPrivacyConfig, ObservabilityConfig } from "./PrivacyTypes.js";
 import type { MovementPolicy } from "../plugins/built-in/movement/MovementPolicy.js";
 import type { FederationConfig } from "../federation/types.js";
@@ -18,6 +19,8 @@ import type { LLMAdapterFactory } from "../llm/LLMAdapterPool.js";
 
 export interface WorldContext {
   worldId: string;
+  /** Set by the engine. Two runs of the same world have different ones. */
+  runId?: string | undefined;
   tickCount: number;
   startedAt: Date;
   metadata: Record<string, unknown>;
@@ -42,6 +45,8 @@ export interface MessageRoutingConfig {
 
 export interface WorldConfig {
   worldId?: string | undefined;
+  /** Identifies this run of the world, for example in Studio and in the journal. Default: a random one. */
+  runId?: string | undefined;
   maxTicks?: number | undefined;
   /** Real time to wait between two ticks. It changes nothing in the world. */
   tickIntervalMs?: number | undefined;
@@ -113,6 +118,8 @@ export interface WorldConfig {
    * Ignored in `enforce` mode, where every action needs a verdict.
    */
   controlSamplingRate?: number | undefined;
+  /** Writes everything that happens in the run to files. Default: no journal. */
+  journal?: JournalConfig | undefined;
   /** How the tools of agents run, above all the ones that reach outside the simulation. */
   tools?: ToolsConfig | undefined;
   /** Whether verdicts are only recorded (`observe`, the default) or decide what happens (`enforce`). */

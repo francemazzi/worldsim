@@ -2,6 +2,7 @@ import type { LLMAdapter, ChatOptions, LLMResponse } from "./LLMAdapter.js";
 import type { AgentMessage } from "../types/AgentTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { TokenBudgetTracker } from "../scheduling/TokenBudgetTracker.js";
+import type { RunJournal } from "../journal/RunJournal.js";
 import type { TokenBudget } from "../types/ScheduleTypes.js";
 import { estimateRequestTokens } from "./estimateTokens.js";
 
@@ -10,6 +11,8 @@ export interface TrackedRequest {
   model?: string | undefined;
   maxTokens?: number | undefined;
   budget?: TokenBudget | undefined;
+  /** Writes each request and its answer. */
+  journal?: RunJournal | undefined;
 }
 
 /**
@@ -42,7 +45,7 @@ export class TrackingLLMAdapter implements LLMAdapter {
     options: ChatOptions | undefined,
     call: (options: ChatOptions | undefined) => Promise<LLMResponse>,
   ): Promise<LLMResponse> {
-    const { budget, model, maxTokens } = this.request;
+    const { budget, model, maxTokens, journal } = this.request;
     const reservation = budget && this.tracker.reserve(
       this.agentId,
       budget,
@@ -50,15 +53,35 @@ export class TrackingLLMAdapter implements LLMAdapter {
       options?.maxTokens ?? maxTokens,
     );
     const limit = reservation?.maxAnswerTokens;
+    const startedAt = Date.now();
+    const record = (facts: Record<string, unknown>, content: Record<string, unknown>): void => {
+      journal?.recordTools(tools);
+      journal?.record("model:call", {
+        subject: this.agentId,
+        facts: {
+          model: options?.model ?? model,
+          temperature: options?.temperature,
+          maxTokens: limit ?? options?.maxTokens ?? maxTokens,
+          tools: tools.map(({ name }) => name),
+          durationMs: Date.now() - startedAt,
+          ...facts,
+        },
+        content: { messages, ...content },
+      });
+    };
     try {
-      const startedAt = Date.now();
       const response = await call(limit === undefined ? options : { ...options, maxTokens: limit });
       this.tracker.record(this.agentId, response.usage, Date.now() - startedAt, {
         model: options?.model ?? model,
         cached: response.cached,
         estimatedTokens: reservation?.tokens,
       });
+      const { usage, cached = false, ...answer } = response;
+      record({ failed: false, cached, usage }, { answer });
       return response;
+    } catch (error) {
+      record({ failed: true }, { error: error instanceof Error ? error.message : String(error) });
+      throw error;
     } finally {
       reservation?.release();
     }

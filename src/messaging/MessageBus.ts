@@ -30,6 +30,8 @@ interface PendingMessage {
 export interface MessageBusOptions {
   /** Ticks a private message waits to be read after it becomes visible. Default: no limit. */
   privateMessageTtlTicks?: number | undefined;
+  /** Every message, also the ones for other worlds. */
+  onPublish?: ((message: Message) => void) | undefined;
   onPrivateMessageExpired?: ((message: Message) => void) | undefined;
 }
 
@@ -105,6 +107,7 @@ export class MessageBus {
     if (this.externalRouter && message.to !== "*") {
       const router = this.externalRouter;
       if (isExternal(message.to, router.localWorldId)) {
+        this.options.onPublish?.(message);
         // Fire-and-forget: the FederationBus is responsible for awaiting its
         // own transport and reporting errors. We do not block the publisher.
         try {
@@ -127,6 +130,7 @@ export class MessageBus {
 
     message = Object.freeze({ ...message, metadata: this.sharedMetadata(message.metadata) });
 
+    this.options.onPublish?.(message);
     const msgs = this.tickMessages.get(this._currentTick);
     if (msgs) {
       msgs.push(message);

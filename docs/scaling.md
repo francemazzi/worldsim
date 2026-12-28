@@ -39,6 +39,18 @@ Whole worlds in perception mode, on a model that answers in 5 ms, with outbound 
 
 Range over 3 runs of 20 ticks, at most 50 agents at a time. Half of the turns are speech, except where the row says otherwise. Tokens are estimated at one for every 4 characters. All the agents think at every turn they have: [quiet turns](./perception.md#quiet-turns) are switched off.
 
+### The run journal
+
+What [recording a run](./guide/run-journal.md) adds to the worlds of the mock profile. `npx tsx benchmarks/journal.ts`
+
+| | No journal | `content: "none"` | `content: "full"` | Size per agent and tick, none and full |
+|---|---|---|---|---|
+| 200 agents | 25–28 ms | 28–33 ms | 32–34 ms | 1.1 KB, 4.6 KB |
+| 200 agents, 50 past conversations each | 29–43 ms | 35–44 ms | 35–65 ms | 1.1 KB, 5.3 KB |
+| 1,000 agents | 213–258 ms | 249–270 ms | 269–285 ms | 2.8 KB, 7.2 KB |
+
+Median tick, range over 3 runs, on 2026-12-28 with Node 22. The machine was also doing other work, so compare the columns with each other and not with the table above. A real model gives longer answers than the mock.
+
 ### The whole system on a real model
 
 `llama3.1:8b` (Q4_K_M) on a local Ollama on the same machine, chosen with `LLM_BASE_URL` and `LLM_MODEL`: `npm run bench:real -- --max-cost=1 --input-price=0 --output-price=0`

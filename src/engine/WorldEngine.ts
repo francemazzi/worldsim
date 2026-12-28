@@ -10,6 +10,8 @@ import { WorldBootstrapper } from "./internal/WorldBootstrapper.js";
 import { autoRegisterNeedsSatisfierIfNeeded } from "./internal/needsLoop.js";
 import { ControlEventApplier } from "./internal/ControlEventApplier.js";
 import { retireAgent } from "./internal/retireAgent.js";
+import { RunJournal } from "../journal/RunJournal.js";
+import { createMessageRecorder, recordEvent } from "./internal/journalWorld.js";
 import { InterventionScheduler } from "./internal/InterventionScheduler.js";
 import { TickOrchestrator } from "./internal/TickOrchestrator.js";
 import { WorldLifecycle } from "./internal/WorldLifecycle.js";
@@ -93,6 +95,9 @@ export class WorldEngine {
       throw new Error('WorldConfig.governance.checks need governance.mode "enforce".');
     }
     const worldId = config.worldId ?? randomUUID();
+    const runId = config.runId ?? randomUUID();
+    const journal = config.journal
+      && new RunJournal(config.journal, runId, config.privacy ? "none" : "full", () => this.runtime.clock.current());
     checkStoreScopes(config, worldId);
     const { external, ledger } = config.tools ?? {};
     if (external !== undefined && external !== "live" && external !== "replay") {
@@ -110,9 +115,12 @@ export class WorldEngine {
       status: "idle",
       pluginsStarted: false,
       config,
-      context: createWorldContext(worldId),
+      runId,
+      journal,
+      context: createWorldContext(worldId, runId),
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline, {
+        onPublish: journal && createMessageRecorder(journal),
         privateMessageTtlTicks: messageTtl && Math.max(1, Math.ceil(messageTtl / tickMinutes)),
         // No content: the log is wider than the audience of a private message.
         onPrivateMessageExpired: ({ id, from, to, type }) =>
@@ -399,6 +407,11 @@ export class WorldEngine {
     return this.runtime.status;
   }
 
+  /** Identifies this run, also in Studio and in the journal. */
+  getRunId(): string {
+    return this.runtime.runId;
+  }
+
   getContext(): Readonly<WorldContext> {
     return this.runtime.context;
   }
@@ -587,6 +600,7 @@ export class WorldEngine {
       metadata: metadata ?? this.runtime.timeline.nextEvent(),
     };
     this.runtime.eventLog.push(event);
+    if (this.runtime.journal) recordEvent(this.runtime.journal, event);
     for (const handler of this.runtime.eventHandlers) {
       try {
         handler(event);

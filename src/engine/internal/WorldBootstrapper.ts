@@ -1,6 +1,7 @@
 import type { AgentTool } from "../../types/PluginTypes.js";
 import { checkToolEffects } from "../../tools/toolEffects.js";
 import { ToolRunner } from "../../tools/ToolRunner.js";
+import { describeRun, recordRules, recordWorldState } from "./journalWorld.js";
 import { GovernanceGate } from "./GovernanceGate.js";
 import { ControlAgent } from "../../agents/ControlAgent.js";
 import { PersonAgent } from "../../agents/PersonAgent.js";
@@ -15,6 +16,7 @@ import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import type { AgentConfig } from "../../types/AgentTypes.js";
 import type { GeoLocation } from "../../types/LocationTypes.js";
+import type { Stimulus } from "../../types/StimulusTypes.js";
 import type { SenseConfig } from "../../types/PerceptionTypes.js";
 import {
   autoRegisterNeedsSatisfierIfNeeded,
@@ -42,17 +44,21 @@ export class WorldBootstrapper {
       this.runtime.pluginRegistry,
     );
     this.wireVenueLineOfSight();
+    const { journal } = this.runtime;
+    if (journal) await journal.open(describeRun(this.runtime, journal));
+    journal?.record("run:start");
 
     const worldLlm = new TrackingLLMAdapter(
       this.runtime.llmPool.getWorldAdapter(),
       WORLD_USAGE_ID,
       this.runtime.tokenBudgetTracker,
-      { model: this.runtime.config.llm.model },
+      { model: this.runtime.config.llm.model, journal },
     );
     const rulesLoader = new RulesLoader(worldLlm);
     this.runtime.rulesContext = this.runtime.config.rulesPath
       ? await rulesLoader.load(this.runtime.config.rulesPath)
       : buildRulesContext([]);
+    if (journal) recordRules(journal, this.runtime.rulesContext);
     await this.interventions.validate(this.runtime.rulesContext);
     for (const task of this.runtime.startTasks) await task();
 
@@ -94,7 +100,7 @@ export class WorldBootstrapper {
         )
       : undefined;
 
-    const toolRunner = new ToolRunner(this.runtime.config.tools, this.logEvent);
+    const toolRunner = new ToolRunner(this.runtime.config.tools, this.logEvent, journal);
     const tools: AgentTool[] = [];
 
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
@@ -103,7 +109,7 @@ export class WorldBootstrapper {
         rawLlm,
         agentConfig.id,
         this.runtime.tokenBudgetTracker,
-        { ...this.runtime.llmPool.getDefaults(agentConfig), budget: agentConfig.tokenBudget },
+        { ...this.runtime.llmPool.getDefaults(agentConfig), budget: agentConfig.tokenBudget, journal },
       );
 
       const interaction = this.runtime.config.interaction;
@@ -246,6 +252,7 @@ export class WorldBootstrapper {
     if (this.runtime.federationBus) {
       await this.runtime.federationBus.start();
     }
+    if (journal) await recordWorldState(this.runtime, journal);
   }
 
   /**
@@ -281,11 +288,21 @@ export class WorldBootstrapper {
   /** From here on every stimulus is received, or not, at the moment it is emitted. */
   private recordReceptionOnPublish(): void {
     if (!this.runtime.perceptionEnabled) return;
-    const { stimulusBus, perceptionEngine } = this.runtime;
+    const { stimulusBus, perceptionEngine, journal } = this.runtime;
+    const receive = (stim: Stimulus): void => {
+      perceptionEngine.recordReception(stim);
+      if (!journal) return;
+      const { id, kind, channel, source, tick: _tick, ...content } = stim;
+      journal.record("stimulus", {
+        subject: source.id,
+        facts: { stimulusId: id, kind, channel, receivedBy: [...perceptionEngine.perceiveStimulus(stim).keys()] },
+        content,
+      });
+    };
     for (const tick of stimulusBus.getRetainedTicks()) {
-      for (const stim of stimulusBus.getForTick(tick)) perceptionEngine.recordReception(stim);
+      for (const stim of stimulusBus.getForTick(tick)) receive(stim);
     }
-    stimulusBus.setPublishListener((stim) => perceptionEngine.recordReception(stim));
+    stimulusBus.setPublishListener(receive);
   }
 
   private wireVenueLineOfSight(): void {

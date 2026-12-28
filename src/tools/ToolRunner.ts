@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { RunJournal } from "../journal/RunJournal.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { ToolCallRecord, ToolsConfig } from "../types/ToolTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
@@ -15,12 +16,33 @@ export class ToolRunner {
   constructor(
     config: ToolsConfig = {},
     private readonly log: (type: string, agentId: string, payload: unknown) => void = () => {},
+    private readonly journal?: RunJournal | undefined,
   ) {
     this.ledger = config.ledger ?? new InMemoryToolLedger();
     this.replaying = config.external === "replay";
   }
 
   async run(tool: AgentTool, input: unknown, ctx: WorldContext): Promise<unknown> {
+    if (!this.journal) return this.execute(tool, input, ctx);
+    const startedAt = Date.now();
+    const record = (failed: boolean, outcome: Record<string, unknown>): void => {
+      this.journal!.record("tool:call", {
+        subject: String(ctx.metadata["currentAgentId"] ?? "") || undefined,
+        facts: { tool: tool.name, effect: effectOf(tool), failed, durationMs: Date.now() - startedAt },
+        content: { input, ...outcome },
+      });
+    };
+    try {
+      const result = await this.execute(tool, input, ctx);
+      record(false, { result });
+      return result;
+    } catch (error) {
+      record(true, { error: error instanceof Error ? error.message : String(error) });
+      throw error;
+    }
+  }
+
+  private async execute(tool: AgentTool, input: unknown, ctx: WorldContext): Promise<unknown> {
     if (effectOf(tool) !== "external") return tool.execute(input, ctx);
 
     const agentId = String(ctx.metadata["currentAgentId"] ?? "");

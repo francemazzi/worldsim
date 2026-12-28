@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import { MultiWorldRegistry } from "../../src/studio/MultiWorldRegistry.js";
 import type { SimulationReport } from "../../src/types/ReportTypes.js";
 
 function createEngine(worldId: string, tick = 0): any {
+  const runId = randomUUID();
   return {
+    getRunId: () => runId,
     getContext: () => ({ worldId, tickCount: tick }),
     getStatus: () => "running",
     getEventLog: () => [],

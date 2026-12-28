@@ -12,6 +12,7 @@ import type { EntityState } from "../../types/EntityTypes.js";
 import type { Rule, RulesContext } from "../../types/RulesTypes.js";
 import type { Stimulus } from "../../types/StimulusTypes.js";
 import { parseIntervention } from "../interventions.js";
+import { recordRules } from "./journalWorld.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
 type Scheduled = WorldIntervention & { atTick: number };
@@ -139,6 +140,7 @@ export class InterventionScheduler {
     if (entityState) record.entityState = this.changeEntities(entityState);
     if (rules) {
       this.runtime.rulesContext = rules;
+      if (this.runtime.journal) recordRules(this.runtime.journal, rules);
       record.rulesPatch = {
         added: (rulesPatch!.add ?? []).map((rule) => rule.id),
         removed: [...(rulesPatch!.remove ?? [])],

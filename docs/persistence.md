@@ -186,7 +186,7 @@ const graphStore = new Neo4jGraphStore("bolt://localhost:7687", "neo4j", "passwo
 const persistenceStore = new PgPersistenceStore("postgres://...").scoped(run);
 
 const engine = new WorldEngine({
-  worldId: run.worldId,
+  ...run,
   llm: { baseURL: "...", apiKey: "...", model: "gpt-4o" },
   memoryStore,
   graphStore,

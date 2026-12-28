@@ -13,6 +13,7 @@ import { InMemoryGraphStore } from "../src/stores/InMemoryGraphStore.js";
 import { InMemoryMemoryStore } from "../src/stores/InMemoryMemoryStore.js";
 import type { AgentMessage } from "../src/types/AgentTypes.js";
 import type { AgentTool } from "../src/types/PluginTypes.js";
+import type { WorldConfig } from "../src/types/WorldTypes.js";
 import type { SenseConfig } from "../src/types/PerceptionTypes.js";
 import { BenchmarkLLMAdapter, measureOfflineRun, measureRun, percentile } from "./helpers.js";
 
@@ -133,7 +134,7 @@ export async function runRouter(workload: Workload): Promise<RouterResult> {
 }
 
 /** Speaks in a fixed share of its answers. */
-class SpeakingModel extends BenchmarkLLMAdapter {
+export class SpeakingModel extends BenchmarkLLMAdapter {
   inputTokens = 0;
   private readonly random = createRandom(11);
 
@@ -151,7 +152,7 @@ class SpeakingModel extends BenchmarkLLMAdapter {
   }
 }
 
-async function createWorld(workload: Workload, llm: LLMAdapter): Promise<WorldEngine> {
+export async function createWorld(workload: Workload, llm: LLMAdapter, config: Partial<WorldConfig> = {}): Promise<WorldEngine> {
   const memoryStore = new InMemoryMemoryStore();
   const engine = new WorldEngine({
     worldId: "benchmark",
@@ -162,6 +163,7 @@ async function createWorld(workload: Workload, llm: LLMAdapter): Promise<WorldEn
     interaction: { mode: "perception", defaultSenses: HEARING },
     memoryStore,
     graphStore: new InMemoryGraphStore(),
+    ...config,
   });
   placeAgents(engine.getLocationIndex(), workload, createRandom());
   const tools: AgentTool[] = Array.from({ length: workload.tools }, (_, i) => ({
