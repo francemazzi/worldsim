@@ -30,12 +30,15 @@ npm run test:integration
 npm run test:integration:local
 OLLAMA_MODEL=qwen2.5:7b-instruct-q4_K_M npm run test:integration:local
 
-# Docker-based tests
-npm run test:docker:up    # start services
-npm run test:docker:down  # tear down services
+# The shipped Redis, Neo4j and Postgres stores (requires Docker). Fails if a service is missing
+npm run test:docker:up
+npm run test:integration:stores
+npm run test:docker:down
 ```
 
 The local tests need the model (`llama3.1:8b` unless `OLLAMA_MODEL` says otherwise) and fail without it. They check who gets what and when, not the wording. When the model does not do what a test is about, the test fails as "Not conclusive": run it again. The world tests print a `RESULT` line with the share of invalid responses and missing verdicts.
+
+The store tests empty their databases. They refuse a Postgres database without `test` in its name, and a Redis or Neo4j one that holds data and was not marked by an earlier run. A store must pass the contract of its kind in `tests/contracts/`: do not write a copy of it for the tests.
 
 ## Documentation
 
@@ -71,7 +74,7 @@ TypeScript code blocks are type-checked against the sources with `npm run docs:c
 
 ## Continuous Integration
 
-Every pull request runs [`ci.yml`](.github/workflows/ci.yml), without secrets: lint, type checks (sources, tests, examples and scripts), documentation snippets and site, then unit tests, build, the keyless simulation and a clean installation of the package on Node 22, 24 and 26. Integration tests that need services or model credentials do not run there.
+Every pull request runs [`ci.yml`](.github/workflows/ci.yml), without secrets: lint, type checks (sources, tests, examples and scripts), documentation snippets and site, then unit tests, build, the keyless simulation and a clean installation of the package on Node 22, 24 and 26. A separate job runs the stores against real databases. Tests that need model credentials do not run there.
 
 ## Pull Request Guidelines
 

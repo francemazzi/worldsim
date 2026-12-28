@@ -161,15 +161,14 @@ export class PgPersistenceStore implements PersistenceStore {
       conditions.push(this.orm.inArray(this.schema.memoryEntries.type, opts.types));
     }
 
-    const baseQuery = this.db
+    const page = this.db
       .select()
       .from(this.schema.memoryEntries)
       .where(this.orm.and(...conditions))
-      .orderBy(this.orm.desc(this.schema.memoryEntries.timestamp));
+      .orderBy(this.orm.desc(this.schema.memoryEntries.timestamp))
+      .offset(opts?.offset ?? 0);
 
-    const rows = opts?.limit != null
-      ? await baseQuery.offset(opts?.offset ?? 0).limit(opts.limit)
-      : await baseQuery;
+    const rows = await (opts?.limit != null ? page.limit(opts.limit) : page);
     return rows.map((row) => ({
       id: row.id,
       agentId: row.agentId,

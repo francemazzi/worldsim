@@ -182,16 +182,17 @@ When `memoryStore` is provided alongside `vectorStore` or `persistenceStore`, th
 A `docker-compose.test.yml` is provided at the project root for spinning up all three backing databases locally:
 
 ```bash
-docker compose -f docker-compose.test.yml up -d
+docker compose -f docker-compose.test.yml up -d --wait
+npm run test:integration:stores   # the shipped stores against them
 ```
 
 This starts:
 
 | Service | Image | Port |
 |---------|-------|------|
-| Redis | `redis:7-alpine` | `16379` |
-| Neo4j | `neo4j:5-community` | `7687` (bolt), `7474` (browser) |
-| PostgreSQL + pgvector | `pgvector/pgvector:pg17` | `5432` |
+| Redis | `redis:7-alpine` | `16399` |
+| Neo4j | `neo4j:5-community` | `17687` (bolt), `17474` (browser) |
+| PostgreSQL + pgvector | `pgvector/pgvector:pg17` | `15432` |
 
 Default credentials for the test environment:
 - Neo4j: `neo4j` / `testpassword`
