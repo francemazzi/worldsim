@@ -67,6 +67,8 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
 - **Agents act one at a time**, in an order drawn from `WorldConfig.seed`, and tools that write wait for every agent to finish thinking. Declare the `effect` of your tools: one without it waits as if it wrote. See [the cost](../scaling.md#the-cost-of-waiting).
 - **`validate` can run twice for an action**, so it must have no effects, as its documentation already said.
 - **`message:expired` has a `reason`**, `too_old` or `too_many`, and is also logged for speech.
+- **Dice fall in the same way in every run with the same `seed`**, also the ones of the life skills. Give each repetition of an experiment its own `WorldConfig.seed`. In your plugins use [`worldRandom()` and `worldNow()`](../plugins.md#chance-and-time).
+- **IDs of messages, stimuli, topics, conversations and memories say where they come from**, such as `msg-3-ada-0`, and are the same when a run is repeated. Those of memories start with the `runId`. Do not read a date in them.
 - `MessageBus`: `getMessages()` returns what the agent has not read, instead of everything published in that tick. The option `onPrivateMessageExpired` is now `onMessageExpired`.
 
 ## Migration checklist

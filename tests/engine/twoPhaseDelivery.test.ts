@@ -42,8 +42,6 @@ describe("response times", () => {
   /** The answer depends on every word of the prompt, so that any difference grows. */
   async function outcome(mode: "legacy" | "perception", maxConcurrentAgents: number, delaySeed: number, governance: WorldConfig["governance"]) {
     const prompts: Record<string, string[]> = Object.fromEntries(ids.map((id) => [id, []]));
-    // IDs contain the time of the computer.
-    const plain = (text: string) => text.replace(/\b(stim|msg|topic)-\d+(-\d+)?…?/g, "$1").replace(/topic-[\d…]+/g, "topic");
     const graphStore = new InMemoryGraphStore();
     const resources = new FiniteResourcesPlugin();
     const economy = new EconomyPlugin({
@@ -52,7 +50,7 @@ describe("response times", () => {
     });
     let calls = 0;
     const engine = createWorld(ids, async (id, messages) => {
-      const prompt = plain(textOf(messages));
+      const prompt = textOf(messages);
       prompts[id]!.push(prompt);
       await pause(parseInt(createHash("md5").update(`${delaySeed}:${calls++}`).digest("hex").slice(0, 2), 16) % 5);
       const dice = parseInt(createHash("md5").update(prompt).digest("hex").slice(0, 6), 16);

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createWorldId } from "../engine/worldScope.js";
 import type { Conversation, ConversationMetadata } from "../types/ConversationTypes.js";
 
 export interface StartCallOptions {
@@ -45,7 +45,7 @@ export class ConversationManager {
     const allParticipants = [initiatorId, ...participantIds.filter((id) => id !== initiatorId)];
 
     const conversation: Conversation = {
-      id: randomUUID(),
+      id: createWorldId("conversation"),
       initiatorId,
       participantIds: allParticipants,
       currentSpeakerId: initiatorId,

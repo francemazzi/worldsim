@@ -1,3 +1,4 @@
+import { worldNow } from "../../engine/worldScope.js";
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import type { GeoLocation } from "../../types/LocationTypes.js";
@@ -396,7 +397,7 @@ export class MovementPlugin
     const oldLoc = this.locationIndex.getLocation(agentId);
     this.locationIndex.update(agentId, location);
     this.recordMovement(agentId, oldLoc, location, -1, "external_gps");
-    this.pendingExternalUpdates.push({ agentId, location, timestamp: new Date() });
+    this.pendingExternalUpdates.push({ agentId, location, timestamp: worldNow() });
   }
 
   /**
@@ -462,7 +463,7 @@ export class MovementPlugin
       to,
       tick,
       source,
-      timestamp: new Date(),
+      timestamp: worldNow(),
       ...(mode ? { mode } : {}),
     });
     // Ring buffer: drop oldest if over limit

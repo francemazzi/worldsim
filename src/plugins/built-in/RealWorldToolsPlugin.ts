@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { worldNow } from "../../engine/worldScope.js";
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 
@@ -366,7 +367,7 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
               windSpeed: 10,
               weatherDescription: "soleggiato",
               forecastDays: Array.from({ length: 7 }, (_, i) => ({
-                date: new Date(Date.now() + i * 86400000).toISOString().slice(0, 10),
+                date: new Date(worldNow().getTime() + i * 86400000).toISOString().slice(0, 10),
                 maxTemp: 32,
                 minTemp: 18,
                 precipMm: 0,

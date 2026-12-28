@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createRecordId, worldNow } from "../engine/worldScope.js";
 import type { MemoryStore, MemoryEntry } from "../types/MemoryTypes.js";
 import type { VectorStore } from "../types/VectorTypes.js";
 import type { EmbeddingAdapter } from "../types/VectorTypes.js";
@@ -230,12 +230,12 @@ export class BrainMemory {
   ): Promise<void> {
     if (!this.persistenceStore) return;
     await this.persistenceStore.saveStateSnapshot({
-      id: randomUUID(),
+      id: createRecordId("state"),
       agentId,
       worldId,
       tick,
       state,
-      timestamp: new Date(),
+      timestamp: worldNow(),
     });
   }
 

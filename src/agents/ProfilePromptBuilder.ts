@@ -380,7 +380,7 @@ export function buildPerceptsPrompt(
     if (stim.topicId && topicById) {
       const topic = topicById.get(stim.topicId);
       if (topic) {
-        const label = topic.label ?? `${stim.topicId.slice(0, 12)}…`;
+        const label = topic.label ?? stim.topicId;
         topicLabel = ` [filo: ${label}]`;
       }
     }

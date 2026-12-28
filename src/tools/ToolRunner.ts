@@ -3,6 +3,7 @@ import type { RunJournal } from "../journal/RunJournal.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { ToolCallRecord, ToolsConfig } from "../types/ToolTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
+import { asNumberedPart } from "../engine/worldScope.js";
 import { effectOf, isReadOnly } from "./toolEffects.js";
 import { InMemoryToolLedger } from "./ToolLedger.js";
 
@@ -22,7 +23,11 @@ export class ToolRunner {
     this.replaying = config.external === "replay";
   }
 
-  async run(tool: AgentTool, input: unknown, ctx: WorldContext): Promise<unknown> {
+  run(tool: AgentTool, input: unknown, ctx: WorldContext): Promise<unknown> {
+    return asNumberedPart("tool", () => this.runAndRecord(tool, input, ctx));
+  }
+
+  private async runAndRecord(tool: AgentTool, input: unknown, ctx: WorldContext): Promise<unknown> {
     if (!this.journal) return this.execute(tool, input, ctx);
     const startedAt = Date.now();
     const record = (failed: boolean, outcome: Record<string, unknown>): void => {

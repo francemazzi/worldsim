@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { inWorld } from "../worldScope.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
 interface WorldLifecycleSteps {
@@ -147,7 +148,7 @@ export class WorldLifecycle {
   private async insideRun(work: () => Promise<void>): Promise<void> {
     const caller = { active: true };
     try {
-      await this.caller.run(caller, work);
+      await this.caller.run(caller, () => inWorld(this.runtime.scope, work));
     } finally {
       // A timer or a server created by the work is not part of the loop.
       caller.active = false;

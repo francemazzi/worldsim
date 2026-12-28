@@ -1,3 +1,4 @@
+import { createWorldId } from "../engine/worldScope.js";
 import type { Stimulus } from "../types/StimulusTypes.js";
 
 /**
@@ -42,12 +43,6 @@ export interface TopicTrackerOptions {
    * — it's an integrator hook.
    */
   classify?: ((stim: Stimulus, openTopics: Topic[]) => string | null) | undefined;
-}
-
-let topicCounter = 0;
-function nextTopicId(): string {
-  topicCounter += 1;
-  return `topic-${Date.now()}-${topicCounter}`;
 }
 
 export class TopicTracker {
@@ -170,7 +165,7 @@ export class TopicTracker {
   }
 
   private openTopic(stim: Stimulus, forcedId?: string): string {
-    const id = forcedId ?? nextTopicId();
+    const id = forcedId ?? createWorldId("topic");
     stim.topicId = id;
     const topic: Topic = {
       id,

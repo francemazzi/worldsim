@@ -1,3 +1,4 @@
+import { createWorldId } from "../engine/worldScope.js";
 import mitt, { type Emitter } from "mitt";
 import { frozenCopy } from "../agents/internal/cloneState.js";
 import { isPrivateMessage, type Message, type MessageMetadata } from "./Message.js";
@@ -17,11 +18,9 @@ type BusEvents = {
 /** Agents send their status here. The engine has its own channel, so nobody reads it. */
 const ENGINE_ADDRESS = "world-engine";
 
-let messageIdCounter = 0;
 
 export function createMessageId(): string {
-  messageIdCounter += 1;
-  return `msg-${Date.now()}-${messageIdCounter}`;
+  return createWorldId("msg");
 }
 
 interface PendingMessage {
@@ -97,10 +96,10 @@ export class MessageBus {
     return this._currentTick;
   }
 
-  newTick(tick: number): void {
+  newTick(tick: number, startedAt?: Date): void {
     this.tickMessages.delete(this._currentTick);
     this._currentTick = tick;
-    this.timeline.reset(tick);
+    this.timeline.reset(tick, startedAt);
     this.tickMessages.set(tick, []);
     this.agentsRunning = false;
     this.expire(tick);
