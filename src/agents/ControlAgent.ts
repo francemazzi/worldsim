@@ -92,7 +92,7 @@ export class ControlAgent extends BaseAgent {
   }
 
   async bootstrap(rules: RulesContext): Promise<void> {
-    if (this.shouldSkipTick()) return;
+    if (this.shouldSkipTick(0, false)) return;
 
     const systemPrompt = this.buildSystemPrompt(rules);
     const response = await this.llm.chat([
@@ -115,7 +115,7 @@ export class ControlAgent extends BaseAgent {
   }
 
   async tick(ctx: WorldContext, _rules: RulesContext): Promise<AgentAction[]> {
-    if (this.shouldSkipTick()) return [];
+    if (this.shouldSkipTick(ctx.tickCount, false)) return [];
 
     return [
       {
@@ -141,7 +141,7 @@ export class ControlAgent extends BaseAgent {
     rules: RulesContext,
     samplingRate = 1.0,
   ): Promise<EvaluationResult[]> {
-    if (this.shouldSkipTick() || actions.length === 0) return [];
+    if (this.shouldSkipTick(ctx.tickCount, false) || actions.length === 0) return [];
 
     const hardRules = hardRulesFor(rules);
     const identified = withActionIds(actions);

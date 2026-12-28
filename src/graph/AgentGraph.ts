@@ -1,5 +1,6 @@
 import { Annotation, StateGraph, START, END } from "@langchain/langgraph";
-import type { LLMAdapter, ToolCall } from "../llm/LLMAdapter.js";
+import type { LLMAdapter, LLMResponse, ToolCall } from "../llm/LLMAdapter.js";
+import { TokenBudgetExceededError } from "../scheduling/TokenBudgetTracker.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { AgentMessage } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
@@ -65,9 +66,16 @@ export function buildAgentGraph(config: AgentGraphConfig) {
       return { shouldFinish: true };
     }
 
-    const response = tools.length > 0
-      ? await llm.chatWithTools(state.messages, tools)
-      : await llm.chat(state.messages);
+    let response: LLMResponse;
+    try {
+      response = tools.length > 0
+        ? await llm.chatWithTools(state.messages, tools)
+        : await llm.chat(state.messages);
+    } catch (error) {
+      // The tools of the previous rounds have run: the turn ends with their results.
+      if (error instanceof TokenBudgetExceededError && state.loopCount > 0) return { shouldFinish: true };
+      throw error;
+    }
 
     if (response.toolCalls?.length) {
       const assistantMsg: AgentMessage = {

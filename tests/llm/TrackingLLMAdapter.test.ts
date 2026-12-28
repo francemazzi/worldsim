@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { TrackingLLMAdapter } from "../../src/llm/TrackingLLMAdapter.js";
 import { LLMAdapterPool } from "../../src/llm/LLMAdapterPool.js";
 import { ResponseCache } from "../../src/llm/ResponseCache.js";
-import { TokenBudgetTracker } from "../../src/scheduling/TokenBudgetTracker.js";
+import { TokenBudgetExceededError, TokenBudgetTracker } from "../../src/scheduling/TokenBudgetTracker.js";
 import type { LLMAdapter, LLMResponse } from "../../src/llm/LLMAdapter.js";
 
 function makeMockLLM(response: LLMResponse): LLMAdapter {
@@ -87,6 +87,33 @@ describe("TrackingLLMAdapter", () => {
     expect(inner.chat).toHaveBeenCalledOnce();
   });
 
+  describe("with a budget", () => {
+    const hello = [{ role: "user" as const, content: "x".repeat(400) }]; // about 100 tokens
+
+    it("asks for a shorter answer when little is left, and then for none", async () => {
+      const tracker = new TokenBudgetTracker();
+      const inner = makeMockLLM({ content: "ok", usage: { inputTokens: 100, outputTokens: 50 } });
+      const adapter = new TrackingLLMAdapter(inner, "a", tracker, { maxTokens: 200, budget: { lifetime: 400 } });
+      await adapter.chat(hello, { temperature: 0.5 });
+      await adapter.chat(hello, { temperature: 0.5 });
+      expect(vi.mocked(inner.chat).mock.calls.map(([, options]) => options)).toEqual([
+        { temperature: 0.5 },
+        { temperature: 0.5, maxTokens: 150 },
+      ]);
+      await expect(adapter.chat(hello)).rejects.toThrow(TokenBudgetExceededError);
+      expect(inner.chat).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives the tokens back when a request fails", async () => {
+      const tracker = new TokenBudgetTracker();
+      const inner = makeMockLLM({ content: "ok" });
+      vi.mocked(inner.chat).mockRejectedValueOnce(new Error("down"));
+      const adapter = new TrackingLLMAdapter(inner, "a", tracker, { maxTokens: 200, budget: { lifetime: 300 } });
+      await expect(adapter.chat(hello)).rejects.toThrow("down");
+      await expect(adapter.chat(hello)).resolves.toMatchObject({ content: "ok" });
+    });
+  });
+
   describe("over the real cache", () => {
     const hello = [{ role: "user" as const, content: "hi" }];
     const used = { content: "hello", usage: { inputTokens: 80, outputTokens: 20 } };
@@ -94,7 +121,7 @@ describe("TrackingLLMAdapter", () => {
     it("counts a repeated request once at the provider and twice for the agent", async () => {
       const tracker = new TokenBudgetTracker();
       const inner = makeMockLLM(used);
-      const adapter = new TrackingLLMAdapter(new ResponseCache(inner), "a", tracker, "m");
+      const adapter = new TrackingLLMAdapter(new ResponseCache(inner), "a", tracker, { model: "m" });
       await adapter.chat(hello);
       await adapter.chat(hello);
       expect(inner.chat).toHaveBeenCalledTimes(1);

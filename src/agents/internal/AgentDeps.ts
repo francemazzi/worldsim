@@ -116,6 +116,8 @@ export interface AgentDiagnosticsDeps {
 }
 
 export interface AgentDiagnostics {
+  /** The token budget has no room for a request, so the turn ended without it. */
+  "budget:exhausted": { reason: string };
   "action:invalid": AgentDiagnostic;
   "action:repaired": AgentDiagnostic;
   /** Actions that were not saved in the memory or persistence store. */

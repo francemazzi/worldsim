@@ -82,6 +82,8 @@ export interface TickContext {
   currentVenue?: import("../types/AssetTypes.js").Venue | undefined;
 }
 
+const TOKEN_BUDGET = "token-budget";
+
 export abstract class BaseAgent {
   protected config: AgentConfig;
   protected llm: LLMAdapter;
@@ -100,6 +102,7 @@ export abstract class BaseAgent {
   protected controlChannel?: import("../engine/ControlChannel.js").ControlChannel | undefined;
   protected internalState: AgentInternalState;
   private lifecycle: AgentLifecycle = new AgentLifecycle();
+  private pausedBy: string | undefined;
 
   constructor(
     config: AgentConfig,
@@ -193,6 +196,9 @@ export abstract class BaseAgent {
   }
 
   pause(tick = 0, requestedBy = "host"): void {
+    const alreadyPaused = this.status === "paused";
+    // Who pauses an agent that its budget has suspended wants it to stay so.
+    if (!alreadyPaused || requestedBy !== TOKEN_BUDGET) this.pausedBy = requestedBy;
     if (this.lifecycle.transition("pause")) {
       this.emitLifecycleEvent("agent:pause", requestedBy, tick);
     }
@@ -210,11 +216,19 @@ export abstract class BaseAgent {
     }
   }
 
-  protected shouldSkipTick(currentTick?: number): boolean {
+  /** Ends a suspension of the token budget once it has renewed. A pause that someone asked for stays. */
+  resumeAfterRenewal(tick: number): void {
+    if (this.status !== "paused" || this.pausedBy !== TOKEN_BUDGET) return;
+    if (this.tokenBudgetTracker?.canProceed(this.id, this.config.tokenBudget).allowed) {
+      this.resume(tick, TOKEN_BUDGET);
+    }
+  }
+
+  protected shouldSkipTick(currentTick: number, followSchedule = true): boolean {
     if (!this.lifecycle.isActive) return true;
 
     // Check activity schedule
-    if (currentTick != null && this.activityScheduler) {
+    if (followSchedule && this.activityScheduler) {
       if (!this.activityScheduler.shouldActivate(this.id, currentTick, this.config.schedule)) {
         return true;
       }
@@ -224,7 +238,7 @@ export abstract class BaseAgent {
     if (this.tokenBudgetTracker) {
       const result = this.tokenBudgetTracker.canProceed(this.id, this.config.tokenBudget);
       if (!result.allowed) {
-        this.applyBudgetPolicy(result, currentTick ?? 0);
+        this.applyBudgetPolicy(result, currentTick);
         return true;
       }
     }
@@ -233,15 +247,16 @@ export abstract class BaseAgent {
   }
 
   private applyBudgetPolicy(result: TokenBudgetResult, tick: number): void {
+    if (result.limit === "tick") return;
     switch (result.policy) {
       case "pause":
-        this.pause(tick, "token-budget");
+        this.pause(tick, TOKEN_BUDGET);
         break;
       case "stop":
-        this.stop(tick, "token-budget");
+        this.stop(tick, TOKEN_BUDGET);
         break;
       case "degrade":
-        // Degrade is handled in PersonAgent.singleIteration by reducing maxTokens
+        // Up to the limit it thinks with less context. At the limit there is nothing left to reduce.
         break;
     }
   }
@@ -250,9 +265,7 @@ export abstract class BaseAgent {
    * Checks if the agent is in degraded mode due to token budget.
    */
   protected isDegraded(): boolean {
-    if (!this.tokenBudgetTracker || !this.config.tokenBudget) return false;
-    const result = this.tokenBudgetTracker.canProceed(this.id, this.config.tokenBudget);
-    return !result.allowed && result.policy === "degrade";
+    return this.tokenBudgetTracker?.isDegraded(this.id, this.config.tokenBudget) ?? false;
   }
 
   abstract tick(ctx: WorldContext, rules: RulesContext): Promise<AgentAction[]>;
