@@ -14,7 +14,7 @@ See [`evaluation/`](https://github.com/francemazzi/worldsim/tree/main/evaluation
 | --- | --- |
 | `water-rationing` | Community policy impact, governance agent |
 | `price-shock` | Market dynamics, economic reasoning |
-| `rumor-spread` | Information cascades across social groups |
+| `rumor-spread` | Information cascades across social groups. To measure them, use the [rumour experiment](https://github.com/francemazzi/worldsim/tree/main/evaluation#the-rumour-experiment) |
 | `village-realistic` | Perception layer, location and senses |
 | `enclosure-animals` | Animal needs, non-agent entities |
 | `office-floor` | Workplace dynamics with perception |
