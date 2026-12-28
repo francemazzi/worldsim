@@ -227,6 +227,7 @@ Add these only when the scenario needs them:
 | Realistic perception (senses, attention, topics, needs) | `interaction: { mode: "perception", defaultSenses: [...] }` on `WorldConfig` (see [Perception Layer](/perception)) |
 | Non-agent entities (animals, objects, signals) | `world.addEntity({ id, kind, position, emitters })` (requires `interaction.mode === "perception"`) |
 | Things that run out, such as water in a well | `FiniteResourcesPlugin` and `consumes` on an affordance ([details](/plugins#finiteresourcesplugin)) |
+| Money, prices, trades and production | `EconomyPlugin` ([details](/plugins#economyplugin)) |
 | Vital skills (farming, cooking…) | `LifeSkillsPlugin([...])` |
 | Real-world tools (weather, environment) | `RealWorldToolsPlugin({ dataSources })` |
 | Live dashboard in the browser | `studioPlugin({ engine, port: 4400 })` |
