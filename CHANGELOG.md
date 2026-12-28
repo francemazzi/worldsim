@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- A rumour experiment in `evaluation/rumour`: one person gets a detail that nobody could guess, and
+  every later exposure is traced back to them, under four ways of routing speech
+  ([#62](https://github.com/francemazzi/worldsim/issues/62)).
 - `npx worldsim demo --offline`: a small village with scripted replies, without a key or network. It
   shows who heard an announcement and whose decision changed
   ([#68](https://github.com/francemazzi/worldsim/issues/68)).
