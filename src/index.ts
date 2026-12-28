@@ -427,10 +427,13 @@ export type {
   TravelEdge,
   TravelOption,
   TravelMode,
+  FederationBoundary,
   FederationConfig,
 } from "./federation/types.js";
 export { FederationBus } from "./federation/FederationBus.js";
 export { FederationInboundQueue } from "./federation/FederationInboundQueue.js";
+export { planFederationResume } from "./federation/planFederationResume.js";
+export type { FederationResume } from "./federation/planFederationResume.js";
 export { InMemoryFederationTransport } from "./federation/InMemoryFederationTransport.js";
 export { RedisFederationTransport } from "./federation/RedisFederationTransport.js";
 export { FederationPlugin } from "./plugins/built-in/FederationPlugin.js";

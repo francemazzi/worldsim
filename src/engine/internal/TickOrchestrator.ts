@@ -36,6 +36,7 @@ export class TickOrchestrator {
     // Federation: drain inbound envelopes BEFORE plugin/tick hooks so any
     // arriving messages are visible to active agents during this tick.
     if (this.runtime.federationBus) {
+      this.runtime.federationBus.hold();
       await this.runtime.federationBus.drainInbound(tick);
     }
 
@@ -228,6 +229,7 @@ export class TickOrchestrator {
       journal.record("tick:end");
       await journal.flush();
     }
+    this.runtime.federationBus?.release();
   }
 
   /** Returns when the tick starts: now, or when it did in the run that this one repeats. */

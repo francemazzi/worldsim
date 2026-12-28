@@ -13,6 +13,7 @@ export type {
   TravelEdge,
   TravelOption,
   TravelMode,
+  FederationBoundary,
   FederationConfig,
 } from "./types.js";
 
@@ -37,6 +38,8 @@ export {
 export { FederationBus } from "./FederationBus.js";
 export type { FederationBusOptions } from "./FederationBus.js";
 export { FederationInboundQueue } from "./FederationInboundQueue.js";
+export { planFederationResume } from "./planFederationResume.js";
+export type { FederationResume } from "./planFederationResume.js";
 export { InMemoryFederationTransport } from "./InMemoryFederationTransport.js";
 export { RedisFederationTransport } from "./RedisFederationTransport.js";
 export type { RedisFederationClient, RedisFederationTransportOptions } from "./RedisFederationTransport.js";

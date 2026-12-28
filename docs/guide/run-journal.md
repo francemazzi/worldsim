@@ -42,6 +42,7 @@ A run writes a folder named after its `runId`, readable only by your user. A sec
 | `mcp:tools` | The tools that an MCP server offered to an agent |
 | `embedding` | A text sent to the embedding model, and its vector |
 | `arrival` | A message from another world, in the tick in which it came in |
+| `departure` | A message to another world. It leaves when the tick is over and written |
 | `intervention` | An intervention when it is applied, with its rules read from their files |
 | `message` | A message for one recipient. A sentence with many hearers is written once, and the others point to it with `sameContentAs` |
 | `stimulus` | Something that could be perceived, whose senses it reached, and why it missed the others who were near (`missedBy`) |
@@ -118,6 +119,8 @@ The checkpoint is the journal itself, up to its last complete tick. The ticks be
 - One case is left: a process that dies after a service has received a call, and before the result is written. Only a ledger on disk knows about it. Give [`tools.ledger`](../plugins.md#tools-that-reach-outside) a `FileToolLedger` and an idempotent service if this matters.
 - A plugin that does not repeat itself is found before anything new happens, with the tick and the agent, entity or tool that came out different.
 - The answers after that point are new. The run ends like an uninterrupted one only if the model answers in the same way, which hosted models do not promise.
+
+Connected worlds have to go on together: see [Federation](../federation.md#going-on-after-an-interruption).
 
 The ticks before the interruption take no calls but some work of the engine, which grows with the length of the run.
 

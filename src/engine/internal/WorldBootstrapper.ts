@@ -285,6 +285,14 @@ export class WorldBootstrapper {
     const [recorded, now] = [manifest.agents, pendingAgentConfigs].map((agents) => agents.map(({ id }) => id).sort().join(", "));
     if (recorded !== now) throw new Error(`The recorded run had the agents ${recorded}, and this world has ${now}.`);
 
+    const boundary = config.federation?.worlds[context.worldId];
+    if (config.federation && !(boundary?.runId === manifest.runId && boundary.tick === replay.until && replay.goesLive)) {
+      throw new Error(
+        `The boundary in WorldConfig.replay.federation ${boundary ? `has "${context.worldId}" at tick ${boundary.tick} of the run ${boundary.runId}, going live` : `does not have "${context.worldId}"`}. `
+        + `This replay is of the run ${manifest.runId} up to tick ${replay.until}. Use what planFederationResume() gives, as it is.`,
+      );
+    }
+
     replay.clean = (text) => journal!.clean(text);
     journal!.observer = (entry) => replay.observe(entry);
     runtime.replay = replay;

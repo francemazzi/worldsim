@@ -1,3 +1,4 @@
+import type { FederationBoundary } from "../federation/types.js";
 import type { RuleSet } from "./RulesTypes.js";
 import type { Relationship } from "./GraphTypes.js";
 
@@ -13,6 +14,8 @@ export interface ReplayConfig {
    * - `"live"`: the world goes on from there with real models, tools and worlds.
    */
   then?: "stop" | "live" | undefined;
+  /** For worlds of a federation that go on together. From `planFederationResume()`. */
+  federation?: FederationBoundary | undefined;
 }
 
 /** What the journal of a run knows at the end of a tick. Nothing is executed to get it. */

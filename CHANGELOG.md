@@ -48,9 +48,15 @@ This is the work towards 2.0, which changes default behaviour. Read
   `WorldEngine` does not change. See
   [Two futures in a few lines](https://github.com/francemazzi/worldsim/blob/main/docs/guide/getting-started.md#two-futures-in-a-few-lines)
   ([#67](https://github.com/francemazzi/worldsim/issues/67)).
+- `planFederationResume()` lets connected worlds go on together after an interruption. Messages on their way
+  are delivered once, and worlds that would resume from different places are refused. See
+  [Federation](https://github.com/francemazzi/worldsim/blob/main/docs/federation.md#going-on-after-an-interruption)
+  ([#70](https://github.com/francemazzi/worldsim/issues/70)).
 
 ### Changed
 
+- Messages to other worlds leave at the end of the tick. A tick that fails sends none
+  ([#70](https://github.com/francemazzi/worldsim/issues/70)).
 - **Breaking:** what agents say and do during a tick is noticed in the next one, in every mode, and each
   message is read once. Agents think at the same time and act one at a time, in an order drawn from
   `WorldConfig.seed` or set by `AgentConfig.priority`. The speed of the model and
@@ -79,6 +85,8 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Fixed
 
+- A run that ended with `stop()` can be repeated and resumed, and so can a run in which an agent wrote to
+  another world.
 - The Docker image builds and starts, and runs the same demo as `npx worldsim demo`.
 
 ## [1.9.0] - 2026-12-28

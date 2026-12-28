@@ -26,6 +26,16 @@ describe("a world that goes on after an interruption", () => {
     expect(outside.calls.every(({ tick }) => tick > 5)).toBe(true);
   });
 
+  it("goes on after stop(), as after an interruption", async () => {
+    const whole = recording("whole", { maxTicks: 6 });
+    const stopped = recording("stopped", { maxTicks: 6 });
+    stopped.engine.on("tick", (tick) => { if (tick === 3) void stopped.engine.pause(); });
+    await Promise.all([whole.engine.start(), stopped.engine.start()]);
+    await stopped.engine.stop();
+    await goingOn("stopped", "resumed", { maxTicks: 6 }).engine.start();
+    expect(happened(await entriesOf(runOf("resumed")))).toEqual(happened(await entriesOf(runOf("whole"))));
+  });
+
   it("has every part of the world again", async () => {
     await recording("half", { maxTicks: 4 }).engine.start();
     const whole = recording("whole", { maxTicks: 7 });

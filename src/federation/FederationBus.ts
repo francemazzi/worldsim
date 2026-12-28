@@ -7,9 +7,11 @@ import type { Message, MessageType } from "../messaging/Message.js";
 import type { PluginRegistry } from "../plugins/PluginRegistry.js";
 
 import type { FederationTransport } from "./FederationTransport.js";
+import { ResumeMeeting, answerWithoutBoundary } from "./ResumeMeeting.js";
 import type {
   CrossWorldChannel,
   CrossWorldEnvelope,
+  FederationBoundary,
   Unsubscribe,
   WorldNode,
 } from "./types.js";
@@ -35,8 +37,17 @@ export interface FederationBusOptions {
   peers?: readonly string[] | undefined;
   /** Envelopes kept while waiting for the next tick. Default: 1000. */
   maxInboundQueue?: number | undefined;
+  /** The ID of an envelope. It has to be the same if the message is sent again after an interruption. */
+  createId?: ((message: Message) => string) | undefined;
+  now?: (() => Date) | undefined;
+  /** Called for each envelope that will be sent, during the tick of its message. */
+  onDeparture?: ((envelope: CrossWorldEnvelope, message: Message) => void) | undefined;
+  /** The world goes on together with others from here. */
+  boundary?: FederationBoundary | undefined;
   /** Called for each envelope let in, before it is delivered. */
   onArrival?: ((envelope: CrossWorldEnvelope) => void) | undefined;
+  /** False for a world that must reach nothing outside. Default: true. */
+  sends?: boolean | undefined;
   /** While the world repeats a recorded run, envelopes come from there and none is sent. */
   replay?: (() => RunReplay | undefined) | undefined;
 }
@@ -55,20 +66,29 @@ export interface FederationBusOptions {
  * which translates each envelope into a local `Message` and publishes it
  * through the bus. Envelopes addressed to unknown agents are dropped with a
  * warning (no crash).
+ *
+ * In a tick of the engine, envelopes wait for the end of the tick. What another
+ * world has received is then always in the journal of this one.
  */
 export class FederationBus {
   private readonly inboundQueue: FederationInboundQueue;
   private readonly peers: ReadonlySet<string>;
   private readonly seen = new Set<string>();
+  private readonly delivered = new Set<string>();
   private readonly dropped = new Map<string, number>();
   private unsubscribe: Unsubscribe | undefined;
   private started = false;
   private connected = false;
+  /** Of the current tick. Undefined outside a tick: then envelopes leave at once. */
+  private outbox: CrossWorldEnvelope[] | undefined;
+  private sending: Promise<void> = Promise.resolve();
+  private readonly meeting: ResumeMeeting | undefined;
 
   constructor(private readonly options: FederationBusOptions) {
     const { worldId } = worldNodeSchema.pick({ worldId: true }).parse(options.worldNode);
     this.inboundQueue = new FederationInboundQueue(options.maxInboundQueue ?? DEFAULT_MAX_INBOUND_QUEUE);
     this.peers = new Set((options.peers ?? []).filter((peer) => peer !== worldId));
+    if (options.boundary) this.meeting = new ResumeMeeting(worldId, options.boundary);
   }
 
   get worldNode(): WorldNode {
@@ -92,6 +112,12 @@ export class FederationBus {
       );
     }
 
+    for (const envelope of this.options.boundary?.inTransit ?? []) {
+      // Not limited: they had already been accepted by the transport.
+      if (!this.accepts(envelope)) continue;
+      this.inboundQueue.push(envelope, Infinity);
+      remember(this.seen, envelope);
+    }
     const replay = this.options.replay?.();
     if (!replay || replay.goesLive) await this.connect();
 
@@ -103,18 +129,48 @@ export class FederationBus {
 
   private async connect(): Promise<void> {
     this.connected = true;
-    await this.options.transport.registerNode(this.options.worldNode);
     this.unsubscribe = await this.options.transport.subscribe(
       this.options.worldNode.worldId,
       async (envelope: CrossWorldEnvelope) => {
         this.receive(envelope);
       },
     );
+    await this.options.transport.registerNode(this.options.worldNode);
+    await this.meeting?.everybody((envelope) => this.options.transport.publish(envelope));
+  }
+
+  /** From here to {@link release}, envelopes wait. */
+  hold(): void {
+    this.outbox ??= [];
+  }
+
+  /** The tick is over and written: what it sent can leave. Does not wait for the transport. */
+  release(): void {
+    const envelopes = this.outbox ?? [];
+    this.outbox = undefined;
+    for (const envelope of envelopes) this.send(envelope);
+  }
+
+  private send(envelope: CrossWorldEnvelope): void {
+    if (this.options.sends !== false && !this.options.replay?.()?.active) this.transmit(envelope);
+  }
+
+  private transmit(envelope: CrossWorldEnvelope): void {
+    this.sending = this.sending.then(async () => {
+      try {
+        await this.options.transport.publish(envelope);
+      } catch (err) {
+        console.warn("[FederationBus] transport.publish threw:", err);
+      }
+    });
   }
 
   async stop(): Promise<void> {
     if (!this.started) return;
     this.started = false;
+    // Of a tick that failed. It is played again if the world resumes.
+    this.outbox = undefined;
+    await this.sending;
 
     this.options.messageBus.setExternalRouter(
       this.options.worldNode.worldId,
@@ -149,6 +205,10 @@ export class FederationBus {
 
     const replay = this.options.replay?.();
     for (const validated of replay?.active ? replay.arrivals() : this.inboundQueue.drain()) {
+      // A copy can arrive while the world still repeats the tick in which it read the first one.
+      if (this.delivered.has(keyOf(validated))) continue;
+      remember(this.delivered, validated);
+      remember(this.seen, validated);
       this.options.onArrival?.(validated);
       if (
         validated.toAgentId !== "*"
@@ -177,18 +237,28 @@ export class FederationBus {
     if (!parsed.success) return this.drop("malformed");
     const envelope = parsed.data as CrossWorldEnvelope;
 
-    if (envelope.toWorldId !== this.options.worldNode.worldId) return this.drop("addressed to another world");
-    if (!this.peers.has(envelope.fromWorldId)) return this.drop("not from a configured peer");
-
-    const key = `${envelope.fromWorldId}:${envelope.id}`;
-    if (this.seen.has(key)) return this.drop("duplicate");
+    if (envelope.channel === "resume") return this.meet(envelope);
+    if (!this.accepts(envelope)) return;
     if (!this.inboundQueue.push(envelope)) return this.drop("queue full");
+    remember(this.seen, envelope);
+  }
 
-    this.seen.add(key);
-    if (this.seen.size > SEEN_LIMIT) {
-      const oldest = this.seen.values().next().value;
-      if (oldest !== undefined) this.seen.delete(oldest);
-    }
+  private meet(envelope: CrossWorldEnvelope): void {
+    if (envelope.toWorldId !== this.options.worldNode.worldId) return this.drop("addressed to another world");
+    // A transport can repeat a question, and two answers for each would never end.
+    if (this.seen.has(keyOf(envelope))) return this.drop("duplicate");
+    remember(this.seen, envelope);
+    const answer = this.meeting ? this.meeting.receive(envelope) : answerWithoutBoundary(envelope);
+    if (answer) this.transmit(answer);
+  }
+
+  private accepts(envelope: CrossWorldEnvelope): boolean {
+    const reason = envelope.toWorldId !== this.options.worldNode.worldId ? "addressed to another world"
+      : !this.peers.has(envelope.fromWorldId) ? "not from a configured peer"
+        : this.seen.has(keyOf(envelope)) ? "duplicate"
+          : undefined;
+    if (reason) this.drop(reason);
+    return !reason;
   }
 
   private drop(reason: string): void {
@@ -241,7 +311,7 @@ export class FederationBus {
     const channel = pickOutboundChannel(message);
 
     const envelope: CrossWorldEnvelope = {
-      id: randomUUID(),
+      id: this.options.createId?.(message) ?? randomUUID(),
       fromWorldId: this.options.worldNode.worldId,
       toWorldId: parsed.worldId,
       fromAgentId: message.from,
@@ -249,7 +319,7 @@ export class FederationBus {
       channel,
       payload: { content: message.content, ...sanitizeOutboundMetadata(message.metadata) },
       sentAtTick: this.options.getCurrentTick(),
-      sentAtRealTime: new Date().toISOString(),
+      sentAtRealTime: (this.options.now?.() ?? new Date()).toISOString(),
       ...(message.metadata?.federationCorrelationId
         ? { correlationId: message.metadata.federationCorrelationId }
         : {}),
@@ -267,14 +337,9 @@ export class FederationBus {
       return;
     }
 
-    if (!this.options.replay?.()?.active) {
-      try {
-        await this.options.transport.publish(envelope);
-      } catch (err) {
-        console.warn("[FederationBus] transport.publish threw:", err);
-        return;
-      }
-    }
+    this.options.onDeparture?.(envelope, message);
+    if (this.outbox) this.outbox.push(envelope);
+    else this.send(envelope);
 
     await this.options.pluginRegistry.runHook(
       "onCrossWorldMessage",
@@ -284,6 +349,17 @@ export class FederationBus {
   }
 }
 
+function remember(keys: Set<string>, envelope: CrossWorldEnvelope): void {
+  keys.add(keyOf(envelope));
+  if (keys.size <= SEEN_LIMIT) return;
+  const oldest = keys.values().next().value;
+  if (oldest !== undefined) keys.delete(oldest);
+}
+
+function keyOf({ fromWorldId, id }: CrossWorldEnvelope): string {
+  return `${fromWorldId}:${id}`;
+}
+
 function mapChannelToMessageType(channel: CrossWorldChannel): MessageType {
   switch (channel) {
     case "sms":
@@ -291,6 +367,7 @@ function mapChannelToMessageType(channel: CrossWorldChannel): MessageType {
       return "sms";
     case "call_request":
     case "system":
+    case "resume":
       return "system";
     case "call_turn":
       return "call_transcript";
