@@ -21,6 +21,33 @@ OPENAI_API_KEY=ollama LLM_BASE_URL=http://localhost:11434/v1 \
 
 Add `--studio` to follow the run in the dashboard. The text changes at every run.
 
+## One reservoir, two ways to share it
+
+[`examples/irrigation-consortium`](https://github.com/francemazzi/worldsim/tree/main/examples/irrigation-consortium) can be checked by hand, because no model takes part. A consortium has a reservoir and two farms of 30 and 10 hectares. The run is repeated from the same past, and from tick 8 the water is shared in equal parts or by area:
+
+```bash
+npm install && npm run build
+npx tsx examples/irrigation-consortium/index.mts
+```
+
+```text
+  Cubic metres              no-policy     equal      area
+  At the start                 14,000    14,000    14,000
+  + inflow                      2,800     2,800     2,800
+  - lost to the air               496       496       496
+  - to the fields              16,304    15,478    16,127
+  = at the end                      0       826       177
+  Northern farm, 30 ha         11,884    10,520    12,095
+  Southern farm, 10 ha          4,420     4,958     4,032
+  Needed and not given          3,528     4,354     3,705
+  Below a quarter of need           4         0         0
+  Shares contested                  0         7        14
+```
+
+At tick 5 only the technician gets the forecast. The southern farm, near the office, hears of it at tick 6, and the northern one at tick 8, with the decision. Tests check in CI that the water balance closes, that no farm knows the forecast before it is delivered, and that the runs are identical up to tick 7.
+
+The temperatures are the recording of a week in Florence that the community demo uses. The consortium, its reservoir and its numbers are made up, and people follow a script: the table shows that the engine does what it says, not how farmers would behave.
+
 ## Available scenarios
 
 | Scenario | Focus |
