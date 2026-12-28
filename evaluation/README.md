@@ -125,35 +125,45 @@ npx tsx evaluation/rumour/run.ts --max-cost=2 --input-price=0.15 --output-price=
 The model comes from `OPENAI_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL`. The run stops before it can cost
 more than the limit. With 0 for both prices it runs on a local model.
 
-### Pilot, 28 December 2026
+### Study, 28 December 2026
 
-`llama3.1:8b` on a local Ollama, 8 ticks, 2 replicas per condition and 1 without the rumour, 96 model
-calls each, 12 runs in all:
+`qwen2.5:7b-instruct-q4_K_M` on a local Ollama, 3 replicas per condition and 1 without the rumour, 120
+model calls each, 16 runs in all:
 
 ```bash
-npx tsx evaluation/rumour/run.ts --max-cost=1 --input-price=0 --output-price=0 --replicas=2 --controls=1 --ticks=8
+npx tsx evaluation/rumour/run.ts --max-cost=1 --input-price=0 --output-price=0 --at-once=4
 ```
 
-| Condition | Runs | Reached | Half reached | Invalid answers | Exposures without the rumour |
+| Condition | The barman told it | Reached, mean (min–max) | Reached when he told it | Half reached | Tokens per person reached |
 |---|---|---|---|---|---|
-| `broadcast` | 2 | 0% | 0 of 2 runs | 2% | 0 |
-| `proximity` | 2 | 0% | 0 of 2 runs | 1% | 0 |
-| `neutral-attention` | 2 | 0% | 0 of 2 runs | 0% | 0 |
-| `selective-attention` | 2 | 0% | 0 of 2 runs | 1% | 0 |
+| `broadcast` | 3 of 3 runs | 100% (100–100%) | 100% | 3 of 3 runs, 1 tick later | 26,356 |
+| `proximity` | 1 of 3 runs | 12% (0–36%) | 36% | not reached | 63,672 |
+| `neutral-attention` | 1 of 3 runs | 12% (0–36%) | 36% | not reached | 67,967 |
+| `selective-attention` | 0 of 3 runs | 0% (0–0%) | – | not reached | – |
 
-The barman read the news in all 8 runs and told it in none. Once he said that he could not believe it
-about the park, without saying what had happened, which does not count as telling. So the pilot says
-**nothing about the four conditions**: the news never left the first person. It is not evidence that
-they are equal. Distortion has no value, no person has reviewed any sentence, and with no variation
-between runs the pilot cannot tell how many replicas a study needs.
+No exposure in the 4 runs without the rumour, none unexplained, no invalid answers.
+[Every run, with its setup and sentences](../docs/public/rumour-study.json).
 
-What it does show is that the instrument holds with a real model: no hint before the rumour, no
-exposure without it, none unexplained.
+- **The share reached mixes two things: whether the barman speaks, and how the news travels.** He told it in
+  5 runs of 12. In the others it stopped with him, and the condition had nothing to route. Whether he speaks
+  more often with broadcast or by chance, three runs cannot say.
+- **Local speech stopped at the first listeners.** In the two runs where he told it, 4 people of 11 had the news:
+  the ones within 50 metres of him. None of them passed it on in a way that counts. With broadcast everyone
+  hears him, so one sentence is enough for 100%, and it says little about word of mouth.
+- **The number was lost at once.** Nobody ever repeated it, not even the barman.
 
-In a trial with the same model, before the measure was final, the barman did ask around about the
-sale, without the number. That run is not in the table. It is the reason why the news is followed in
-any version. A study needs a model or a horizon with which people talk about what they hear. The
-prompts must not ask them to, or the result would be written in them.
+This is an illustration and does not rank the conditions. Three replicas are too few: from the variation seen, `proximity`
+and `neutral-attention` need about 17 each for a mean within 10 points, and that is a guess from three
+values. The other two did not vary, so they give no estimate. `told` was added after reading the results, from the
+same runs. The provider gets no seed, so the runs cannot be repeated word for word.
+
+Whether a sentence tells the news is decided by a word search until a person has judged the sample in
+`review.json`, the first sentence of each person in each run. **No person has reviewed it yet.** Some sentences
+that do not count, such as "saving the park is a worthy cause", may carry part of the news.
+
+Two earlier tries are not in these numbers. With `llama3.1:8b`, 8 ticks and 8 runs, the barman told it in none.
+One run per condition with the model of the study was used to choose the model. In that one the news did go
+past the first listeners with `proximity`, to 6 people of 11.
 
 ## The emergence study
 

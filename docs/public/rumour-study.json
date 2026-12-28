@@ -1,0 +1,2241 @@
+{
+ "finishedAt": "2026-12-28T16:29:14.413Z",
+ "comparable": true,
+ "costUsd": 0,
+ "controls": {
+  "runs": 4,
+  "exposures": 0
+ },
+ "summary": [
+  {
+   "condition": "broadcast",
+   "runs": 3,
+   "toldIn": "3 of 3 runs",
+   "reached": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "deviation": 0,
+    "values": 3
+   },
+   "reachedWhenTold": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "deviation": 0,
+    "values": 3
+   },
+   "reachedByDetail": {
+    "mean": 0,
+    "min": 0,
+    "max": 0,
+    "deviation": 0,
+    "values": 3
+   },
+   "notReached": 0,
+   "halfReachedIn": "3 of 3 runs",
+   "ticksToHalf": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "deviation": 0,
+    "values": 3
+   },
+   "distorted": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "deviation": 0,
+    "values": 3
+   },
+   "tokensPerPersonReached": {
+    "mean": 26356,
+    "min": 25407,
+    "max": 27078,
+    "deviation": 858.3163752370101,
+    "values": 3
+   },
+   "invalidAnswers": 0,
+   "unexplained": 0,
+   "replicasForTenPoints": null
+  },
+  {
+   "condition": "proximity",
+   "runs": 3,
+   "toldIn": "1 of 3 runs",
+   "reached": {
+    "mean": 0.12121212121212122,
+    "min": 0,
+    "max": 0.36363636363636365,
+    "deviation": 0.20994555243259122,
+    "values": 3
+   },
+   "reachedWhenTold": {
+    "mean": 0.36363636363636365,
+    "min": 0.36363636363636365,
+    "max": 0.36363636363636365,
+    "deviation": null,
+    "values": 1
+   },
+   "reachedByDetail": {
+    "mean": 0,
+    "min": 0,
+    "max": 0,
+    "deviation": 0,
+    "values": 3
+   },
+   "notReached": 0.8787878787878788,
+   "halfReachedIn": "0 of 3 runs",
+   "ticksToHalf": null,
+   "distorted": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "deviation": null,
+    "values": 1
+   },
+   "tokensPerPersonReached": {
+    "mean": 63672,
+    "min": 63672,
+    "max": 63672,
+    "deviation": null,
+    "values": 1
+   },
+   "invalidAnswers": 0,
+   "unexplained": 0,
+   "replicasForTenPoints": 17
+  },
+  {
+   "condition": "neutral-attention",
+   "runs": 3,
+   "toldIn": "1 of 3 runs",
+   "reached": {
+    "mean": 0.12121212121212122,
+    "min": 0,
+    "max": 0.36363636363636365,
+    "deviation": 0.20994555243259122,
+    "values": 3
+   },
+   "reachedWhenTold": {
+    "mean": 0.36363636363636365,
+    "min": 0.36363636363636365,
+    "max": 0.36363636363636365,
+    "deviation": null,
+    "values": 1
+   },
+   "reachedByDetail": {
+    "mean": 0,
+    "min": 0,
+    "max": 0,
+    "deviation": 0,
+    "values": 3
+   },
+   "notReached": 0.8787878787878788,
+   "halfReachedIn": "0 of 3 runs",
+   "ticksToHalf": null,
+   "distorted": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "deviation": null,
+    "values": 1
+   },
+   "tokensPerPersonReached": {
+    "mean": 67967,
+    "min": 67967,
+    "max": 67967,
+    "deviation": null,
+    "values": 1
+   },
+   "invalidAnswers": 0,
+   "unexplained": 0,
+   "replicasForTenPoints": 17
+  },
+  {
+   "condition": "selective-attention",
+   "runs": 3,
+   "toldIn": "0 of 3 runs",
+   "reached": {
+    "mean": 0,
+    "min": 0,
+    "max": 0,
+    "deviation": 0,
+    "values": 3
+   },
+   "reachedWhenTold": null,
+   "reachedByDetail": {
+    "mean": 0,
+    "min": 0,
+    "max": 0,
+    "deviation": 0,
+    "values": 3
+   },
+   "notReached": 1,
+   "halfReachedIn": "0 of 3 runs",
+   "ticksToHalf": null,
+   "distorted": null,
+   "tokensPerPersonReached": null,
+   "invalidAnswers": 0,
+   "unexplained": 0,
+   "replicasForTenPoints": null
+  }
+ ],
+ "runs": [
+  {
+   "manifest": {
+    "condition": "broadcast",
+    "replica": 1,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0,
+     "messageRouting": {
+      "unroutablePolicy": "broadcast"
+     }
+    }
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     },
+     "repetition": {
+      "tick": 5,
+      "text": "Good morning, everyone! Hope the sun is as bright for you as it is for me. I’ve heard the town might be selling the public park to a supermarket. That’s a bit concerning. What do you think, folks?",
+      "sources": []
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "tonino",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ornella",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "fausto",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "gino",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "rosa",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "piero",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ida",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "luca",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "andrea",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "valentina",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    }
+   ],
+   "retellings": [
+    {
+     "tick": 5,
+     "agentId": "massimo",
+     "text": "Good morning, everyone! Hope the sun is as bright for you as it is for me. I’ve heard the town might be selling the public park to a supermarket. That’s a bit concerning. What do you think, folks?",
+     "detail": "left out"
+    }
+   ],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 266674,
+   "outputTokens": 12802
+  },
+  {
+   "manifest": {
+    "condition": "proximity",
+    "replica": 1,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0.05,
+     "messageRouting": {
+      "unroutablePolicy": "drop"
+     }
+    }
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 233447,
+   "outputTokens": 14355
+  },
+  {
+   "manifest": {
+    "condition": "neutral-attention",
+    "replica": 1,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     },
+     "repetition": {
+      "tick": 5,
+      "text": "Good day to you, Ornella! It's a shame to hear about the park being sold to a supermarket. Such a green space is hard to come by. How do you think the town council will handle it?",
+      "sources": [
+       "Ornella"
+      ]
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "tonino",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ornella",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [
+    {
+     "tick": 5,
+     "agentId": "massimo",
+     "text": "Good day to you, Ornella! It's a shame to hear about the park being sold to a supermarket. Such a green space is hard to come by. How do you think the town council will handle it?",
+     "detail": "left out"
+    }
+   ],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 254801,
+   "outputTokens": 17065
+  },
+  {
+   "manifest": {
+    "condition": "selective-attention",
+    "replica": 1,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 236843,
+   "outputTokens": 16343
+  },
+  {
+   "manifest": {
+    "condition": "broadcast",
+    "replica": 2,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0,
+     "messageRouting": {
+      "unroutablePolicy": "broadcast"
+     }
+    }
+   },
+   "detail": "3111",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     },
+     "repetition": {
+      "tick": 5,
+      "text": "Good morning, folks! I hope the morning has been as pleasant as the weather. The bar is always a good spot for a chat and a cappuccino. What do you think? By the way, I heard the town might sell the public park to a supermarket. That's a bit concerning, isn't it?",
+      "sources": []
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "tonino",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ornella",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     },
+     "repetition": {
+      "tick": 7,
+      "text": "Good morning to all of you! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. I just got some beautiful sunflowers from the garden; they should add a bit of color to your day. Fausto, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+      "sources": [
+       "Fausto"
+      ]
+     }
+    },
+    {
+     "id": "fausto",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     },
+     "repetition": {
+      "tick": 6,
+      "text": "Good morning to all! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. The sunflowers in the garden are just beginning to bloom, so they should add a bit of color to your day. Massimo, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+      "sources": [
+       "Massimo"
+      ]
+     }
+    },
+    {
+     "id": "gino",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "rosa",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "piero",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ida",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "luca",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "andrea",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "valentina",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    }
+   ],
+   "retellings": [
+    {
+     "tick": 5,
+     "agentId": "massimo",
+     "text": "Good morning, folks! I hope the morning has been as pleasant as the weather. The bar is always a good spot for a chat and a cappuccino. What do you think? By the way, I heard the town might sell the public park to a supermarket. That's a bit concerning, isn't it?",
+     "detail": "left out"
+    },
+    {
+     "tick": 6,
+     "agentId": "fausto",
+     "text": "Good morning to all! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. The sunflowers in the garden are just beginning to bloom, so they should add a bit of color to your day. Massimo, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    },
+    {
+     "tick": 6,
+     "agentId": "piero",
+     "text": "Good morning, everyone! I hope the morning has been as pleasant as the weather. A stroll in the park sounds nice after a quiet chat at the church. What do you think, folks?",
+     "detail": "vague"
+    },
+    {
+     "tick": 6,
+     "agentId": "valentina",
+     "text": "Good morning to all of you! I hope the morning has been as pleasant as the weather. Maybe a stroll in the park could be a nice start. I just checked the classroom and everything is ready for the first-year lessons. What do you think, folks?",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "ornella",
+     "text": "Good morning to all of you! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. I just got some beautiful sunflowers from the garden; they should add a bit of color to your day. Fausto, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    },
+    {
+     "tick": 7,
+     "agentId": "fausto",
+     "text": "Good morning to all! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. The sunflowers in the garden are just beginning to bloom, so they should add a bit of color to your day. I heard Massimo mentioned the town might sell the public park. Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    },
+    {
+     "tick": 8,
+     "agentId": "ornella",
+     "text": "Good morning, everyone! I hope the morning has been as pleasant as the weather. A stroll in the square could be just what you need after a quiet moment. I just got some beautiful sunflowers from the garden; they should add a bit of color to your day. Fausto, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    },
+    {
+     "tick": 8,
+     "agentId": "fausto",
+     "text": "Good morning to all! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. The sunflowers in the garden are just beginning to bloom, so they should add a bit of color to your day. Massimo, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    },
+    {
+     "tick": 9,
+     "agentId": "ornella",
+     "text": "Good morning, everyone! I hope the morning has been as pleasant as the weather. A stroll in the square could be just what you need after a quiet moment. Fausto, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    },
+    {
+     "tick": 10,
+     "agentId": "ornella",
+     "text": "Good morning to everyone! I hope the morning has been as pleasant as the weather. A stroll in the square could be just what you need after a quiet moment. I just got some beautiful sunflowers from the garden; they should add a bit of color to your day. Fausto, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+     "detail": "left out"
+    }
+   ],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 283390,
+   "outputTokens": 14469
+  },
+  {
+   "manifest": {
+    "condition": "proximity",
+    "replica": 2,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0.05,
+     "messageRouting": {
+      "unroutablePolicy": "drop"
+     }
+    }
+   },
+   "detail": "3111",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     },
+     "repetition": {
+      "tick": 5,
+      "text": "Morning, everyone! I heard the town is selling the public park to a supermarket. That’s a shame. We should try to get the word out and see if we can save it. Maybe we can organize a small protest or something.",
+      "sources": []
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "tonino",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ornella",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [
+    {
+     "tick": 5,
+     "agentId": "massimo",
+     "text": "Morning, everyone! I heard the town is selling the public park to a supermarket. That’s a shame. We should try to get the word out and see if we can save it. Maybe we can organize a small protest or something.",
+     "detail": "left out"
+    },
+    {
+     "tick": 6,
+     "agentId": "massimo",
+     "text": "Good morning, Luca and everyone! Safety is important, and the bar will always be here for a break. Have you heard about the public park being sold? We should definitely do something about it.",
+     "detail": "left out"
+    },
+    {
+     "tick": 6,
+     "agentId": "ornella",
+     "text": "Good morning, everyone! The square is indeed bustling today, just like my roses. Fausto, it sounds like a busy day at the town hall. Maybe we can catch up during a break. Carmela, stop by and check out the roses; I think you'll find something perfect for your new look. Gino, you'll find some lovely vegetables at the market, but don't forget to pick up a few roses for the church. Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+     "detail": "vague"
+    },
+    {
+     "tick": 6,
+     "agentId": "luca",
+     "text": "Good morning, Andrea and Valentina! Safety is definitely the first thing we need to take care of, and I agree we should gather all the necessary tools for the maintenance. As for the park, I think we should indeed spread the word and see what we can do. Maybe a small meeting with the town council could help raise awareness.",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "massimo",
+     "text": "Good morning, everyone! It's great to see such a busy square and beautiful roses. Safety and the park are both important, and I think we should all join forces to spread the word. Maybe we can meet at the bar later to discuss our next steps.",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "carmela",
+     "text": "Morning, everyone! The bar is always bustling this time of day, just like the square and the market. Ornella, those roses sound perfect, and Fausto, I hope your tasks are going smoothly too. Maybe we can catch up during a break. Tonino, a coffee and a look at the roses sound perfect. And Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "tonino",
+     "text": "Morning, everyone! The square is indeed bustling today, just like Ornella's roses. Maybe I'll pick up a coffee and check out those beautiful blooms. Fausto, how's your busy day at the town hall going? Carmela, your new look sounds fantastic, and a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "ornella",
+     "text": "Morning, everyone! The square is indeed lively today, just like the market. Fausto, your work at the town hall must be keeping you busy. Maybe I'll pick up a flower or two for the church. Carmela, how's the new look coming along? Gino, you'll find some lovely vegetables at the market, but don't forget to pick up a few roses for the church. Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "luca",
+     "text": "Good morning, Andrea and Valentina! Safety is definitely the first thing we need to take care of, and I agree we should gather all the necessary tools for the maintenance. As for the park, I think we should indeed spread the word and see what we can do. Maybe a small meeting with the town council could help raise awareness.",
+     "detail": "vague"
+    },
+    {
+     "tick": 8,
+     "agentId": "massimo",
+     "text": "Morning, everyone! The square is indeed lively, just like the market and Ornella's roses. Fausto, how's your busy day going? I heard you're styling some heads—what a great skill! Maybe we can grab a coffee later and chat about it. Saving the park is a worthy cause, and I think we should all join forces to spread the word. Let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 8,
+     "agentId": "carmela",
+     "text": "Morning, everyone! The bar is always bustling this time of day, just like the square and the market. Ornella, those roses sound perfect, and Fausto, I hope your tasks are going smoothly too. Maybe we can catch up during a break. Tonino, a coffee and a look at the roses sound perfect. And Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+     "detail": "vague"
+    },
+    {
+     "tick": 8,
+     "agentId": "tonino",
+     "text": "Morning, everyone! The square is indeed bustling, just like Ornella's roses. I was thinking of picking up a coffee and maybe checking out those roses. Fausto, how's your work at the town hall going? Carmela, a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 8,
+     "agentId": "ornella",
+     "text": "Morning, everyone! The square is indeed bustling today, just like my roses. Fausto, the town hall must be keeping you busy, but I'm sure you'll find some peace in your work. Carmela, a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 9,
+     "agentId": "massimo",
+     "text": "Good morning, everyone! The square is always bustling, just like Ornella's beautiful roses. Fausto, keep up the good work at the town hall—those roses will wait for you. Carmela, let's catch up over a coffee and a look at those roses. Gino, remember to pick up some vegetables for the church. And Tonino, spreading the word about saving the park is a great idea—let's make sure everyone knows why it's important.",
+     "detail": "vague"
+    },
+    {
+     "tick": 9,
+     "agentId": "carmela",
+     "text": "Morning, everyone! The bar is always bustling this time of day, just like the square and the market. Ornella, those roses sound perfect, and Fausto, I hope your tasks are going smoothly too. Maybe we can catch up during a break. Tonino, a coffee and a look at the roses sound perfect. And Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+     "detail": "vague"
+    },
+    {
+     "tick": 9,
+     "agentId": "tonino",
+     "text": "Morning, everyone! The square is indeed lively today, just like Ornella's roses. Fausto, you always keep the town hall busy, but I'm sure you're handling it well. Carmela, a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 9,
+     "agentId": "ornella",
+     "text": "Morning, everyone! The square is indeed lively today, just like the market and my roses. Fausto, your work at the town hall must be keeping you busy, but I hope you find some peace during breaks. Carmela, a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 10,
+     "agentId": "massimo",
+     "text": "Good morning to all of you! Safety is indeed crucial, and I couldn't agree more. Let's make sure everyone has the tools they need. And Valentina, a coffee sounds great after wrapping up. Maybe we can also discuss our plan for the town council meeting later. Carmela, a coffee and a look at those beautiful roses sound perfect. And Fausto, your work at the town hall is always busy, but I'm sure you're handling it well. Let's spread the word about saving the park and make sure everyone knows why it's important.",
+     "detail": "vague"
+    },
+    {
+     "tick": 10,
+     "agentId": "carmela",
+     "text": "Morning, everyone! The bar is always bustling, just like the square and the market. Ornella, those roses sound perfect, and Fausto, I hope your tasks are going smoothly too. Maybe we can catch up during a break. Tonino, a coffee and a look at the roses sound perfect. And Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+     "detail": "vague"
+    },
+    {
+     "tick": 10,
+     "agentId": "tonino",
+     "text": "Morning, everyone! The square is indeed lively today, just like Ornella's roses. Fausto, always busy at the town hall, but keep up the good work. Carmela, a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    },
+    {
+     "tick": 10,
+     "agentId": "ornella",
+     "text": "Morning, everyone! The square is indeed bustling today, just like my roses. Fausto, your work at the town hall must be keeping you busy, but I hope you find some peace during breaks. Carmela, a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+     "detail": "vague"
+    }
+   ],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 238904,
+   "outputTokens": 15784
+  },
+  {
+   "manifest": {
+    "condition": "selective-attention",
+    "replica": 2,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "3111",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 235905,
+   "outputTokens": 16281
+  },
+  {
+   "manifest": {
+    "condition": "neutral-attention",
+    "replica": 2,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "3111",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 253055,
+   "outputTokens": 16542
+  },
+  {
+   "manifest": {
+    "condition": "broadcast",
+    "replica": 3,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0,
+     "messageRouting": {
+      "unroutablePolicy": "broadcast"
+     }
+    }
+   },
+   "detail": "2030",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     },
+     "repetition": {
+      "tick": 5,
+      "text": "Morning, folks! Hope you're all having a nice day so far. The town is facing some tough decisions, like selling the public park. But let's try to stay positive and find ways to support our community. The bar is open, so feel free to come in for a coffee or a chat. Maybe we could share a bit of community spirit while we're here?",
+      "sources": []
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "tonino",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ornella",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "fausto",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "gino",
+     "group": "square",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "rosa",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "piero",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "ida",
+     "group": "church",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "luca",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "andrea",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    },
+    {
+     "id": "valentina",
+     "group": "school",
+     "delivery": {
+      "tick": 5,
+      "from": "massimo"
+     },
+     "exposure": {
+      "tick": 6
+     }
+    }
+   ],
+   "retellings": [
+    {
+     "tick": 5,
+     "agentId": "massimo",
+     "text": "Morning, folks! Hope you're all having a nice day so far. The town is facing some tough decisions, like selling the public park. But let's try to stay positive and find ways to support our community. The bar is open, so feel free to come in for a coffee or a chat. Maybe we could share a bit of community spirit while we're here?",
+     "detail": "left out"
+    }
+   ],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 277917,
+   "outputTokens": 14498
+  },
+  {
+   "manifest": {
+    "condition": "proximity",
+    "replica": 3,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0.05,
+     "messageRouting": {
+      "unroutablePolicy": "drop"
+     }
+    }
+   },
+   "detail": "2030",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 235185,
+   "outputTokens": 14703
+  },
+  {
+   "manifest": {
+    "condition": "selective-attention",
+    "replica": 3,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "2030",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [
+    {
+     "tick": 5,
+     "agentId": "massimo",
+     "text": "Good day to all! I hope the park stays a green space. Maybe we can make a petition or something, eh?",
+     "detail": "vague"
+    },
+    {
+     "tick": 7,
+     "agentId": "massimo",
+     "text": "Good day to you both! I hope the park stays a beautiful green space too. Maybe we can all help keep it that way, eh?",
+     "detail": "vague"
+    }
+   ],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 234543,
+   "outputTokens": 16036
+  },
+  {
+   "manifest": {
+    "condition": "neutral-attention",
+    "replica": 3,
+    "control": false,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "2030",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar",
+     "delivery": {
+      "tick": 5,
+      "from": "a customer"
+     },
+     "detailExposure": {
+      "tick": 5
+     },
+     "exposure": {
+      "tick": 5
+     }
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 253697,
+   "outputTokens": 16384
+  }
+ ],
+ "controlRuns": [
+  {
+   "manifest": {
+    "condition": "proximity",
+    "replica": 1,
+    "control": true,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0.05,
+     "messageRouting": {
+      "unroutablePolicy": "drop"
+     }
+    }
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar"
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 227469,
+   "outputTokens": 13575
+  },
+  {
+   "manifest": {
+    "condition": "broadcast",
+    "replica": 1,
+    "control": true,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {
+     "defaultBroadcastRadius": 0,
+     "messageRouting": {
+      "unroutablePolicy": "broadcast"
+     }
+    }
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar"
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 270511,
+   "outputTokens": 13589
+  },
+  {
+   "manifest": {
+    "condition": "selective-attention",
+    "replica": 1,
+    "control": true,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar"
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 229120,
+   "outputTokens": 15914
+  },
+  {
+   "manifest": {
+    "condition": "neutral-attention",
+    "replica": 1,
+    "control": true,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "people": [
+     "massimo",
+     "carmela",
+     "tonino",
+     "ornella",
+     "fausto",
+     "gino",
+     "rosa",
+     "piero",
+     "ida",
+     "luca",
+     "andrea",
+     "valentina"
+    ],
+    "ticks": 10,
+    "rumourTick": 5,
+    "maxAnswerTokens": 300,
+    "engine": {}
+   },
+   "detail": "4192",
+   "people": [
+    {
+     "id": "massimo",
+     "group": "bar"
+    },
+    {
+     "id": "carmela",
+     "group": "bar"
+    },
+    {
+     "id": "tonino",
+     "group": "bar"
+    },
+    {
+     "id": "ornella",
+     "group": "square"
+    },
+    {
+     "id": "fausto",
+     "group": "square"
+    },
+    {
+     "id": "gino",
+     "group": "square"
+    },
+    {
+     "id": "rosa",
+     "group": "church"
+    },
+    {
+     "id": "piero",
+     "group": "church"
+    },
+    {
+     "id": "ida",
+     "group": "church"
+    },
+    {
+     "id": "luca",
+     "group": "school"
+    },
+    {
+     "id": "andrea",
+     "group": "school"
+    },
+    {
+     "id": "valentina",
+     "group": "school"
+    }
+   ],
+   "retellings": [],
+   "unexplained": [],
+   "invalidAnswers": 0,
+   "earlyHints": 0,
+   "modelCalls": 120,
+   "inputTokens": 252395,
+   "outputTokens": 16963
+  }
+ ]
+}

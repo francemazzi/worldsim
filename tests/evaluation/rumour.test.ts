@@ -106,9 +106,9 @@ describe("the measures", () => {
   it("follow the news also when the number gets lost on the way", async () => {
     const result = await run("proximity", { tell: () => "Listen, they are selling the park!" });
     expect(result.unexplained).toEqual([]);
-    expect(metricsOf(result)).toMatchObject({ reached: 1, reachedByDetail: 0, distorted: 1 });
+    expect(metricsOf(result)).toMatchObject({ told: true, reached: 1, reachedByDetail: 0, distorted: 1 });
     const vague = await run("proximity", { tell: () => "I like the park." });
-    expect(metricsOf(vague)).toMatchObject({ reached: 0, distorted: null });
+    expect(metricsOf(vague)).toMatchObject({ told: false, reached: 0, distorted: null });
     expect(vague.retellings[0]).toMatchObject({ agentId: ORIGIN, detail: "vague" });
   });
 

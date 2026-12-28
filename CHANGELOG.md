@@ -11,6 +11,10 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Added
 
+- A first study with the rumour experiment, 16 runs on a local model, with its data and limits. The runner can do
+  several runs side by side with `--at-once`, goes on from the runs already in its folder, and says in how many
+  runs the first person told the news
+  ([#62](https://github.com/francemazzi/worldsim/issues/62)).
 - Populations that mix models and rules. With `AgentConfig.policy` a function decides in place of the model, and
   the agent perceives and acts under the same rules as the others. `AgentConfig.promotion` gives an agent a
   stronger model for some ticks, within the limits of `WorldConfig.promotions`. See
