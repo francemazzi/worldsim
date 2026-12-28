@@ -1,13 +1,13 @@
 ---
 name: worldsim
-description: Build, configure, scale and run worldsim multi-agent simulations in TypeScript. Use when the user asks to set up a WorldEngine, add agents, configure LLMs, control concurrency or rate limits, route messages privately (chat, SMS, calls), apply privacy/redaction rules, scale to thousands of agents, or build scenarios with rules, plugins and reports.
+description: Build, configure, scale and run worldsim multi-agent simulations in TypeScript. Use when the user asks to set up a WorldEngine, add agents, configure LLMs, control concurrency or rate limits, route messages privately (chat, SMS, calls), apply privacy/redaction rules, run larger worlds within a budget, or build scenarios with rules, plugins and reports.
 ---
 
 # worldsim
 
 worldsim is an embeddable multi-agent simulation engine for Node.js / TypeScript. The core unit is a `WorldEngine` that runs a discrete-time tick loop. Agents reason via an OpenAI-compatible LLM, exchange messages on a `MessageBus`, and emit `AgentAction`s that plugins can transform, persist or report.
 
-This skill teaches how to wire worldsim correctly for **production-style runs**: many agents, real LLM costs, rate limits, private chats, GDPR-compliant logging, custom rules and reports.
+This skill teaches how to wire worldsim correctly for **runs with real models**: LLM costs, rate limits, private chats, GDPR-compliant logging, custom rules and reports.
 
 ## When to use
 
@@ -18,14 +18,14 @@ Use this skill when the user wants to:
 - handle OpenAI rate limits (`429`) without crashing the run
 - choose between broadcast, conversations, neighborhood, phones and SMS
 - protect privacy of agent data (consent, redaction, retention)
-- scale to thousands of agents without melting the LLM bill
+- run a larger world while keeping the LLM bill under control
 - build a custom scenario or plugin
 
 If the user only asks a narrow question (e.g. "where is `BatchExecutor`?"), answer directly without loading this skill.
 
 ## Mental model
 
-A worldsim run is a deterministic tick loop. On each tick:
+A worldsim run is a tick loop with a fixed order of steps. The answers of the model can differ, so two runs can too. On each tick:
 
 1. clock advances and `messageBus.newTick(tick)` is called
 2. `onWorldTick` plugin hook fires
@@ -132,21 +132,22 @@ Three knobs control how many LLM calls the world fires per second:
 | `defaultActiveTickRatio` | fraction of agents reasoning per tick (rest "rest"); agents with pending messages bypass it |
 | `tickIntervalMs` | wall-clock pause between ticks |
 
-Recommended starting points:
+Starting points to adjust, not measured optima:
 
 | Scale | `maxConcurrentAgents` | `defaultActiveTickRatio` | `tickIntervalMs` |
 | --- | --- | --- | --- |
 | Demo (≤ 10 agents) | 5 | 1.0 | 1000–2000 |
 | Mid (50–200) | 10 | 0.2 | 500 |
-| Large (1k) | 10 | 0.05 | 500 |
-| Huge (10k) | 5–10 | 0.005–0.01 | 500–1000 |
+| Large (1k), untested with a real model | 10 | 0.05 | 500 |
+
+What has been measured (`docs/scaling.md`): 6 agents for 3 ticks with a real local model, and up to 5,000 agents for 10 ticks with a mock model. The largest published runs with a real model have 12 agents for 10 ticks. Nothing above 5,000 has been measured. Do not promise more than this to the user: start with a few agents and ticks, read the token usage in the report, then grow. A world runs in one Node.js process, and federation does not split it.
 
 The `OpenAICompatAdapter` retries `408 / 409 / 429 / 500 / 502 / 503 / 504` with exponential backoff + jitter and respects `Retry-After`. Combine with the knobs above instead of relying on retries alone.
 
 Other cost-savers:
 
 - `enableResponseCache: true` + `responseCacheTtl: 5` — cache identical chat completions for a few ticks
-- `controlSamplingRate: 0.2` — only evaluate 20% of non-safe actions through `ControlAgent`s
+- `controlSamplingRate: 0.2` — only evaluate 20% of non-safe actions through `ControlAgent`s (`observe` mode only)
 - `tokenBudget` per agent — pause/degrade agents that exceed `perTick` / `perHour` / `lifetime` tokens
 
 ## Messaging & private routing
@@ -211,7 +212,7 @@ await persistenceStore.upsertConsent?.({
 
 Rules live in JSON or PDF, loaded via `WorldConfig.rulesPath`. Each rule has `id`, `priority`, `scope` (`all | person | control`), `enforcement` (`hard | soft`) and free-form `instruction`. A `role: "control"` agent reads rules and judges actions as `approved | warned | blocked` (or `undecided` without a usable answer). By default verdicts are only recorded; set `governance: { mode: "enforce" }` to stop blocked actions before they take effect.
 
-Use `controlSamplingRate < 1` at scale to avoid evaluating every action.
+In `observe` mode, `controlSamplingRate < 1` avoids evaluating every action, and misses violations among the ones left out.
 
 ## Scenario layout
 
@@ -267,7 +268,7 @@ Change the world during a run with `world.intervene({ id, atTick, publicEvent, p
 
 - **Homogeneous cast** → vary age, profession, personality, goals; check `network.homophily`
 - **Ignored trigger** → announcement must be explicit + at least one `enforcement: "hard"` rule + a `role: "control"` agent
-- **Broadcast fallback** → at scale, configure neighborhood / proximity / conversations to avoid waking 10k agents per speak
+- **Broadcast fallback** → at scale, configure neighborhood / proximity / conversations to avoid waking every agent per speak
 - **OpenAI 429** → set `maxConcurrentAgents` low and `maxRetries` ≥ 3 on `LLMConfig`
 - **Language drift** → if the scenario uses a specific language, repeat "always respond in the scenario language" in the system prompt
 - **Below 15 ticks** → no narrative arc; minimum is 30 ticks with a mid-run trigger
