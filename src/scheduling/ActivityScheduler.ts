@@ -21,20 +21,7 @@ export class ActivityScheduler {
     if (!schedule) return true;
 
     // Sleep cycle check
-    if (schedule.sleepCycle) {
-      const { activeFrom, activeTo, period } = schedule.sleepCycle;
-      const positionInCycle = currentTick % period;
-      if (activeFrom <= activeTo) {
-        if (positionInCycle < activeFrom || positionInCycle >= activeTo) {
-          return false;
-        }
-      } else {
-        // Wrapping cycle (e.g., activeFrom=20, activeTo=8, period=24)
-        if (positionInCycle < activeFrom && positionInCycle >= activeTo) {
-          return false;
-        }
-      }
-    }
+    if (this.isAsleep(currentTick, schedule)) return false;
 
     // Active tick ratio check (deterministic hash)
     if (schedule.activeTickRatio != null && schedule.activeTickRatio < 1.0) {
@@ -62,6 +49,19 @@ export class ActivityScheduler {
     }
 
     return true;
+  }
+
+  /**
+   * Is the tick outside the active hours of the sleep cycle? An agent that is inactive for
+   * another reason, such as its quota, a cooldown or the active ratio, is awake.
+   */
+  isAsleep(currentTick: number, schedule: ActivitySchedule | undefined): boolean {
+    if (!schedule?.sleepCycle) return false;
+    const { activeFrom, activeTo, period } = schedule.sleepCycle;
+    const positionInCycle = currentTick % period;
+    if (activeFrom <= activeTo) return positionInCycle < activeFrom || positionInCycle >= activeTo;
+    // Wrapping cycle (e.g., activeFrom=20, activeTo=8, period=24)
+    return positionInCycle < activeFrom && positionInCycle >= activeTo;
   }
 
   /**

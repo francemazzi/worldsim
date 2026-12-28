@@ -78,8 +78,8 @@ export class NeedsTracker {
   }
 
   /**
-   * Advance one tick: apply pending regeneration, then natural decay for
-   * each active agent.
+   * Advance one tick: apply pending regeneration, then the natural
+   * change of each need. The engine calls it for every agent, active or not.
    */
   tick(agentId: string): NeedsState | undefined {
     const ns = this.state.get(agentId);

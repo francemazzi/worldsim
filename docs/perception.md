@@ -356,7 +356,9 @@ For things that run out, see
 
 ## Needs and the satisfier loop
 
-`NeedsTracker` decays each `Need.value` per tick. Without a satisfier,
+`NeedsTracker` changes each `Need.value` at every tick, for every agent in the
+world: active, skipped by a schedule or the active ratio, or paused. The real
+time between ticks and the speed of the model do not matter. Without a satisfier,
 agents drift towards their critical thresholds and never recover. The
 built-in [`NeedsSatisfierPlugin`](../src/plugins/built-in/NeedsSatisfierPlugin.ts)
 closes the loop:
@@ -390,7 +392,8 @@ the first one that satisfies a need wins:
 
 A custom rule that calls `satisfy(needId, 0)` switches the built-in effect off
 for the actions it matches. During the sleep hours of `schedule.sleepCycle`,
-fatigue also drops by 0.02 per tick.
+fatigue also drops by 0.02 per tick. An agent that is inactive for another
+reason, such as its quota or a cooldown, is awake and does not recover.
 
 You can replace the defaults with your own:
 

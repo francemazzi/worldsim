@@ -15,6 +15,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 
 ## Unreleased
 
+- **Needs grow for every agent, not only for the ones that act.** With `defaultActiveTickRatio`, or while an agent is paused, its needs used to stand still. Lower `decayPerTick` if you had raised it to make up for that. See [Needs](../perception.md#needs-and-the-satisfier-loop).
 - **In perception mode agents no longer ask the model at every tick.** With nothing new, no active need and no message, a turn is a passive `perceive` with status `quiet`, and the agent acts on its own initiative after 5 quiet ticks. Set `initiativeInterval: 1` for the previous behaviour. See [Quiet turns](../perception.md#quiet-turns).
 - **Studio sends `world:update`, not one socket message per event.** It holds the tick, the events and the changed statuses of a tenth of a second. It replaces the `world:tick`, `agent:action` and `agent:status` messages that Studio sent to every client. Clients that send `subscribe:agent` still get `agent:action` and `agent:status`. `WorldSimServer` is unchanged. See [Large and fast worlds](./studio.md#large-and-fast-worlds).
 - **The Studio API answers 404 for an unknown `worldId`.** It used to answer with the last world loaded. A stopped world can still be read. See [Several worlds](./studio.md#several-worlds).
