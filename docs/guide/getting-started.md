@@ -167,12 +167,14 @@ Optional env vars:
 
 Without `OPENROUTER_API_KEY` the test suite is skipped automatically.
 
-To regenerate the README example assets (writes `docs/public/emergence-study-overview.*`, `emergence-m2-example.json`, `.svg`, and `.png`):
+The test checks that the worlds run. To compare models, use the [emergence study](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-emergence-study). It gives each model each role, repeats the runs and has a control without the shock:
 
 ```bash
-npm run emergence:chart          # live OpenRouter run
-npm run emergence:chart:render   # render SVG from committed JSON only
+npm run emergence:chart -- --model-a=… --model-b=… --governance=… --max-cost=2 --input-price=0.15 --output-price=0.6
+npm run emergence:chart:render   # draws the charts from the saved data, no key needed
 ```
+
+![Four people on two models: who speaks and what is judged a violation in each tick, before and after a shortage is announced](/emergence-balanced.png)
 
 ## What To Build First
 
