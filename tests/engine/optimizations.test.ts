@@ -134,20 +134,19 @@ describe("P0.1: Active-Set Scheduling", () => {
     expect(engine.getStatus()).toBe("stopped");
   });
 
-  it("BatchExecutor defaults to maxConcurrent=100", async () => {
-    const engine = new WorldEngine(makeConfig());
-    // @ts-expect-error Accessing private
-    const batchExecutor = engine.runtime.batchExecutor;
-    // @ts-expect-error Accessing private
-    expect(batchExecutor.maxConcurrent).toBe(100);
-  });
-
-  it("explicit maxConcurrentAgents overrides the default", async () => {
-    const engine = new WorldEngine(makeConfig({ maxConcurrentAgents: 25 }));
-    // @ts-expect-error Accessing private
-    const batchExecutor = engine.runtime.batchExecutor;
-    // @ts-expect-error Accessing private
-    expect(batchExecutor.maxConcurrent).toBe(25);
+  it.each([[undefined, 100], [25, 25]])("with maxConcurrentAgents %s, %i agents think at the same time", async (maxConcurrentAgents, expected) => {
+    let thinking = 0;
+    let most = 0;
+    const chat = async () => {
+      most = Math.max(most, ++thinking);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      thinking--;
+      return { content: '{"actionType":"observe"}' };
+    };
+    const engine = new WorldEngine(makeConfig({ maxTicks: 1, maxConcurrentAgents, adapterFactory: () => ({ chat, chatWithTools: chat }) }));
+    for (let i = 0; i < 120; i++) engine.addAgent({ id: `a${i}`, role: "person", name: `A${i}`, iterationsPerTick: 1 });
+    await engine.start();
+    expect(most).toBe(expected);
   });
 });
 

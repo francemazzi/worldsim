@@ -136,6 +136,7 @@ export class WorldBootstrapper {
         controlChannel: this.runtime.controlChannel,
         actionGate,
         toolRunner,
+        exclusive: (agentId, work) => this.runtime.turnStage.exclusive(agentId, work),
         logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
         responseRepairAttempts: this.runtime.config.responseRepairAttempts,
         initiativeInterval: this.runtime.config.initiativeInterval,

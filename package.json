@@ -1,6 +1,6 @@
 {
   "name": "worldsim",
-  "version": "1.9.0",
+  "version": "2.0.0-alpha.0",
   "description": "Simulate how communities react to new rules, events, or policies — multi-agent simulation engine for TypeScript",
   "bin": {
     "worldsim": "./dist/cli/bin.js"

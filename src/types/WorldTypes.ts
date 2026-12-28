@@ -41,6 +41,13 @@ export interface MessageRoutingConfig {
    * Default: it waits until it is read.
    */
   privateMessageTtlTicks?: number | undefined;
+  /**
+   * The same for speech and announcements that an agent could not read, for instance because it was
+   * paused. Speech that travels through the perception layer lasts as long as its stimulus instead.
+   */
+  speechTtlTicks?: number | undefined;
+  /** How many messages wait for an agent that is not reading. The oldest go first. Default: 100. */
+  maxUnread?: number | undefined;
 }
 
 export interface WorldConfig {
@@ -59,6 +66,12 @@ export interface WorldConfig {
   tickMinutes?: number | undefined;
   /** Agents that think at the same time: a whole number from 1, or `Infinity`. Default: 100. */
   maxConcurrentAgents?: number | undefined;
+  /**
+   * Decides who acts first when several agents act at the same time, for example to take the last
+   * unit of something. Another seed gives another order, the same seed the same one. An agent with a
+   * higher `priority` always comes first.
+   */
+  seed?: string | undefined;
   /**
    * Default fraction of ticks where agents without a schedule are active (0.0-1.0).
    * Applied as a world-level gate in the TickOrchestrator.
@@ -227,8 +240,8 @@ export interface InteractionConfig {
   defaultSenses?: SenseConfig[] | undefined;
   /**
    * Number of ticks the perception engine keeps stimuli alive after
-   * emission, including the current one. Default `2`, so agents can react
-   * on the next tick even when ticks execute agents concurrently.
+   * emission, including the current one. Default: `2`. What an agent does
+   * can be noticed from the next tick, for one tick at least.
    */
   stimulusRetentionTicks?: number | undefined;
   /**

@@ -15,8 +15,11 @@ import { askControlAgents } from "./askControlAgents.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
 interface Review {
+  proposal: ActionProposal;
   action: IdentifiedAction;
   tool: AgentTool | undefined;
+  /** The state of the world that the code checked. */
+  checkedAt: number;
   /** Objections of plugins and code, then the answer of the control agents. */
   results: EvaluationResult[];
 }
@@ -33,20 +36,23 @@ export class GovernanceGate implements ActionGate {
     private readonly logEvent: (type: string, agentId: string, payload: unknown, metadata?: TimelineMetadata) => void,
   ) {}
 
-  async review(items: ProposalToReview[]): Promise<GateDecision[]> {
+  async review(items: ProposalToReview[]): Promise<Array<(timing?: TimelineMetadata) => Promise<GateDecision>>> {
     const reviews: Review[] = [];
     for (const item of items) reviews.push(await this.check(item));
 
     const open = reviews.filter((review) => !isRejected(review.results) && !(review.tool && isReadOnly(review.tool)));
     const answers = await this.ask(open.map((review) => review.action));
 
-    const decisions: GateDecision[] = [];
-    for (const review of reviews) {
+    return reviews.map((review) => async (timing) => {
+      if (timing) review.action.metadata = { ...review.action.metadata, ...timing };
       const answer = answers.get(review.action.actionId);
       if (answer) review.results.push(answer);
-      decisions.push(await this.decide(review));
-    }
-    return decisions;
+      if (!isRejected(review.results) && review.checkedAt !== this.runtime.turnStage.version) {
+        // Others have acted since: what was possible may not be any more.
+        review.results = [...await this.objections(review), ...answer ? [answer] : []];
+      }
+      return this.decide(review);
+    });
   }
 
   async record(action: AgentAction): Promise<AgentAction> {
@@ -63,11 +69,23 @@ export class GovernanceGate implements ActionGate {
 
   private async check({ proposal, tool }: ProposalToReview): Promise<Review> {
     const { actionId, actorId: agentId, tick, intent } = proposal;
-    let action: IdentifiedAction = { actionId, agentId, tick, ...intent };
-    const results: EvaluationResult[] = [];
+    const action: IdentifiedAction = { actionId, agentId, tick, ...intent };
+    const review: Review = { proposal, action, tool, checkedAt: this.runtime.turnStage.version, results: [] };
     try {
       const proposed = await this.runtime.pluginRegistry.runProposalHooks(action, this.stateOf(action));
-      action = { ...proposed, actionId, agentId, tick };
+      review.action = { ...proposed, actionId, agentId, tick };
+    } catch (error) {
+      review.results.push(failedCheck(action, error));
+      return review;
+    }
+    review.results = await this.objections(review);
+    return review;
+  }
+
+  /** What code has to say about an action, in the world as it is now. */
+  private async objections({ proposal, action, tool }: Review): Promise<EvaluationResult[]> {
+    const results: EvaluationResult[] = [];
+    try {
       const objection = tool ? await this.checkToolCall(action, tool) : undefined;
       if (objection) {
         results.push(evaluationOf(action, "blocked", { reason: objection }));
@@ -83,9 +101,9 @@ export class GovernanceGate implements ActionGate {
         }
       }
     } catch (error) {
-      results.push(evaluationOf(action, "undecided", { reason: `a check failed: ${messageOf(error)}` }));
+      results.push(failedCheck(action, error));
     }
-    return { action, tool, results };
+    return results;
   }
 
   private async checkToolCall(action: AgentAction, tool: AgentTool): Promise<string | undefined> {
@@ -164,6 +182,10 @@ export class GovernanceGate implements ActionGate {
 
 function isRejected(results: EvaluationResult[]): boolean {
   return results.some(({ verdict }) => verdict === "blocked" || verdict === "undecided");
+}
+
+function failedCheck(action: IdentifiedAction, error: unknown): EvaluationResult {
+  return evaluationOf(action, "undecided", { reason: `a check failed: ${messageOf(error)}` });
 }
 
 function messageOf(error: unknown): string {

@@ -54,13 +54,34 @@ Each tick executes a deterministic pipeline (see `TickOrchestrator.executeTick` 
    - Paused/stopped agents are skipped.
    - Agents with pending messages always run (they have a stimulus to react to).
    - `defaultActiveTickRatio` and per-agent schedules (via `ActivityScheduler`) downsample the rest, so you don't pay an LLM call for every agent on every tick.
-   - Remaining agents are sorted by number of pending messages (busiest first).
-5. **Parallel agent reasoning** — selected agents run their `tick()` through `BatchExecutor`, which enforces `maxConcurrentAgents`. Each agent can internally loop up to `iterationsPerTick` times (recall memory → build context → call LLM → execute tools → emit messages/actions).
+5. **Parallel agent reasoning** — selected agents think at the same time, up to `maxConcurrentAgents`, and act one at a time ([below](#who-hears-what-and-who-comes-first)). Each agent can internally loop up to `iterationsPerTick` times (recall memory → build context → call LLM → execute tools → act).
 6. **Plugin action hooks** — each collected `AgentAction` goes through `onAgentAction`, which can rewrite or annotate it, then to `afterCommit`, where plugins react. In `enforce` mode both have already run during the turn of the agent.
 7. **Relationship decay** is batched across all agents, active or not, and depends only on the ticks that have passed.
 8. **ControlAgent evaluation** — governance agents rule each action as `approved`, `warned` or `blocked`. Without a usable answer it is `undecided`; if nobody was asked it is `not_evaluated`. By default this only records what has already happened; in [`enforce` mode](/guide/creating-scenarios#governance-watch-or-decide) actions are judged in step 5, before they take effect.
 9. **Action batch hooks + ControlAgent tick** — plugins see the final batch, governance agents run their own reasoning.
 10. **Control events applied** — the `pause`, `resume` and `stop` requests of control agents and token budgets take effect, and the engine waits for the `onAgentStatusChange` hooks. **A request made at tick N is in force from tick N+1.** `world.pauseAgent()`, `resumeAgent()` and `stopAgent()` act immediately.
+
+### Who hears what, and who comes first
+
+How fast a model answers cannot change what happens. With the same answers, a run ends in the same state with one agent at a time or with a hundred.
+
+- **What agents do during a tick is noticed from the next one**: speech, physical acts, SMS and calls, in every `interaction.mode`. What the world does before the agents (hooks, tick handlers, interventions, entities) is noticed in the same tick.
+- **A reply takes a tick**, whatever `iterationsPerTick` is. There is no way yet to exchange several turns inside one tick.
+- **Each message is read once.** It waits for an agent that is paused or does not take part in the tick, and up to 100 wait (`messageRouting.maxUnread`). `speechTtlTicks` and `privateMessageTtlTicks` make them expire. Speech in perception mode lasts as long as its stimulus: nobody hears later what was said while it was away.
+- **Changes wait for everybody.** An agent that is about to act, or to use a tool that writes, waits until every other agent does the same or has finished. Then they act one at a time, and go on.
+- **The order is drawn**, again each time, from the `seed` of the world. An agent with a higher `priority` comes first. When two want the last loaf the first one gets it, and the other is told that there is none left.
+
+```ts
+import { WorldEngine } from "worldsim";
+
+const world = new WorldEngine({
+  seed: "run 2", // another seed, another order
+  llm: { baseURL: "https://api.openai.com/v1", apiKey: process.env.OPENAI_API_KEY!, model: "gpt-4o-mini" },
+});
+world.addAgent({ id: "mayor", role: "person", name: "Mayor", priority: 1 });
+```
+
+Tools with `effect: "read"` and `"external"` do not wait, so a slow service keeps nobody else waiting. What an external tool answers can depend on when it is asked. See [the cost of waiting](/scaling#the-cost-of-waiting).
 
 Everything temporal in the world is expressed in ticks: memory consolidation windows, relationship strength decay, conversation idle timeout, per-tick token budgets, scheduled control events, and so on.
 
@@ -80,7 +101,7 @@ The [`community-demo`](https://github.com/francemazzi/worldsim/tree/main/example
 }
 ```
 
-With `iterationsPerTick: 2` a single tick can contain up to two internal LLM reasoning steps per agent, enough to read incoming messages, check a tool (`check_weather`, `observe_environment`), decide how to react, and reply.
+With `iterationsPerTick: 2` a single tick can contain up to two internal LLM reasoning steps per agent, enough to read incoming messages, check a tool (`check_weather`, `observe_environment`), decide how to react, and reply. The others hear the reply in the next tick.
 
 - **Ticks 1–3** are life in the village before the announcement.
 - **Tick 4**: the intervention is applied before the agents decide. Every villager reads the announcement in that tick, and the new rules are in force from then on.

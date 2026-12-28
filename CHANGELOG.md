@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+This is the work towards 2.0, which changes default behaviour. Read
+[upgrading to 2.0](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md#from-19-to-20).
+
+### Changed
+
+- **Breaking:** what agents say and do during a tick is noticed in the next one, in every mode, and each
+  message is read once. Agents think at the same time and act one at a time, in an order drawn from
+  `WorldConfig.seed` or set by `AgentConfig.priority`. The speed of the model and
+  `maxConcurrentAgents` no longer change the outcome
+  ([#48](https://github.com/francemazzi/worldsim/issues/48)).
+- Messages wait for an agent that is paused. `messageRouting.speechTtlTicks` and `maxUnread` limit them.
+- In `enforce` mode `validate` is asked again before the action takes effect when others acted in the
+  meantime, so two agents cannot both be allowed to take the last unit.
+
 ## [1.9.0] - 2026-12-28
 
 Nothing that works in 1.8.0 needs a change. The new features are options and plugins, and worlds that do

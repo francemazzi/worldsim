@@ -96,7 +96,7 @@ interaction: {
     { channel: "sight", radiusKm: 0.03 },
     { channel: "language", languages: ["it"] },
   ],
-  stimulusRetentionTicks: 2,     // current + previous tick by default
+  stimulusRetentionTicks: 2,     // current + previous tick by default; what agents do is noticed from the next tick
   topicWindowTicks: 5,           // idle ticks before a topic is closed
   defaultNeedsTemplate: "humanBasic", // "humanBasic" | "animalBasic" | "none"
 }

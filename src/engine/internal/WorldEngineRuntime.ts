@@ -8,7 +8,7 @@ import type { ControlChannel } from "../ControlChannel.js";
 import { IntraTickTimeline } from "../IntraTickTimeline.js";
 import { PluginRegistry } from "../../plugins/PluginRegistry.js";
 import { LLMAdapterPool } from "../../llm/LLMAdapterPool.js";
-import { BatchExecutor } from "../BatchExecutor.js";
+import type { TurnStage } from "./TurnStage.js";
 import { CircularBuffer } from "../CircularBuffer.js";
 import { ActivityScheduler } from "../../scheduling/ActivityScheduler.js";
 import { TokenBudgetTracker } from "../../scheduling/TokenBudgetTracker.js";
@@ -64,7 +64,7 @@ export interface WorldEngineRuntime {
   /** Work that must finish before the first tick. */
   startTasks: (() => Promise<void>)[];
   brainMemory?: BrainMemory | undefined;
-  batchExecutor: BatchExecutor;
+  turnStage: TurnStage;
   activityScheduler: ActivityScheduler;
   tokenBudgetTracker: TokenBudgetTracker;
   neighborhoodManager: NeighborhoodManager;

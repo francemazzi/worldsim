@@ -73,6 +73,8 @@ export interface AgentConfig {
   role: AgentRole;
   name: string;
   description?: string | undefined;
+  /** Acts before agents with a lower one when several act at the same time. Default: 0. */
+  priority?: number | undefined;
   iterationsPerTick?: number | undefined;
   systemPrompt?: string | undefined;
   profile?: AgentProfile | undefined;

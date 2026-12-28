@@ -141,7 +141,7 @@ export class TickContextLoader {
           retainedTick,
         );
         for (const p of percepts) {
-          if (p.perceivedIntensity >= floor) return false;
+          if (p.perceivedIntensity >= floor && this.deps.stimulusBus.isNoticeable(p.stimulus, tick)) return false;
         }
       }
     }

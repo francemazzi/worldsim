@@ -37,6 +37,7 @@ A run writes a folder named after its `runId`, readable only by your user. A sec
 | `tick:start`, `tick:end` | The limits of a tick |
 | `rules` | The rules in force, at the start and after a change |
 | `model:call` | The request, its settings, the answer or the error, tokens and duration. Also the calls answered by the cache |
+| `world:order` | Who acted first, each time that several agents were about to act |
 | `tool:definition`, `tool:call` | What models are told about a tool, once, and each call with its input and result |
 | `message` | A message for one recipient. A sentence with many hearers is written once, and the others point to it with `sameContentAs` |
 | `stimulus` | Something that could be perceived, and whose senses it reached |

@@ -20,6 +20,7 @@ export interface JournalConfig {
  * - `model:call`: a request to a model and its answer or error, also when it comes from the cache
  * - `tool:definition`: what models are told about a tool, before its first use
  * - `tool:call`: a tool with its input and its result or error
+ * - `world:order`: who changed the world first, each time that several agents were about to
  * - `message`: a message for one recipient, or `*`
  * - `stimulus`: something that could be perceived, and who perceived it
  * - `event`: an entry of the event log: actions, verdicts, interventions, changes of status
@@ -28,7 +29,7 @@ export interface JournalConfig {
  */
 export type JournalEntryType =
   | "run:start" | "run:end" | "tick:start" | "tick:end" | "rules" | "model:call"
-  | "tool:definition" | "tool:call"
+  | "tool:definition" | "tool:call" | "world:order"
   | "message" | "stimulus" | "event" | "agent:state" | "entity:state" | "relationships";
 
 export interface JournalEntry {

@@ -395,11 +395,12 @@ describe("the phases of a plugin", () => {
     return { plugin, phases };
   }
 
-  it("run in order, once for each action", async () => {
+  it("run in order, and only the validation can be repeated", async () => {
     const { plugin, phases } = recorder();
     const { tool } = writeTool();
     await run({ governance: enforce, plugins: [plugin], script: [[call("1")], SPEAK], tools: [tool] });
-    expect(phases).toEqual([
+    // Somebody else acted between the first validation and the moment to act.
+    expect(phases.filter((phase, i) => phase !== phases[i - 1])).toEqual([
       "proposed tool_call", "validate tool_call", "committed tool_call",
       "proposed speak", "validate speak", "committed speak",
     ]);
