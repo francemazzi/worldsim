@@ -71,7 +71,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-080 | Scenarios start from Studio again | [Studio review](#studio-review) | — | S | done | A test opens the Scenarios page, sees the presets and starts one, and lint fails when the page calls a function that does not exist |
 | RM-073 | Report charts that show the right tick | [Studio review](#studio-review) | — | S | done | A test on a known run finds the mood and the energy of each tick, from tick 0, above its own label; a missing or unknown mood is not drawn as neutral |
 | RM-074 | Pause, resume and stop a world from Studio | [Studio review](#studio-review) | ADR 016 | M | done | One action pauses, resumes or stops the selected world and no other; stopping asks for confirmation; the page shows the state that the engine reports |
-| RM-075 | Studio with a keyboard, a screen reader and a phone | [Studio review](#studio-review) | — | M | todo | A test goes from the menu to an agent, an event and a report with the keyboard alone; pages have headings and landmarks; text reaches a contrast of 4.5:1; nothing is cut off at a width of 375 px |
+| RM-075 | Studio with a keyboard, a screen reader and a phone | [Studio review](#studio-review) | — | M | done | A test goes from the menu to an agent, an event and a report with the keyboard alone; pages have headings and landmarks; text reaches a contrast of 4.5:1; nothing is cut off at a width of 375 px |
 | RM-076 | One language on each Studio page | [Studio review](#studio-review) | OQ-011 | S | todo | No page mixes languages, and a test fails when a label is not in the chosen one |
 
 **Version 1.9** contains, without breaking existing worlds ([D-014](./DECISIONS.md)): the simulated clock (RM-063), the run journal (first part of RM-010), the economy plugin (RM-032 on the base of RM-030) and beliefs (RM-031).
@@ -123,20 +123,20 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 
 ## Studio review
 
-RM-075 to RM-079 are proposals of 2026-12-28 that the maintainer has not confirmed. RM-073, RM-074 and RM-080, found in the same review, are done. All eight come from the code at `8639f70` and from one run, not repeated, of the `community-demo` scenario: 10 agents and 8 ticks, with scripted replies instead of a model. Conversations, Semantic Search and an active perception layer were not tried.
+RM-076 to RM-079 are proposals of 2026-12-28 that the maintainer has not confirmed. RM-073, RM-074, RM-075 and RM-080, found in the same review, are done. All eight come from the code at `8639f70` and from one run, not repeated, of the `community-demo` scenario: 10 agents and 8 ticks, with scripted replies instead of a model. Conversations, Semantic Search and an active perception layer were not tried.
 
 | Item | What was found |
 |---|---|
 | RM-080 | The Scenarios page stayed on "Loading...". It [called `loadScenarios`](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L413), which [PR 127](https://github.com/francemazzi/worldsim/pull/127) had removed. Version 1.9.1 is not affected. Fixed in [PR 138](https://github.com/francemazzi/worldsim/pull/138) |
 | RM-073 | The [mood heatmap](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L2229) put tick 1 under the label T0 and left out tick 0. It drew missing and unknown moods in the grey of neutral. The [energy chart](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L2301) started to the left of its axis |
 | RM-074 | The Scenarios page said to [stop the running simulation](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L1544), but no page had a control for it. The [socket commands](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/StudioServer.ts#L310) act on one agent, while `WorldEngine` can already pause, resume and stop a world |
-| RM-075 | None of the 11 menu entries can be reached with the keyboard, and pages have no headings. White on the [primary button](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/style.css#L274) has a contrast of 2.53:1 (WCAG formula, `#ffffff` on `#58a6ff`). In a window of 375 px the menu leaves 155 px to the page |
+| RM-075 | None of the 11 menu entries could be reached with the keyboard, and pages had no headings. White on the [primary button](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/style.css#L274) had a contrast of 2.53:1 (WCAG formula, `#ffffff` on `#58a6ff`). In a window of 375 px the menu left 155 px to the page. Tests cover the keyboard, the structure and the colours of the stylesheet. The width was measured once by hand in a browser, on 17 views of the same scenario with 12 ticks, and no real screen reader was tried |
 | RM-076 | The Report page has an English title and [Italian tabs](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L1676) |
 | RM-077 | The heatmap has no legend, and no chart gives a value when pointed at. The energy chart draws one line for each agent, two of them in [similar greens](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L2292). The graph writes [the type on every relationship](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L515). Canvases ignore the pixel density of the screen |
 | RM-078 | The address is the same on every page, so reloading goes back to the dashboard |
 | RM-079 | The dashboard gives most of its first screen to totals. The event log shows internal names, such as `action:executed`, and in this run it showed the IDs of agents instead of their names |
 
-Suggested order: RM-075 and RM-076, then RM-078, RM-077 and RM-079.
+Suggested order: RM-076, then RM-078, RM-077 and RM-079.
 
 ## Exploring — not committed
 

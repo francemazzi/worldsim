@@ -36,7 +36,7 @@ export default [
     files: ["src/studio/ui/**/*.js"],
     languageOptions: {
       globals: Object.fromEntries([
-        "Blob", "FileReader", "URL", "URLSearchParams", "alert", "document", "fetch", "history", "location",
+        "Blob", "FileReader", "URL", "URLSearchParams", "addEventListener", "alert", "document", "fetch", "history", "location",
         "requestAnimationFrame", "sessionStorage", "setInterval",
       ].map((name) => [name, "readonly"])),
     },
