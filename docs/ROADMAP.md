@@ -100,7 +100,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-034 | Compare runs side by side | Old phase 4 | RM-010, RM-012 | M | todo | Studio shows the differences between two runs |
 | RM-035 | Validation against real data | Landscape review | RM-011 | L | todo | One scenario is compared with a public dataset and a simple baseline |
 | RM-036 | Walls, doors and partial intelligibility | AUD-013, AUD-015 | ADR 011 | M | todo | Occlusion works from geometry, not only from labels |
-| RM-037 | Resumable runs | AUD-024 | ADR 009 | L | todo | A stopped run resumes |
+| RM-037 | [Resumable runs](./guide/run-journal.md#going-on-after-an-interruption) | AUD-024, [issue 54](https://github.com/francemazzi/worldsim/issues/54) | ADR 009 | L | done | A stopped run resumes |
 | RM-038 | Scale with real models | AUD-007 | RM-013, RM-014 | L | todo | Published tiers at 50, 100 and more agents over long runs |
 | RM-039 | Federation phases 2 to 5 | Old phase 5, [federation](./federation.md) | ADR 001, RM-003 | L | todo | Directory, calls and travel work across worlds |
 | RM-040 | Studio views for relationships, moods and beliefs over time | Old phase 4 | RM-012 | M | todo | Views read from recorded runs |

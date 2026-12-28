@@ -17,6 +17,10 @@ This is the work towards 2.0, which changes default behaviour. Read
   reads the state at each tick without running anything. See
   [Repeating a run](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#repeating-a-run)
   ([#55](https://github.com/francemazzi/worldsim/issues/55)).
+- `replay: { from, then: "live" }` goes on with a run that was interrupted, also in another process, from its
+  last complete tick. External calls already made are not made again. See
+  [Going on after an interruption](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#going-on-after-an-interruption)
+  ([#54](https://github.com/francemazzi/worldsim/issues/54)).
 
 ### Changed
 
