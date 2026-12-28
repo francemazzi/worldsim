@@ -14,16 +14,18 @@ import { registerVectorApi } from "./api/vectorApi.js";
 import { registerReportApi } from "./api/reportApi.js";
 import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
-import { registerExplainApi } from "./api/explainApi.js";
+import { journalOf, registerExplainApi } from "./api/explainApi.js";
+import { registerBranchApi, type BranchRequest } from "./api/branchApi.js";
 import { createScenario } from "../scenario/createScenario.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
-import { MultiWorldRegistry, type StudioRun } from "./MultiWorldRegistry.js";
+import { MultiWorldRegistry, type BranchOrigin, type RunOrigin, type StudioRun } from "./MultiWorldRegistry.js";
 import { forPage, LiveUpdates, numberedLog } from "./LiveUpdates.js";
 import { withRun } from "./withRun.js";
 import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
 import type { WorldEngine } from "../engine/WorldEngine.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
+import type { ReplayConfig } from "../types/ReplayTypes.js";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
@@ -137,15 +139,15 @@ export class StudioServer {
     }
   }
 
-  private addRun(engine: WorldEngine, stores: StoreRefs, reportGetter?: () => SimulationReport | null): StudioRun {
-    const run = this.worldRegistry.registerRun(engine, stores, reportGetter);
+  private addRun(engine: WorldEngine, stores: StoreRefs, reportGetter?: () => SimulationReport | null, origin?: RunOrigin): StudioRun {
+    const run = this.worldRegistry.registerRun(engine, stores, reportGetter, origin);
     this.io.emit("world:status", { worldId: run.worldId, status: "running" });
     this.live.set(run, new LiveUpdates(run, (update) => this.io.emit("world:update", update)));
     return run;
   }
 
-  private stop(run: StudioRun): void {
-    this.worldRegistry.stopRun(run);
+  private stop(run: StudioRun, error?: string): void {
+    this.worldRegistry.stopRun(run, error);
     this.live.get(run)?.flush();
     this.io.emit("world:status", { worldId: run.worldId, status: "stopped" });
   }
@@ -183,27 +185,45 @@ export class StudioServer {
     registerVectorApi(this.router, this.worldRegistry);
     registerReportApi(this.router, this.worldRegistry);
 
+    registerBranchApi(this.router, this.worldRegistry, run, (from, request) => this.startBranches(from, request), this.diagnostics);
+
     registerScenarioApi(
       this.router,
       () => this.scenarioPresets,
-      async (plan, llmConfig) => {
+      async (plan, llm) => {
         try {
-          const { engine, memoryStore, graphStore, getReport } = createScenario(plan, llmConfig, {
-            engine: this.record ? { journal: { directory: this.record } } : {},
-          });
-          const started = this.addRun(engine, { memoryStore, graphStore }, getReport);
-
-          // Not awaited: the answer says that it started.
-          engine.start()
-            .catch((err: unknown) => console.error("[Studio] Scenario error:", err))
-            .finally(() => this.stop(started));
-
-          return { started: true, worldId: started.worldId, runId: started.runId };
+          const { worldId, runId } = this.startScenario({ plan, llm });
+          return { started: true, worldId, runId };
         } catch (err) {
           return { started: false, error: (err as Error).message };
         }
       },
     );
+  }
+
+  private startScenario(recipe: NonNullable<StudioRun["recipe"]>, branch?: BranchOrigin, replay?: ReplayConfig): StudioRun {
+    const { engine, memoryStore, graphStore, getReport } = createScenario(recipe.plan, recipe.llm, {
+      engine: this.record ? { journal: { directory: this.record }, replay } : {},
+    });
+    const run = this.addRun(engine, { memoryStore, graphStore }, getReport, { recipe, branch });
+
+    // Not awaited: the answer says that it started.
+    engine.start().then(() => this.stop(run), (err: unknown) => {
+      const error = run.withoutSecrets(err instanceof Error ? err.message : String(err));
+      console.error("[Studio] Scenario error:", error);
+      this.stop(run, error);
+    });
+    return run;
+  }
+
+  private startBranches(from: StudioRun, { afterTick, intervention, replicas, name }: BranchRequest): StudioRun[] {
+    const { plan, llm } = from.recipe!;
+    const count = new Set(this.worldRegistry.listRuns().flatMap(({ branch }) => branch?.name ?? [])).size + 1;
+    const origin: BranchOrigin = { runId: from.runId, afterTick, name: name ?? `Branch ${count}` };
+    const change = intervention && { ...intervention, id: `studio-branch-${plan.interventions.length + 1}`, atTick: afterTick + 1 };
+    const recipe = { llm, plan: { ...plan, interventions: change ? [...plan.interventions, change] : plan.interventions } };
+    const replay: ReplayConfig = { from: journalOf(from)!, untilTick: afterTick, then: "live" };
+    return Array.from({ length: replicas }, () => this.startScenario(recipe, origin, replay));
   }
 
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {

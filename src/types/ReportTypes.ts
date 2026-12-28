@@ -527,6 +527,12 @@ export interface StoredRunSummary {
   tick: number;
   totalActions: number;
   totalAgents: number;
+  /** Why it did not reach its end. */
+  error?: string | undefined;
+  /** The run it shares its first ticks with. */
+  branch?: { runId: string; afterTick: number; name: string } | undefined;
+  /** Studio can repeat it up to a tick and go on in another way. */
+  canBranch?: boolean | undefined;
 }
 
 export interface ReportCompareResponse {

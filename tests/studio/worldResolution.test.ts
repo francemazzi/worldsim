@@ -99,7 +99,7 @@ describe("Studio with two worlds", () => {
         expect((await get(`${path}?dataset=agents`, method)).status, path).toBeGreaterThanOrEqual(400);
         continue;
       }
-      const query = path === "/api/reports/compare" ? "runId=x,y" : "worldId=nowhere";
+      const query = path.includes("/compare") ? "runId=x,y" : "worldId=nowhere";
       expect((await get(`${path}?${query}`, method)).status, `${method} ${path}`).toBe(404);
     }
     expect((await get("/api/agents?runId=nothing")).status).toBe(404);

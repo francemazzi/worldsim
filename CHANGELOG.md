@@ -35,6 +35,11 @@ This is the work towards 2.0, which changes default behaviour. Read
   journal of the run. `--record <folder>` writes the journals of the runs started from the command line. See
   [Why did they act?](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#why-did-they-act)
   ([#58](https://github.com/francemazzi/worldsim/issues/58)).
+- World Runs in Studio starts a branch from a tick of a run, with an intervention and replicas, compares two
+  or more runs tick by tick with the first difference marked, and downloads the comparison with version,
+  settings, costs and errors. See
+  [Trying another future](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#trying-another-future)
+  ([#61](https://github.com/francemazzi/worldsim/issues/61)).
 
 ### Changed
 

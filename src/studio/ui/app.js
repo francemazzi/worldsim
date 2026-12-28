@@ -31,6 +31,10 @@
     worldRuns: [],
     compare: null,
     selectedCompareRuns: [],
+    compareMetric: "actions",
+    compareError: null,
+    // The form for a branch: which run, what changes, what went wrong
+    branch: null,
     // Why an action happened
     why: { actionId: null, answer: null, error: null },
     whyBack: [],
@@ -1333,9 +1337,12 @@
 
   function renderWorldRunsPage() {
     const runs = state.worldRuns || [];
+    const selected = state.selectedCompareRuns;
+    const status = (r) => r.error !== undefined
+      ? `<span class="status status-stopped">failed</span>` : `<span class="status status-${esc(r.status)}">${esc(r.status)}</span>`;
     return `
       <div class="section-title">World Runs</div>
-      <div class="section-subtitle">Storico run per mondo e confronto rapido tra due run</div>
+      <div class="section-subtitle">Go back to a tick, change something, and compare what happens</div>
       <div class="card">
         <div class="card-header">
           <span class="card-title">Recent Runs</span>
@@ -1343,50 +1350,171 @@
         </div>
         <div class="event-list">
           ${pageOf("runs", runs).map((r) => `
-            <div class="event-row">
+            <div class="event-row" data-run="${esc(r.runId)}">
               <span class="event-type">${esc(r.worldId)}</span>
               <span class="event-agent">${esc(r.runId.slice(0, 8))}</span>
-              <span class="event-payload">tick ${r.tick} · actions ${r.totalActions} · ${r.status}</span>
-              <button class="btn btn-sm" data-compare-run="${esc(r.runId)}">Select</button>
+              <span class="event-payload">${status(r)} tick ${esc(r.tick)} · actions ${esc(r.totalActions)}${r.branch ? ` · ${esc(r.branch.name)}, from ${esc(r.branch.runId.slice(0, 8))} after tick ${esc(r.branch.afterTick)}` : ""}${r.error ? `<br>${esc(r.error)}` : ""}</span>
+              ${r.canBranch ? `<button class="btn btn-sm" data-branch-run="${esc(r.runId)}">Branch</button>` : ""}
+              <button class="btn btn-sm" data-compare-run="${esc(r.runId)}">${selected.includes(r.runId) ? `Selected (${selected.indexOf(r.runId) + 1})` : "Select"}</button>
             </div>
           `).join("")}
           ${renderPager("runs", runs.length)}
           ${runs.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No run history available yet.</div></div>' : ""}
         </div>
       </div>
+      ${state.branch ? renderBranchForm(runs.find((r) => r.runId === state.branch.runId)) : ""}
       <div class="card">
         <div class="card-header">
           <span class="card-title">Compare Runs</span>
-          <button class="btn btn-sm" id="compare-clear">Clear</button>
+          <span>
+            <button class="btn btn-sm" id="compare-start" ${selected.length < 2 ? "disabled" : ""}>Compare</button>
+            <button class="btn btn-sm" id="compare-export" ${state.compare ? "" : "disabled"}>Download</button>
+            <button class="btn btn-sm" id="compare-clear" style="background:var(--border)">Clear</button>
+          </span>
         </div>
         <div id="compare-results">
-          ${state.compare ? `
-            <div style="font-family:var(--font-mono);font-size:13px;line-height:1.7">
-              <div>Runs: ${esc(state.compare.runIds.join(" vs "))}</div>
-              <div>Worlds: ${esc(state.compare.worlds.join(" vs "))}</div>
-              <div>Δ totalActions: ${state.compare.metrics.totalActionsDelta}</div>
-              <div>Δ totalToolCalls: ${state.compare.metrics.totalToolCallsDelta}</div>
-              <div>Δ totalSpeaks: ${state.compare.metrics.totalSpeaksDelta}</div>
-              <div>Δ averageEnergy: ${state.compare.metrics.averageEnergyDelta}</div>
-              <div>Δ ruleViolations: ${state.compare.metrics.ruleViolationsDelta}</div>
-              <div>Δ totalTokens: ${state.compare.metrics.totalTokensDelta}</div>
-              <div>Δ avgLatencyMs: ${state.compare.metrics.avgLatencyDelta}</div>
-              <div>Δ estimatedCost: ${state.compare.metrics.estimatedCostDelta}</div>
-            </div>
-          ` : '<div class="empty-state"><div class="empty-state-text">Select two runs to compare.</div></div>'}
+          ${state.compareError ? `<div class="empty-state-text">${esc(state.compareError)}</div>` : ""}
+          ${state.compare ? renderComparison(state.compare)
+            : '<div class="empty-state"><div class="empty-state-text">Select two runs or more, then Compare. The first is the one the others are compared with.</div></div>'}
         </div>
       </div>
     `;
   }
 
-  // ── Scenarios ──────────────────────────────────────────────────────
-  async function loadScenarios() {
+  const BRANCH_CHANGES = {
+    nothing: "Nothing: a control",
+    publicEvent: "Everyone is told something",
+    privateMessage: "Some agents get a message",
+    entityState: "An entity changes",
+  };
+
+  function renderBranchForm(run) {
+    const { change, error, starting } = state.branch;
+    const field = (id, label, attributes) => `<label for="${id}">${label}</label><input class="filter-input" id="${id}" ${attributes}>`;
+    return `
+      <div class="card" id="branch-form">
+        <div class="card-header"><span class="card-title">Branch ${esc(state.branch.runId.slice(0, 8))}</span></div>
+        <div class="section-subtitle">The branch repeats the run up to a tick, without calling the model. From the next one it goes on for real, with the model and the key of the run.</div>
+        <div class="form-grid">
+          ${field("branch-tick", "Last tick in common", `inputmode="numeric" value="${Math.max(0, (run?.tick || 1) - 1)}"`)}
+          <label for="branch-change">What changes then</label>
+          <select class="filter-select" id="branch-change">${Object.entries(BRANCH_CHANGES).map(([id, label]) => `<option value="${id}" ${id === change ? "selected" : ""}>${label}</option>`).join("")}</select>
+          ${change === "privateMessage" ? field("branch-to", "To", `placeholder="Agent IDs, separated by commas"`) : ""}
+          ${change === "publicEvent" || change === "privateMessage" ? field("branch-text", "Text", `placeholder="The well is closed"`) : ""}
+          ${change === "entityState" ? field("branch-entity", "Entity", `placeholder="Its ID"`) + field("branch-state", "New values", `placeholder='{"open": false}'`) : ""}
+          ${field("branch-name", "Name", `placeholder="Optional"`)}
+          ${field("branch-replicas", "Replicas", `inputmode="numeric" value="1"`)}
+        </div>
+        ${error ? `<div id="branch-error" style="color:var(--red);margin-top:8px">${esc(error)}</div>` : ""}
+        <div style="margin-top:12px">
+          <button class="btn btn-primary" id="branch-start" ${starting ? "disabled" : ""}>${starting ? "Starting..." : "Start"}</button>
+          <button class="btn" id="branch-cancel" style="background:var(--border)">Cancel</button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function startBranch() {
+    const value = (id) => document.getElementById(id)?.value.trim() || "";
+    const { runId, change } = state.branch;
+    const fail = (error) => {
+      if (state.branch) Object.assign(state.branch, { error, starting: false });
+      render();
+    };
+    const intervention = {};
+    if (change === "publicEvent") intervention.publicEvent = { text: value("branch-text") };
+    if (change === "privateMessage") {
+      intervention.privateMessage = { to: value("branch-to").split(",").map((id) => id.trim()).filter(Boolean), text: value("branch-text") };
+    }
+    if (change === "entityState") {
+      try {
+        intervention.entityState = { [value("branch-entity")]: JSON.parse(value("branch-state")) };
+      } catch {
+        fail('The new values must be JSON, such as {"open": false}.');
+        return;
+      }
+    }
+    const body = {
+      afterTick: Number(value("branch-tick") || NaN), replicas: Number(value("branch-replicas") || 1), name: value("branch-name"),
+      ...(change === "nothing" ? {} : { intervention }),
+    };
+    state.branch.starting = true;
+    render();
     try {
-      state.scenarios = await api("/scenarios");
-    } catch {
-      state.scenarios = { presets: [], hasApiKey: false };
+      const answer = await api(`/branch?runId=${encodeURIComponent(runId)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (answer.error) {
+        fail(answer.error);
+        return;
+      }
+      // Ready to be compared when they end.
+      state.selectedCompareRuns = [...new Set([runId, ...state.selectedCompareRuns, ...answer.runIds])];
+      state.branch = null;
+      await loadWorlds();
+    } catch (err) {
+      fail(err && err.message ? err.message : String(err));
+    }
+  }
+
+  const compareQuery = () => `runId=${encodeURIComponent(state.selectedCompareRuns.join(","))}`;
+
+  async function loadComparison() {
+    state.compare = null;
+    state.compareError = null;
+    state.firstRow.compareTicks = 0;
+    try {
+      const answer = await api(`/compare?${compareQuery()}`);
+      if (answer.error) state.compareError = answer.error;
+      else state.compare = answer;
+    } catch (err) {
+      state.compareError = err && err.message ? err.message : String(err);
     }
     render();
+  }
+
+  function renderComparison({ comparison, leftOut, runs }) {
+    const known = Object.fromEntries(runs.map((run) => [run.runId, run]));
+    const nameOf = (runId) => `${esc(runId.slice(0, 8))}${known[runId]?.branch ? ` (${esc(known[runId].branch.name)})` : ""}`;
+    const without = leftOut.map(({ runId, reason }) => `
+      <div class="event-row" data-left-out="${esc(runId)}">
+        <span class="status status-stopped">${known[runId]?.error !== undefined ? "failed" : "left out"}</span>
+        <span class="event-agent">${nameOf(runId)}</span><span class="event-payload">${esc(reason)}</span>
+      </div>`).join("");
+    if (!comparison) return `${without}<div class="empty-state-text">Fewer than two runs can be compared.</div>`;
+    const metric = comparison.metrics[state.compareMetric] ? state.compareMetric : "actions";
+    const { byTick } = comparison.metrics[metric];
+    const number = (value) => value === undefined || value === null ? "-" : Math.round(value * 100) / 100;
+    const ticks = Array.from({ length: comparison.untilTick + 1 }, (_, tick) => tick);
+    const cause = ({ type, subject, first, here }) => {
+      const text = (fact) => fact ? JSON.stringify(fact.content || fact.facts).slice(0, 200) : "nothing";
+      return `${esc(type)}${subject ? ` of ${esc(subject)}` : ""}<br>first run: ${esc(text(first))}<br>this run: ${esc(text(here))}`;
+    };
+    return `
+      ${without}
+      ${comparison.warnings.map((warning) => `<div class="event-payload">Note: ${esc(warning)}</div>`).join("")}
+      ${comparison.runs.slice(1).map(({ runId, divergence }) => `
+        <div class="event-row" data-divergence="${esc(runId)}">
+          <span class="event-agent">${nameOf(runId)}</span>
+          <span class="event-payload">${divergence ? `first difference at tick ${divergence.tick}: ${cause(divergence.cause)}` : "equal to the first run"}</span>
+        </div>`).join("")}
+      <div class="filters" style="margin-top:12px">
+        <label for="compare-metric">Show</label>
+        <select class="filter-select" id="compare-metric">${Object.keys(comparison.metrics).map((name) => `<option ${name === metric ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
+      </div>
+      <table class="compare-table">
+        <thead><tr><th>Tick</th>${comparison.runs.map(({ runId }) => `<th>${nameOf(runId)}</th>`).join("")}</tr></thead>
+        <tbody>
+          ${pageOf("compareTicks", ticks).map((tick) => `
+            <tr><td>${tick}</td>${comparison.runs.map(({ divergence }, i) => `<td${divergence?.tick === tick ? ' class="diverges" title="First difference"' : ""}>${number(byTick[i][tick])}</td>`).join("")}</tr>`).join("")}
+        </tbody>
+      </table>
+      ${renderPager("compareTicks", ticks.length)}
+      ${Object.entries(comparison.groups).map(([name, spreads]) => {
+        const spread = spreads[metric];
+        return spread ? `<div class="event-payload">${esc(name)}: ${spread.runs} ${spread.runs === 1 ? "run" : "runs"}, mean ${number(spread.mean)}, from ${number(spread.min)} to ${number(spread.max)}${typeof spread.standardDeviation === "number" ? `, standard deviation ${number(spread.standardDeviation)}` : ""}</div>` : "";
+      }).join("")}
+    `;
   }
 
   function renderScenariosPage() {
@@ -1591,13 +1719,16 @@
   }
 
   // A plain link could not carry the access token.
-  async function downloadCsv(dataset) {
-    const res = await authFetch(`/api/reports/${encodeURIComponent(state.reportRunId)}/export.csv?dataset=${encodeURIComponent(dataset)}`);
+  const downloadCsv = (dataset) =>
+    download(`/api/reports/${encodeURIComponent(state.reportRunId)}/export.csv?dataset=${encodeURIComponent(dataset)}`, `${dataset}.csv`);
+
+  async function download(path, name) {
+    const res = await authFetch(path);
     if (!res.ok) return;
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
     a.href = url;
-    a.download = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || `${dataset}.csv`;
+    a.download = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || name;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -2460,30 +2591,43 @@
     if (worldsRefresh) {
       worldsRefresh.addEventListener("click", loadWorlds);
     }
-    const compareClear = document.getElementById("compare-clear");
-    if (compareClear) {
-      compareClear.addEventListener("click", () => {
-        state.selectedCompareRuns = [];
-        state.compare = null;
-        render();
-      });
-    }
+    const on = (id, type, handler) => document.getElementById(id)?.addEventListener(type, handler);
+    on("compare-clear", "click", () => {
+      state.selectedCompareRuns = [];
+      state.compare = null;
+      state.compareError = null;
+      render();
+    });
+    on("compare-start", "click", loadComparison);
+    on("compare-export", "click", () => download(`/api/compare/export?${compareQuery()}`, "worldsim-comparison.json"));
+    on("compare-metric", "change", (event) => {
+      state.compareMetric = event.target.value;
+      render();
+    });
     document.querySelectorAll("[data-compare-run]").forEach((el) => {
-      el.addEventListener("click", async () => {
+      el.addEventListener("click", () => {
         const runId = el.getAttribute("data-compare-run");
-        if (!runId) return;
-        if (!state.selectedCompareRuns.includes(runId)) {
-          state.selectedCompareRuns.push(runId);
-        }
-        if (state.selectedCompareRuns.length > 2) {
-          state.selectedCompareRuns.shift();
-        }
-        if (state.selectedCompareRuns.length === 2) {
-          const data = await api(`/reports/compare?runId=${encodeURIComponent(state.selectedCompareRuns.join(","))}`);
-          if (!data.error) state.compare = data;
-        }
+        const { selectedCompareRuns: selected } = state;
+        state.selectedCompareRuns = selected.includes(runId) ? selected.filter((id) => id !== runId) : [...selected, runId];
+        state.compare = null;
+        state.compareError = null;
         render();
       });
+    });
+    document.querySelectorAll("[data-branch-run]").forEach((el) => {
+      el.addEventListener("click", () => {
+        state.branch = { runId: el.getAttribute("data-branch-run"), change: "publicEvent", error: null, starting: false };
+        render();
+      });
+    });
+    on("branch-change", "change", (event) => {
+      state.branch.change = event.target.value;
+      render();
+    });
+    on("branch-start", "click", startBranch);
+    on("branch-cancel", "click", () => {
+      state.branch = null;
+      render();
     });
 
     // Search
