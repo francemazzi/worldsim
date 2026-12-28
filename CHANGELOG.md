@@ -43,6 +43,11 @@ This is the work towards 2.0, which changes default behaviour. Read
 - `examples/irrigation-consortium`: two ways to share the same water from the same past, without a model.
   Tests check that the water balance closes and that nobody knows the forecast before it reaches them
   ([#63](https://github.com/francemazzi/worldsim/issues/63)).
+- `createWorld()` runs, forks and compares worlds in a few lines, from a scenario of your own or from the
+  built-in `agricultural-community`. `createExperiment()` runs branches with replicas from one past.
+  `WorldEngine` does not change. See
+  [Two futures in a few lines](https://github.com/francemazzi/worldsim/blob/main/docs/guide/getting-started.md#two-futures-in-a-few-lines)
+  ([#67](https://github.com/francemazzi/worldsim/issues/67)).
 
 ### Changed
 
