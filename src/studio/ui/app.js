@@ -1517,6 +1517,16 @@
     `;
   }
 
+  // ── Scenarios ──────────────────────────────────────────────────────
+  async function loadScenarios() {
+    try {
+      state.scenarios = await api("/scenarios");
+    } catch {
+      state.scenarios = { presets: [], hasApiKey: false };
+    }
+    render();
+  }
+
   function renderScenariosPage() {
     const data = state.scenarios;
     if (!data) return '<div class="section-title">Scenarios</div><div>Loading...</div>';
