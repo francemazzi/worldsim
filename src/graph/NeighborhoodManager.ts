@@ -1,4 +1,5 @@
 import type { GraphStore, Relationship } from "../types/GraphTypes.js";
+import { compareRelationships } from "./relationshipOrder.js";
 
 export interface NeighborhoodConfig {
   /** Maximum number of active contacts. Default 20. */
@@ -28,6 +29,21 @@ const ROUNDING_TOLERANCE = 1e-9;
 
 function relationshipKey(rel: Relationship): string {
   return JSON.stringify([rel.from, rel.to, rel.type]);
+}
+
+function contactOf(agentId: string, rel: Relationship): string {
+  return rel.from === agentId ? rel.to : rel.from;
+}
+
+function strongestContacts(agentId: string, relationships: Relationship[], max: number): string[] {
+  const ranked = [...relationships].sort(compareRelationships);
+  return [...new Set(ranked.map((rel) => contactOf(agentId, rel)))].slice(0, max);
+}
+
+function excessRelationships(agentId: string, relationships: Relationship[], max: number): Relationship[] {
+  if (relationships.length <= max) return [];
+  const contacts = new Set(strongestContacts(agentId, relationships, max));
+  return relationships.filter((rel) => !contacts.has(contactOf(agentId, rel)));
 }
 
 const DEFAULT_CONFIG: NeighborhoodConfig = {
@@ -69,7 +85,7 @@ export class NeighborhoodManager {
 
   /**
    * Returns the active neighbors for an agent (contacts above min strength threshold).
-   * Results are sorted by strength descending and capped at maxContacts.
+   * The strongest maxContacts, strongest first. A contact with several relationships counts once.
    * Uses per-tick cache to avoid repeated GraphStore queries.
    */
   async getActiveNeighbors(
@@ -81,16 +97,12 @@ export class NeighborhoodManager {
 
     const config = this.getConfig(agentId);
 
+    // No limit here: a contact can have several relationships and counts once.
     const relationships = await graphStore.getRelationships({
       agentId,
       minStrength: config.minStrength,
-      limit: config.maxContacts,
     });
-
-    const neighbors = relationships
-      .sort((a, b) => b.strength - a.strength)
-      .slice(0, config.maxContacts)
-      .map((r) => (r.from === agentId ? r.to : r.from));
+    const neighbors = strongestContacts(agentId, relationships, config.maxContacts);
 
     this.neighborCache.set(agentId, neighbors);
     return neighbors;
@@ -165,7 +177,7 @@ export class NeighborhoodManager {
   }
 
   /**
-   * Prunes contacts to keep only the top N by strength.
+   * Keeps the relationships with the strongest maxContacts and removes the others.
    */
   async pruneToMax(
     agentId: string,
@@ -174,10 +186,7 @@ export class NeighborhoodManager {
     const config = this.getConfig(agentId);
     const relationships = await graphStore.getRelationships({ agentId });
 
-    if (relationships.length <= config.maxContacts) return;
-
-    const sorted = [...relationships].sort((a, b) => b.strength - a.strength);
-    const toRemove = sorted.slice(config.maxContacts);
+    const toRemove = excessRelationships(agentId, relationships, config.maxContacts);
 
     for (const rel of toRemove) {
       await graphStore.removeRelationship(rel.from, rel.to, rel.type);
@@ -204,9 +213,9 @@ export class NeighborhoodManager {
     agentIds.forEach((agentId, i) => {
       const { maxContacts } = this.getConfig(agentId);
       const relationships = byAgent[i]!.flatMap((rel) => current.get(relationshipKey(rel)) ?? []);
-      if (relationships.length <= maxContacts) return;
-      relationships.sort((a, b) => b.strength - a.strength);
-      for (const rel of relationships.slice(maxContacts)) pruned.set(relationshipKey(rel), rel);
+      for (const rel of excessRelationships(agentId, relationships, maxContacts)) {
+        pruned.set(relationshipKey(rel), rel);
+      }
     });
 
     await this.applyChanges(

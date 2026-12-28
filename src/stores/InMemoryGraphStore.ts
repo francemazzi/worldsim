@@ -3,9 +3,10 @@ import type {
   Relationship,
   GraphQuery,
 } from "../types/GraphTypes.js";
+import { compareRelationships } from "../graph/relationshipOrder.js";
 
 function relKey(from: string, to: string, type: string): string {
-  return `${from}::${to}::${type}`;
+  return JSON.stringify([from, to, type]);
 }
 
 /**
@@ -15,9 +16,17 @@ function relKey(from: string, to: string, type: string): string {
  */
 export class InMemoryGraphStore implements GraphStore {
   private relationships: Map<string, Relationship> = new Map();
+  /** Keys of the relationships of each agent, in both directions. */
+  private keysByAgent: Map<string, Set<string>> = new Map();
 
   async addRelationship(rel: Relationship): Promise<void> {
-    this.relationships.set(relKey(rel.from, rel.to, rel.type), rel);
+    const key = relKey(rel.from, rel.to, rel.type);
+    this.relationships.set(key, rel);
+    for (const agentId of [rel.from, rel.to]) {
+      const keys = this.keysByAgent.get(agentId);
+      if (keys) keys.add(key);
+      else this.keysByAgent.set(agentId, new Set([key]));
+    }
   }
 
   async updateRelationship(
@@ -26,33 +35,22 @@ export class InMemoryGraphStore implements GraphStore {
     type: string,
     updates: Partial<Relationship>,
   ): Promise<void> {
-    const key = relKey(from, to, type);
-    const existing = this.relationships.get(key);
-    if (existing) {
-      this.relationships.set(key, { ...existing, ...updates });
+    const existing = this.relationships.get(relKey(from, to, type));
+    if (!existing) return;
+    const updated = { ...existing, ...updates };
+    if (updated.from !== from || updated.to !== to || updated.type !== type) {
+      await this.removeRelationship(from, to, type);
     }
+    await this.addRelationship(updated);
   }
 
   async getRelationships(query: GraphQuery): Promise<Relationship[]> {
-    let results = Array.from(this.relationships.values()).filter(
-      (r) => r.from === query.agentId || r.to === query.agentId,
-    );
-
-    if (query.relationshipTypes && query.relationshipTypes.length > 0) {
-      results = results.filter((r) =>
-        query.relationshipTypes!.includes(r.type),
-      );
-    }
-
-    if (query.minStrength != null) {
-      results = results.filter((r) => r.strength >= query.minStrength!);
-    }
-
-    if (query.limit != null) {
-      results = results.slice(0, query.limit);
-    }
-
-    return results;
+    const { relationshipTypes, minStrength, limit } = query;
+    return this.relationshipsOf(query.agentId)
+      .filter((r) => !relationshipTypes?.length || relationshipTypes.includes(r.type))
+      .filter((r) => minStrength == null || r.strength >= minStrength)
+      .sort(compareRelationships)
+      .slice(0, limit ?? undefined);
   }
 
   async getRelationship(
@@ -68,15 +66,25 @@ export class InMemoryGraphStore implements GraphStore {
     to: string,
     type: string,
   ): Promise<void> {
-    this.relationships.delete(relKey(from, to, type));
+    const key = relKey(from, to, type);
+    this.relationships.delete(key);
+    for (const agentId of [from, to]) {
+      const keys = this.keysByAgent.get(agentId);
+      keys?.delete(key);
+      if (keys?.size === 0) this.keysByAgent.delete(agentId);
+    }
   }
 
   async getConnectedAgents(agentId: string): Promise<string[]> {
     const connected = new Set<string>();
-    for (const r of this.relationships.values()) {
+    for (const r of this.relationshipsOf(agentId)) {
       if (r.from === agentId) connected.add(r.to);
       if (r.to === agentId) connected.add(r.from);
     }
     return Array.from(connected);
+  }
+
+  private relationshipsOf(agentId: string): Relationship[] {
+    return Array.from(this.keysByAgent.get(agentId) ?? [], (key) => this.relationships.get(key)!);
   }
 }

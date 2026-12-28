@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { InMemoryGraphStore } from "../helpers/InMemoryGraphStore.js";
+import { describeGraphStoreContract } from "../contracts/graphStoreContract.js";
 import type { Relationship } from "../../src/types/GraphTypes.js";
 
 function makeRel(overrides: Partial<Relationship> = {}): Relationship {
@@ -12,6 +13,8 @@ function makeRel(overrides: Partial<Relationship> = {}): Relationship {
     ...overrides,
   };
 }
+
+describeGraphStoreContract("InMemoryGraphStore", async () => new InMemoryGraphStore());
 
 describe("InMemoryGraphStore", () => {
   let store: InMemoryGraphStore;
