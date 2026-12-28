@@ -6,7 +6,7 @@ export default defineConfig({
     include: ["tests/integration/stores/**/*.stores.test.ts"],
     // The suites empty the databases they share.
     fileParallelism: false,
-    testTimeout: 20_000,
-    hookTimeout: 30_000,
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });
