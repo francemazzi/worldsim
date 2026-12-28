@@ -56,6 +56,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Benchmarks have three profiles, `bench:router`, `bench:mock` and `bench:real`, in place of
+  `bench:report` and `bench:e2e`. The one with a real model needs a spending limit and stops before
+  going over it ([#47](https://github.com/francemazzi/worldsim/issues/47)).
 - In perception mode an agent with nothing new to decide no longer asks the model, and does not load
   memories or tools. `initiativeInterval` sets after how many quiet ticks it acts on its own, by
   default 5, and reports count `quietTurns`

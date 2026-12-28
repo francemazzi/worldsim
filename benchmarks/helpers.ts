@@ -63,89 +63,6 @@ export class BenchmarkLLMAdapter implements LLMAdapter {
   }
 }
 
-// ─── InstrumentedLLMAdapter (wraps real LLM with stats) ───
-
-export interface LLMStats {
-  calls: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-  latencies: number[];
-  validJsonCount: number;
-  fallbackCount: number;
-}
-
-export class InstrumentedLLMAdapter implements LLMAdapter {
-  private inner: LLMAdapter;
-  private _stats: LLMStats = {
-    calls: 0,
-    totalInputTokens: 0,
-    totalOutputTokens: 0,
-    latencies: [],
-    validJsonCount: 0,
-    fallbackCount: 0,
-  };
-
-  constructor(inner: LLMAdapter) {
-    this.inner = inner;
-  }
-
-  async chat(
-    messages: AgentMessage[],
-    options?: ChatOptions,
-  ): Promise<LLMResponse> {
-    const start = performance.now();
-    const result = await this.inner.chat(messages, options);
-    this.recordCall(result, performance.now() - start);
-    return result;
-  }
-
-  async chatWithTools(
-    messages: AgentMessage[],
-    tools: AgentTool[],
-    options?: ChatOptions,
-  ): Promise<LLMResponse> {
-    const start = performance.now();
-    const result = await this.inner.chatWithTools(messages, tools, options);
-    this.recordCall(result, performance.now() - start);
-    return result;
-  }
-
-  private recordCall(result: LLMResponse, latencyMs: number): void {
-    this._stats.calls++;
-    this._stats.latencies.push(latencyMs);
-    if (result.usage) {
-      this._stats.totalInputTokens += result.usage.inputTokens;
-      this._stats.totalOutputTokens += result.usage.outputTokens;
-    }
-    try {
-      const match = result.content.match(/\{[\s\S]*\}/);
-      if (match) {
-        JSON.parse(match[0]);
-        this._stats.validJsonCount++;
-      } else {
-        this._stats.fallbackCount++;
-      }
-    } catch {
-      this._stats.fallbackCount++;
-    }
-  }
-
-  get stats(): Readonly<LLMStats> {
-    return this._stats;
-  }
-
-  reset(): void {
-    this._stats = {
-      calls: 0,
-      totalInputTokens: 0,
-      totalOutputTokens: 0,
-      latencies: [],
-      validJsonCount: 0,
-      fallbackCount: 0,
-    };
-  }
-}
-
 // ─── Benchmark Engine Factory ───
 
 export interface BenchEngineOptions {
@@ -305,18 +222,6 @@ export function avg(arr: number[]): number {
 
 export function formatMs(ms: number): string {
   return `${Math.round(ms)}ms`;
-}
-
-export function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
-  return `${n}`;
-}
-
-export function formatCost(inputTokens: number, outputTokens: number): string {
-  // gpt-4o-mini pricing: $0.15/1M input, $0.60/1M output
-  const cost = (inputTokens * 0.15 + outputTokens * 0.60) / 1_000_000;
-  return `$${cost.toFixed(4)}`;
 }
 
 export function formatMB(bytes: number): string {
