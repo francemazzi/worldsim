@@ -25,6 +25,11 @@ This is the work towards 2.0, which changes default behaviour. Read
   goes its own way, with its own `runId`, journal, stores and budget. See
   [Trying another future](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#trying-another-future)
   ([#56](https://github.com/francemazzi/worldsim/issues/56)).
+- `compareRuns()` compares two or more recorded runs without Studio: values at each tick, also of your own
+  metrics, the first difference and what it is, and how much replicas differ. It warns about comparisons
+  that are not fair. See
+  [Comparing runs](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#comparing-runs)
+  ([#57](https://github.com/francemazzi/worldsim/issues/57)).
 
 ### Changed
 

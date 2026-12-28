@@ -145,6 +145,39 @@ await branch("by-area", { id: "turns", atTick: 8, rulesPatch: { add: [turnsByAre
 - A journal holds its run from the start, so a branch can have branches, and you can delete a run without touching the others.
 - Two branches that differ show what happened in one case each. With a hosted model they would differ also without your change: run several of each before you call it an effect.
 
+## Comparing runs
+
+`compareRuns` reads two or more journals and puts them side by side, tick by tick. It needs neither Studio nor the program that made them. The first run is the reference:
+
+```ts
+import { compareRuns } from "worldsim";
+
+const comparison = await compareRuns(
+  [
+    { from: "./runs/equal-1", group: "equal" },
+    { from: "./runs/equal-2", group: "equal" },
+    { from: "./runs/area-1", group: "area" },
+    { from: "./runs/area-2", group: "area" },
+  ],
+  {
+    metrics: {
+      stock: ({ entities }) => (entities["canal"]?.["state"] as { quantity: number } | undefined)?.quantity,
+    },
+  },
+);
+for (const { runId, divergence } of comparison.runs) {
+  console.log(runId, divergence?.tick, divergence?.cause.type, divergence?.cause.subject);
+}
+console.log(comparison.metrics["stock"]!.byTick, comparison.groups["area"]?.["stock"], comparison.warnings);
+```
+
+- **`divergence`** is the first tick with something different from the first run, and the first difference in it. Interventions, rules and arrivals come before the answers of models, and those before actions. It is where the runs part, which is not always why.
+- **`metrics`** has a value for each run and tick. Always there: `actions`, `messages`, `toolCalls`, `blockedActions` and `tokens`, added up since the start, and `averageEnergy`. Yours are functions of [the state at a tick](#reading-a-run-tick-by-tick).
+- **`groups`** gives the mean, the sample standard deviation, the minimum and the maximum among the replicas of each group, at the last tick that all the runs have.
+- **`warnings`** tells when the runs have different lengths, models, worlds, agents or versions, when one did not reach its end, and when a group has one run only. A single pair of runs shows a difference, not the effect of your change.
+
+Times and dates of the computer are not compared.
+
 ## Reading a run tick by tick
 
 `JournalReader.ticks()` gives the state of agents and entities, the relationships, the rules and the events at the end of each tick, without running anything:
