@@ -135,4 +135,8 @@ describe("BatchExecutor", () => {
       expect(results[2]!.status).toBe("fulfilled");
     });
   });
+
+  it.each([0, -1, NaN])("refuses a concurrency of %s", (value) => {
+    expect(() => new BatchExecutor(value)).toThrow("maxConcurrentAgents must be a whole number from 1");
+  });
 });

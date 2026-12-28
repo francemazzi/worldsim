@@ -5,6 +5,7 @@ import type { AgentConfig } from "../types/AgentTypes.js";
 import type { LLMAdapter } from "./LLMAdapter.js";
 import { OpenAICompatAdapter } from "./OpenAICompatAdapter.js";
 import { createOpenAIClient } from "./openAIClient.js";
+import { QueuedLLMAdapter } from "./ProviderQueue.js";
 import { ResponseCache } from "./ResponseCache.js";
 
 /** Builds the adapter for one resolved LLM configuration. */
@@ -41,6 +42,7 @@ function configFingerprint(config: LLMConfig): string {
     config.retryInitialDelayMs,
     config.retryMaxDelayMs,
     config.retryBackoffFactor,
+    config.queue?.id,
   ]);
 }
 
@@ -52,6 +54,7 @@ export class LLMAdapterPool {
   // Runtime-private: they hold credentials, which must not show up when the pool is logged.
   readonly #worldConfig: LLMConfig;
   readonly #lightConfig: LLMConfig | undefined;
+  private readonly createAdapter: LLMAdapterFactory;
   private pool: Map<string, LLMAdapter> = new Map();
   private cacheEnabled: boolean;
   private cacheTtl: number;
@@ -62,12 +65,19 @@ export class LLMAdapterPool {
     lightConfig?: LLMConfig,
     cacheEnabled = false,
     cacheTtl = 5,
-    private readonly createAdapter: LLMAdapterFactory = openAICompatFactory(),
+    factory?: LLMAdapterFactory,
   ) {
     this.#worldConfig = worldConfig;
     this.#lightConfig = lightConfig;
     this.cacheEnabled = cacheEnabled;
     this.cacheTtl = cacheTtl;
+    // The default adapter queues each attempt by itself.
+    this.createAdapter = factory
+      ? (config) => {
+          const adapter = factory(config);
+          return config.queue ? new QueuedLLMAdapter(adapter, config.queue) : adapter;
+        }
+      : openAICompatFactory();
   }
 
   /**
@@ -137,6 +147,10 @@ export class LLMAdapterPool {
         headers: agentLlm.headers
           ?? (agentLlm.baseURL == null || agentLlm.baseURL === this.#worldConfig.baseURL
             ? this.#worldConfig.headers
+            : undefined),
+        queue: agentLlm.queue
+          ?? (agentLlm.baseURL == null || agentLlm.baseURL === this.#worldConfig.baseURL
+            ? this.#worldConfig.queue
             : undefined),
       };
     }

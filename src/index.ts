@@ -249,6 +249,8 @@ export type {
 } from "./llm/LLMAdapter.js";
 export { LLMAdapterPool } from "./llm/LLMAdapterPool.js";
 export type { LLMAdapterFactory } from "./llm/LLMAdapterPool.js";
+export { ProviderQueue } from "./llm/ProviderQueue.js";
+export type { ProviderQueueOptions, ReleaseRequest } from "./llm/ProviderQueue.js";
 export { ResponseCache } from "./llm/ResponseCache.js";
 
 // ─── Advanced: Memory & Consolidation ───────────────────────────────
