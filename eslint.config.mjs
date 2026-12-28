@@ -18,6 +18,20 @@ export default [
     },
   },
   {
+    // The engine and what it is made of (ADR 021). They work without anything on the list.
+    files: ["src/**/*.ts"],
+    ignores: ["src/index.ts", "src/{api,cli,economy,scenario,streaming,studio}/**", "src/plugins/built-in/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "/(api|cli|economy|scenario|streaming|studio)/|/built-in/(Asset|Beliefs|Economy|LifeSkills|Movement|Phone|RealWorldTools)Plugin",
+          allowTypeImports: true,
+          message: "The core must not depend on a domain, on Studio or on the command line (ADR 021).",
+        }],
+      }],
+    },
+  },
+  {
     files: ["tests/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },

@@ -70,6 +70,7 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
 - **Dice fall in the same way in every run with the same `seed`**, also the ones of the life skills. Give each repetition of an experiment its own `WorldConfig.seed`. In your plugins use [`worldRandom()` and `worldNow()`](../plugins.md#chance-and-time).
 - **IDs of messages, stimuli, topics, conversations and memories say where they come from**, such as `msg-3-ada-0`, and are the same when a run is repeated. Those of memories start with the `runId`. Do not read a date in them.
 - **The journal has format 2.** It also records embeddings, the tools of MCP servers, what comes from other worlds and interventions, which [a replay](./run-journal.md#repeating-a-run) needs. Read the journals of 1.9 with 1.9.
+- **Rules in PDF files need `npm install pdf-parse`.** It is no longer installed for everyone, because it was almost half of the installation. Rules in JSON files need nothing.
 - `MessageBus`: `getMessages()` returns what the agent has not read, instead of everything published in that tick. The option `onPrivateMessageExpired` is now `onMessageExpired`.
 
 ## Migration checklist
