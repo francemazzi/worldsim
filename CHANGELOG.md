@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Consolidated knowledge reaches the agent's prompt. It was stored, but never loaded for
+  the world being simulated. `BrainMemory.save()` and `saveBatch()` return which writes
+  failed, and the event log gets `memory:write-failed` or `memory:projection-failed`
+  ([#38](https://github.com/francemazzi/worldsim/issues/38)).
 - `getRelationships` returns the strongest relationships first, in a stable order, and
   applies `limit` after sorting, in memory and in Neo4j. A limit used to cut at random. A
   contact with several relationships counts once towards `maxContacts`

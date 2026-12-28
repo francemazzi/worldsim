@@ -21,12 +21,24 @@ export interface RecallOptions {
   recentLimit?: number;
   semanticQuery?: string;
   semanticTopK?: number;
+  /** Knowledge is stored per world: without this none is loaded. */
+  worldId?: string;
   includeKnowledge?: boolean;
 }
 
 export interface RecallResult {
   memories: MemoryEntry[];
   knowledge: ConsolidatedKnowledge[];
+}
+
+/**
+ * Outcome of a write. `primary` errors mean that a memory was not saved in the
+ * memory or persistence store. `projection` errors only leave it out of
+ * semantic search. A slow write is not an error.
+ */
+export interface MemoryWriteResult {
+  primary: unknown[];
+  projection: unknown[];
 }
 
 export class BrainMemory {
@@ -66,71 +78,41 @@ export class BrainMemory {
     }
   }
 
-  async save(entry: MemoryEntry, worldId: string): Promise<void> {
-    const ops: Promise<void>[] = [];
-
-    ops.push(this.memoryStore.save(entry));
-
-    if (this.persistenceStore) {
-      ops.push(
-        this.persistenceStore.saveMemoryEntry({ ...entry, worldId }),
-      );
-    }
-
-    if (this.vectorStore && this.embeddingManager) {
-      const embedding = await this.embeddingManager.embedEntry(entry);
-      ops.push(
-        this.vectorStore.upsert({
-          id: entry.id,
-          agentId: entry.agentId,
-          content: entry.content,
-          embedding,
-          ...(entry.metadata ? { metadata: entry.metadata } : {}),
-          timestamp: entry.timestamp,
-          memoryEntryId: entry.id,
-        }),
-      );
-    }
-
-    await Promise.allSettled(ops);
+  async save(entry: MemoryEntry, worldId: string): Promise<MemoryWriteResult> {
+    return this.saveBatch([entry], worldId);
   }
 
-  async saveBatch(entries: MemoryEntry[], worldId: string): Promise<void> {
-    const ops: Promise<void>[] = [];
+  async saveBatch(entries: MemoryEntry[], worldId: string): Promise<MemoryWriteResult> {
+    const [primary, projection] = await Promise.all([
+      Promise.allSettled([
+        this.memoryStore.saveBatch(entries),
+        this.persistenceStore?.saveMemoryEntries(entries.map((e) => ({ ...e, worldId }))),
+      ]),
+      Promise.allSettled([this.projectToVectors(entries)]),
+    ]);
+    return { primary: errorsOf(primary), projection: errorsOf(projection) };
+  }
 
-    ops.push(this.memoryStore.saveBatch(entries));
-
-    if (this.persistenceStore) {
-      ops.push(
-        this.persistenceStore.saveMemoryEntries(
-          entries.map((e) => ({ ...e, worldId })),
-        ),
-      );
-    }
-
-    if (this.vectorStore && this.embeddingManager) {
-      const embeddings = await this.embeddingManager.embedEntries(entries);
-      ops.push(
-        this.vectorStore.upsertBatch(
-          entries.map((e, i) => ({
-            id: e.id,
-            agentId: e.agentId,
-            content: e.content,
-            embedding: embeddings[i]!,
-            ...(e.metadata ? { metadata: e.metadata } : {}),
-            timestamp: e.timestamp,
-            memoryEntryId: e.id,
-          })),
-        ),
-      );
-    }
-
-    await Promise.allSettled(ops);
+  private async projectToVectors(entries: MemoryEntry[]): Promise<void> {
+    if (!this.vectorStore || !this.embeddingManager) return;
+    const embeddings = await this.embeddingManager.embedEntries(entries);
+    await this.vectorStore.upsertBatch(
+      entries.map((e, i) => ({
+        id: e.id,
+        agentId: e.agentId,
+        content: e.content,
+        embedding: embeddings[i]!,
+        ...(e.metadata ? { metadata: e.metadata } : {}),
+        timestamp: e.timestamp,
+        memoryEntryId: e.id,
+      })),
+    );
   }
 
   async recall(options: RecallOptions): Promise<RecallResult> {
     const {
       agentId,
+      worldId,
       recentLimit = 20,
       semanticQuery,
       semanticTopK = 5,
@@ -174,12 +156,8 @@ export class BrainMemory {
       })();
     }
 
-    if (includeKnowledge && this.persistenceStore) {
-      ops.knowledge = (async () => {
-        // worldId is not available here, so we get all knowledge for agent
-        // The caller should filter by worldId if needed
-        return [];
-      })();
+    if (includeKnowledge && worldId != null && this.persistenceStore) {
+      ops.knowledge = this.persistenceStore.getKnowledge(agentId, worldId);
     }
 
     const [recentMemories, semanticMemories, knowledge] = await Promise.all([
@@ -208,19 +186,11 @@ export class BrainMemory {
     return { memories: merged, knowledge };
   }
 
+  /** `recall` with a world id, which is what loads knowledge. */
   async recallWithWorld(
     options: RecallOptions & { worldId: string },
   ): Promise<RecallResult> {
-    const base = await this.recall(options);
-
-    if (options.includeKnowledge !== false && this.persistenceStore) {
-      base.knowledge = await this.persistenceStore.getKnowledge(
-        options.agentId,
-        options.worldId,
-      );
-    }
-
-    return base;
+    return this.recall(options);
   }
 
   async consolidate(
@@ -276,4 +246,8 @@ export class BrainMemory {
     );
     return snapshot?.state ?? null;
   }
+}
+
+function errorsOf(results: PromiseSettledResult<unknown>[]): unknown[] {
+  return results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
 }

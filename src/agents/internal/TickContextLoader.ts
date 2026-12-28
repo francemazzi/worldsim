@@ -49,8 +49,9 @@ export class TickContextLoader {
    * @param degraded When true, reduces memory/relationship window sizes
    *   and skips semantic recall + knowledge (used during token-budget
    *   degradation or for `llmTier === "light"` agents).
+   * @param worldId The world whose knowledge is loaded.
    */
-  async load(degraded: boolean, currentSituation: string): Promise<TickContext> {
+  async load(degraded: boolean, currentSituation: string, worldId?: string): Promise<TickContext> {
     const memoryLimit = degraded ? 5 : 20;
     const relLimit = degraded ? 3 : 10;
 
@@ -58,6 +59,7 @@ export class TickContextLoader {
       const [recallResult, relationships] = await Promise.all([
         this.deps.brainMemory.recall({
           agentId: this.agentId,
+          ...(worldId != null ? { worldId } : {}),
           recentLimit: memoryLimit,
           semanticQuery: currentSituation,
           semanticTopK: degraded ? 0 : 5,
