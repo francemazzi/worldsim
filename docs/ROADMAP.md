@@ -71,7 +71,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-010 | Seeds, stable IDs, record and replay, run manifest | AUD-010 | ADR 009, RM-004 | L | todo | Replaying a recording gives the same event log with no model calls |
 | RM-011 | Evaluation harness with repeated runs, controls, baselines and assertions | AUD-009, AUD-005, [issue #10](https://github.com/francemazzi/worldsim/issues/10) | ADR 010, RM-005 | L | todo | Reports show intervals; the cross-vendor study balances models across roles; perception has an ablation |
 | RM-012 | Metrics that mean what they say | AUD-006, [issue 52](https://github.com/francemazzi/worldsim/issues/52) | ADR 010, RM-007 | M | done | Links stated by the model and links inferred by the engine are counted apart; a chain of unrelated messages scores low; totals do not depend on what the engine keeps |
-| RM-013 | Working benchmarks with published numbers | AUD-007, [issue 20](https://github.com/francemazzi/worldsim/issues/20) | ADR 010 | M | doing | A tiered table lists agents, ticks, latency, tokens and cost, with mock and real models separate |
+| RM-013 | Working benchmarks with published numbers | AUD-007, [issue 20](https://github.com/francemazzi/worldsim/issues/20), [issue 47](https://github.com/francemazzi/worldsim/issues/47) | ADR 010 | M | done | A tiered table lists agents, ticks, latency, tokens and cost, with mock and real models separate |
 | RM-014 | Attention that skips model calls | AUD-012, [issue 26](https://github.com/francemazzi/worldsim/issues/26) | ADR 011, RM-007 | M | done | Nothing attended means no call; the saving is reported; the default interval for agents with goals is backed by measurements |
 | RM-015 | Integration tests against real stores | AUD-042, [issue 45](https://github.com/francemazzi/worldsim/issues/45) | ADR 015, RM-002 | M | done | Tests import the shipped stores, and a missing service fails the job |
 | RM-016 | Prompt locale packs | AUD-045 | ADR 012 (ships in 2.0) | M | todo | `en` and `it` are complete; no mixed-language prompts |
@@ -113,7 +113,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 |---|---|
 | Simulation loop, agents, plugins, rules, persistence (phase 1) | Shipped. Gaps: RM-004, RM-006, RM-015, RM-037 |
 | Streaming, Studio, CLI (phase 2) | Shipped |
-| Benchmark suite (phase 2) | Shipped, currently not measuring: RM-013 |
+| Benchmark suite (phase 2) | Shipped, measuring again since RM-013 |
 | Evaluation scenarios, scenario loader and runner (phase 3) | Shipped as JSON, without repeated runs: RM-011 |
 | Automated reports (phase 3) | Shipped |
 | Community templates and contributing guide (phase 3) | Shipped |

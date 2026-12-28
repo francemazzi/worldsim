@@ -6,17 +6,55 @@ This document covers the knobs and strategies available in `worldsim` to scale s
 
 ## What has been measured
 
-`npm run bench:report` runs whole worlds on a mock model that answers in 5 ms, with outbound network blocked. It measures the overhead of the engine, not the time or the cost of a real model.
+There are three profiles, because a faster router, a faster engine and a faster model are three different things. Each row changes one thing from the base. All were run on 2026-12-28 on an Apple M4 Max with Node 22 and in-memory stores.
 
-| Scenario | Agents | Active per tick | Average tick | Model calls | Max concurrent |
+### Router only
+
+Finding who hears an utterance and delivering it. No engine and no model. `npm run bench:router -- --repeats=3`
+
+| | Utterances | Hearing checks | Deliveries | p50 each | p95 each |
 |---|---|---|---|---|---|
-| All active, no cap | 100 | 100 | 87 ms | 300 | 100 |
-| All active, cap 20 | 100 | 100 | 79 ms | 300 | 20 |
-| Cap 20, neighborhoods | 100 | 100 | 75 ms | 300 | 20 |
-| Cap 50, neighborhoods, schedules | 500 | about 152 | 206 ms | 456 | 50 |
-| Cap 50, neighborhoods, schedules | 1000 | about 303 | 986 ms | 909 | 50 |
+| base: 1,000 agents in 500 m × 500 m | 2,500 | 191,493 | 72,117 | 0.03–0.04 ms | 0.04–0.06 ms |
+| dense: side ÷ 5 | 2,500 | 2,456,998 | 1,194,678 | 0.27–0.28 ms | 0.67–0.70 ms |
+| sparse: side × 10 | 2,500 | 2,298 | 939 | 0.01–0.02 ms | 0.02 ms |
+| few active: a fifth of the active agents | 500 | 38,089 | 14,475 | 0.03 ms | 0.04 ms |
+| everyone speaks: every turn is speech | 5,000 | 383,573 | 145,284 | 0.03 ms | 0.04 ms |
 
-One run of 3 ticks per row on 2026-12-26, Apple M4 Max, Node 22, in-memory stores. Benchmarks published before 1.7 did not reach the mock model and should be ignored. There are no published results with real models at this scale yet ([roadmap](./ROADMAP.md), RM-013 and RM-038).
+Range over 3 runs. Agents hear at 50 m. The counts are the same at every run and on every machine, and a test fails if the hearing checks grow.
+
+### Engine on a mock model
+
+Whole worlds in perception mode, on a model that answers in 5 ms, with outbound network blocked. It measures the engine, not the time or the cost of a real model. `npm run bench:mock -- --repeats=3`
+
+| | Model calls | Input tokens per call | p50 tick | p95 tick |
+|---|---|---|---|---|
+| base: 200 agents, half active, 500 m × 500 m | 2,055 | 1,322 | 19–20 ms | 22 ms |
+| dense: side ÷ 5 | 2,055 | 1,617 | 28–30 ms | 31–33 ms |
+| sparse: side × 10 | 2,055 | 971 | 19–20 ms | 20–21 ms |
+| few active: a fifth of the active agents | 448 | 1,054 | 8–9 ms | 9–10 ms |
+| everyone speaks: every turn is speech | 2,055 | 1,360 | 22–24 ms | 23–25 ms |
+| long history: 50 past conversations each | 2,055 | 1,667 | 24–25 ms | 26 ms |
+| 15 tools: 15 tools each | 2,055 | 2,260 | 75–80 ms | 92–107 ms |
+| 1,000 agents | 9,862 | 1,575 | 213–222 ms | 244–265 ms |
+
+Range over 3 runs of 20 ticks, at most 50 agents at a time. Half of the turns are speech, except where the row says otherwise. Tokens are estimated at one for every 4 characters. All the agents think at every turn they have: [quiet turns](./perception.md#quiet-turns) are switched off.
+
+### The whole system on a real model
+
+`llama3.1:8b` (Q4_K_M) on a local Ollama on the same machine, chosen with `LLM_BASE_URL` and `LLM_MODEL`: `npm run bench:real -- --max-cost=1 --input-price=0 --output-price=0`
+
+| | Model calls | Tokens in / out | p50 call | p95 call | Accepted decisions |
+|---|---|---|---|---|---|
+| base: 6 agents, 3 ticks, 50 m × 50 m | 18 | 21,475 / 1,713 | 8.4 s | 17.4 s | 16 |
+| few active: each agent has a turn in a fifth of the ticks | 3 | 3,564 / 281 | 2.8 s | 2.9 s | 3 |
+| long history: 50 past conversations each | 18 | 29,845 / 1,886 | 11.3 s | 22.4 s | 18 |
+| 15 tools: 15 tools each | 33 | 85,129 / 1,761 | 17.9 s | 32.4 s | 27 |
+
+One run per row, not repeated, so small differences mean nothing. No request was retried. A local model has no price, so the cost per accepted decision was not measured. These are small worlds: there are no published results with real models at 50 agents or more yet ([roadmap](./ROADMAP.md), RM-038).
+
+The real profile starts only with a spending limit and the prices of the model, in USD for a million tokens. Before each call it counts the most that call can cost, retries included, and stops before going over. With a paid model it also reports the cost per accepted decision.
+
+Each command writes a JSON file to `benchmarks/results` with the profile, version, configuration, hardware and every run. Benchmarks published before 1.7 did not reach the mock model and should be ignored.
 
 ### The report of a long run
 

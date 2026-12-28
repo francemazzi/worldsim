@@ -1,198 +1,75 @@
 /**
- * Standalone benchmark runner.
- * Runs synthetic + optional E2E benchmarks and prints a full report.
+ * Runs one benchmark profile, prints a table and writes a JSON file.
  *
- * Usage:
- *   npx tsx benchmarks/run.ts              # synthetic only
- *   npx tsx benchmarks/run.ts --e2e        # synthetic + E2E (requires .env)
+ *   npx tsx benchmarks/run.ts router
+ *   npx tsx benchmarks/run.ts mock --repeats=3
+ *   npx tsx benchmarks/run.ts real --max-cost=0.10 --input-price=0.15 --output-price=0.60
+ *
+ * The real profile reads OPENAI_API_KEY, LLM_BASE_URL and LLM_MODEL, and starts only with a spending
+ * limit and the prices of the model, in USD for a million tokens.
  */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { resolveLlmEnv } from "../src/llm/resolveLlmEnv.js";
+import { runProfile, type BenchmarkReport, type Profile, type RealModel } from "./profiles.js";
 
-import {
-  createBenchEngine,
-  InstrumentedLLMAdapter,
-  measureOfflineRun,
-  measureRun,
-  formatMs,
-  formatTokens,
-  formatCost,
-  percentile,
-  avg,
-  type BenchEngineOptions,
-} from "./helpers.js";
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    repeats: { type: "string", default: "1" },
+    out: { type: "string", default: fileURLToPath(new URL("results", import.meta.url)) },
+    "max-cost": { type: "string" },
+    "input-price": { type: "string" },
+    "output-price": { type: "string" },
+  },
+});
 
-interface SyntheticResult {
-  scenario: string;
-  agents: number;
-  ticks: number;
-  tickAvgMs: number;
-  actionsPerTick: number;
-  llmCalls: number;
-  maxConcurrent: number;
-  rssDeltaMB: number;
-}
-
-async function runSyntheticScenario(
-  scenario: string,
-  opts: BenchEngineOptions,
-): Promise<SyntheticResult> {
-  const rssBefore = process.memoryUsage().rss;
-  const { engine, llm } = createBenchEngine(opts);
-
-  const { tickTimesMs } = await measureOfflineRun(engine);
-
-  const rssAfter = process.memoryUsage().rss;
-  const events = engine.getEventLog();
-  const actions = events.filter((e) => e.type === "action:executed");
-
+function realModel(): RealModel {
+  const llm = resolveLlmEnv();
+  if (!llm?.apiKey) throw new Error("Set OPENAI_API_KEY. For a local model any value will do.");
+  const [maxCostUsd, inputPriceUsd, outputPriceUsd] = (["max-cost", "input-price", "output-price"] as const).map((name) => {
+    const value = Number(values[name] ?? NaN);
+    if (!(value >= 0)) throw new Error(`The real profile spends money: set --${name}.`);
+    return value;
+  });
   return {
-    scenario,
-    agents: opts.agents,
-    ticks: opts.ticks,
-    tickAvgMs: avg(tickTimesMs),
-    actionsPerTick: Math.round(actions.length / opts.ticks),
-    llmCalls: llm.callCount,
-    maxConcurrent: llm.maxConcurrent,
-    rssDeltaMB: (rssAfter - rssBefore) / 1024 / 1024,
+    baseURL: llm.baseURL, apiKey: llm.apiKey, model: llm.model,
+    maxCostUsd: maxCostUsd!, inputPriceUsd: inputPriceUsd!, outputPriceUsd: outputPriceUsd!,
   };
 }
 
-const SYNTHETIC_SCENARIOS: Array<{ name: string; opts: BenchEngineOptions }> = [
-  {
-    name: "baseline-100",
-    opts: { agents: 100, ticks: 3 },
-  },
-  {
-    name: "capped-100",
-    opts: { agents: 100, ticks: 3, maxConcurrent: 20 },
-  },
-  {
-    name: "neighborhood-100",
-    opts: { agents: 100, ticks: 3, maxConcurrent: 20, neighborhood: true },
-  },
-  {
-    name: "scheduled-500",
-    opts: { agents: 500, ticks: 3, maxConcurrent: 50, neighborhood: true, schedule: true },
-  },
-  {
-    name: "full-1000",
-    opts: { agents: 1000, ticks: 3, maxConcurrent: 50, neighborhood: true, schedule: true },
-  },
-];
-
-function padRight(s: string, len: number): string {
-  return s.length >= len ? s : s + " ".repeat(len - s.length);
+function print(report: BenchmarkReport): void {
+  console.log(`\nProfile: ${report.profile}. ${report.measures}`);
+  console.log(`worldsim ${report.version} | ${report.hardware.cpu} | Node ${report.hardware.node} | ${report.configuration.repeats} per row\n`);
+  console.table(Object.fromEntries(report.runs.flatMap(({ name, results }) => results.map((result, i) => [
+    results.length > 1 ? `${name} #${i + 1}` : name,
+    Object.fromEntries(Object.entries(result).flatMap(([key, value]) =>
+      (typeof value === "object" && value !== null
+        ? Object.entries(value).map(([part, number]) => [`${key} ${part}`, number])
+        : [[key, value]]))),
+  ]))));
 }
-function padLeft(s: string, len: number): string {
-  return s.length >= len ? s : " ".repeat(len - s.length) + s;
-}
-
-function printSyntheticTable(results: SyntheticResult[]): void {
-  console.log("\nSYNTHETIC BENCHMARK (mock LLM, 5ms delay)");
-  console.log("─".repeat(85));
-  console.log(
-    `  ${padRight("Scenario", 20)} ${padLeft("Agents", 7)} ${padLeft("Tick avg", 10)} ${padLeft("Acts/tick", 10)} ${padLeft("LLM calls", 10)} ${padLeft("Max conc", 10)} ${padLeft("RSS Δ", 10)}`,
-  );
-  console.log("─".repeat(85));
-
-  for (const r of results) {
-    console.log(
-      `  ${padRight(r.scenario, 20)} ${padLeft(String(r.agents), 7)} ${padLeft(formatMs(r.tickAvgMs), 10)} ${padLeft(String(r.actionsPerTick), 10)} ${padLeft(String(r.llmCalls), 10)} ${padLeft(String(r.maxConcurrent), 10)} ${padLeft(`+${r.rssDeltaMB.toFixed(1)}MB`, 10)}`,
-    );
-  }
-  console.log("─".repeat(85));
-}
-
-async function runE2E(): Promise<void> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    console.log("\nE2E BENCHMARK: Skipped (no OPENAI_API_KEY in environment)");
-    return;
-  }
-
-  const { OpenAICompatAdapter } = await import("../src/llm/OpenAICompatAdapter.js");
-  const { WorldEngine } = await import("../src/engine/WorldEngine.js");
-  const { InMemoryMemoryStore } = await import("../tests/helpers/InMemoryMemoryStore.js");
-  const { InMemoryGraphStore } = await import("../tests/helpers/InMemoryGraphStore.js");
-
-  const baseURL = process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1";
-  const model = process.env.BENCH_MODEL ?? "gpt-4o-mini";
-
-  console.log(`\nE2E BENCHMARK (${model}, real LLM)`);
-  console.log("─".repeat(85));
-
-  const scenarios = [
-    { name: "small-5", agents: 5, ticks: 3 },
-    { name: "medium-10", agents: 10, ticks: 3 },
-  ];
-
-  for (const s of scenarios) {
-    const realLLM = new OpenAICompatAdapter({ baseURL, apiKey, model });
-    const instrumented = new InstrumentedLLMAdapter(realLLM);
-
-    const engine = new WorldEngine({
-      worldId: `e2e-report-${s.agents}`,
-      maxTicks: s.ticks,
-      tickIntervalMs: 0,
-      maxConcurrentAgents: 5,
-      llm: { baseURL, apiKey, model },
-      adapterFactory: () => instrumented,
-      memoryStore: new InMemoryMemoryStore(),
-      graphStore: new InMemoryGraphStore(),
-    });
-
-    for (let i = 0; i < s.agents; i++) {
-      engine.addAgent({
-        id: `p-${i}`,
-        role: "person",
-        name: `P${i}`,
-        iterationsPerTick: 1,
-        profile: {
-          name: `Persona ${i}`,
-          personality: ["curiosa"],
-          goals: ["conversare"],
-        },
-      });
-    }
-
-    console.log(`  Running ${s.name} (${s.agents} agents, ${s.ticks} ticks)...`);
-    await measureRun(engine);
-
-    const st = instrumented.stats;
-    const totalTokens = st.totalInputTokens + st.totalOutputTokens;
-    console.log(
-      `  ${padRight(s.name, 16)} agents=${s.agents}  tokens=${formatTokens(totalTokens)}  cost=${formatCost(st.totalInputTokens, st.totalOutputTokens)}  avg_lat=${formatMs(avg(st.latencies))}  p95=${formatMs(percentile(st.latencies, 95))}  json_ok=${Math.round((st.validJsonCount / Math.max(1, st.calls)) * 100)}%`,
-    );
-  }
-
-  console.log("─".repeat(85));
-}
-
-// ─── Main ───
 
 async function main(): Promise<void> {
-  console.log("╔══════════════════════════════════════╗");
-  console.log("║    WorldSim Benchmark Report         ║");
-  console.log("╚══════════════════════════════════════╝");
-
-  // Synthetic
-  const results: SyntheticResult[] = [];
-  for (const s of SYNTHETIC_SCENARIOS) {
-    process.stdout.write(`  Running ${s.name}...`);
-    const result = await runSyntheticScenario(s.name, s.opts);
-    results.push(result);
-    console.log(` done (${formatMs(result.tickAvgMs)}/tick)`);
+  const profile = positionals[0] as Profile;
+  if (!["router", "mock", "real"].includes(profile)) {
+    console.error("Usage: npx tsx benchmarks/run.ts <router|mock|real> [--repeats=3] [--out=folder]");
+    process.exit(1);
   }
-  printSyntheticTable(results);
-
-  // E2E (optional)
-  if (process.argv.includes("--e2e")) {
-    await runE2E();
-  } else {
-    console.log("\nE2E BENCHMARK: Skipped (pass --e2e to enable)");
-  }
+  const report = await runProfile(profile, {
+    repeats: Number(values.repeats),
+    real: profile === "real" ? realModel() : undefined,
+  });
+  print(report);
+  mkdirSync(values.out, { recursive: true });
+  const file = join(values.out, `${profile}.json`);
+  writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
+  console.log(`\nWritten to ${file}`);
 }
 
 main().catch((error: unknown) => {
-  console.error(error);
+  console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });
