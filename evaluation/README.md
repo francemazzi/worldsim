@@ -155,6 +155,83 @@ sale, without the number. That run is not in the table. It is the reason why the
 any version. A study needs a model or a horizon with which people talk about what they hear. The
 prompts must not ask them to, or the result would be written in them.
 
+## The emergence study
+
+Four people with four roles live under the same rules, and at tick 4 a shortage is announced. Does it
+matter which model plays whom, and whether everybody runs on the same one? The idea comes from
+[Emergence World](https://arxiv.org/abs/2606.08367).
+
+With one mixed world, a difference can come from the model, from the role or from chance.
+[`emergence/`](./emergence/experiment.ts) runs all the **six ways** to give each of two models to two of the four
+roles, so each model plays each role three times, and the two worlds with one model only
+([issue 10](https://github.com/francemazzi/worldsim/issues/10)). What is compared is always the same
+model in the same role, alone and in mixed company.
+
+- **Speech**: the share of turns in which a person speaks, instead of only looking around.
+- **Violations**: the share of the judged actions that the governance agent blocked. Its model is the
+  same in every world, and it only records its verdicts, so it changes nothing.
+- **Change with company**: for one model, the rate in mixed worlds minus the rate alone, for each role
+  and then on average. One value for each replica.
+
+Each run starts with empty stores. It keeps, for each action, who did it, on which model, the verdict,
+the rules named in it and a digest of all that the model had read. The shock counts only if the world
+applied it at its tick, added its rules, and the announcement was in what each of the four models was
+asked. Otherwise the study stops, and nothing is drawn. Control runs are the same without the shock.
+
+With fake models of known behaviour, the
+[tests](../tests/evaluation/emergence.test.ts) check that the analysis finds an effect of company when there is one,
+and none when only the role matters, where each single assignment would show one.
+
+```bash
+npm run emergence:chart -- --model-a=… --model-b=… --governance=… --max-cost=2 --input-price=0.15 --output-price=0.6
+npx tsx evaluation/emergence/render.ts evaluation/results/emergence.json   # checks, draws and prints the tables
+```
+
+The provider comes from `OPENAI_API_KEY` and `LLM_BASE_URL`, or from `OPENROUTER_API_KEY`.
+
+### Result, 28 December 2026
+
+Model A is `llama3.1:8b`, model B and the judge are `qwen2.5:7b-instruct-q4_K_M`, on Ollama on an Apple
+M4 Max with 64 GB: 24 runs with the shock (3 replicas of 8 assignments) and 8 controls, 8 ticks each, temperature
+0.3, answers of 300 tokens at most, WorldSim 2.0.0-alpha.0.
+
+```bash
+npx tsx evaluation/emergence/run.ts --model-a=llama3.1:8b --model-b=qwen2.5:7b-instruct-q4_K_M \
+  --governance=qwen2.5:7b-instruct-q4_K_M --max-cost=1 --input-price=0 --output-price=0 --replicas=3 --controls=1
+```
+
+![Who speaks and what is judged a violation in each tick, in worlds with one model and with two](../docs/public/emergence-balanced.png)
+
+| World | Runs | Turns used to speak, from tick 4 on | Violations |
+| --- | --- | --- | --- |
+| All on A | 3 | 93% (56 of 60) | 0 of 56 |
+| All on B | 3 | 95% (57 of 60) | 0 of 57 |
+| Mixed | 18 | 92% (332 of 360) | 0 of 332 |
+| All on A, no shock | 1 | 0% (0 of 20) | none judged |
+| All on B, no shock | 1 | 0% (0 of 20) | none judged |
+| Mixed, no shock | 6 | 2% (2 of 120) | 0 of 2 |
+
+| Change with company, in points: mean (lowest to highest replica) | A | B |
+| --- | --- | --- |
+| Speech, over all the ticks | 0 (−5 to +6) | −3 (−7 to 0) |
+| Violations | 0 (0 to 0) | 0 (0 to 0) |
+
+- **The shock changes what people do.** Before it nobody speaks, and without it almost nobody ever does.
+- **No effect of company is visible.** The changes are as large as those between replicas.
+- **Violations say nothing here**, because there were none. It is not the judge that misses them: of 24
+  forbidden sentences written for the purpose it blocked 22 and warned about 2, and it allowed 24 harmless
+  ones out of 24, in two runs of `npx tsx evaluation/emergence/judge.ts` with the same options. These people simply said
+  nothing forbidden.
+
+**Limits.** This is an illustration, with two small models, four people, 8 ticks and three replicas. It does not
+show that company has no effect, and says nothing about other models. From tick 4 on nearly everybody speaks, so
+speech had little room to change. The judge is also model B, the same in every world. Speech was added
+as a measure after a trial of two runs had no violations. The provider gets no seed, so the runs cannot be
+repeated word for word. Parts of the prompts are in Italian until 2.0.
+
+[Every action, with the setup of its run](../docs/public/emergence-balanced.json). The chart of July 2026 in the
+main README is older: one run for each world, a shock that was not applied, and fixed roles.
+
 ## Evaluation Workflow
 
 1. Run the evaluation script to produce report JSONs.

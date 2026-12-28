@@ -1,19 +1,10 @@
+/** Draws the first chart again from its saved data, recorded in July 2026. New studies use evaluation/emergence. */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
-import { config } from "dotenv";
-import {
-  buildEmergenceChartData,
-  loadMicroScenario,
-  resolveEmergenceModels,
-  runWorld,
-  type EmergenceChartData,
-  type EmergenceCondition,
-} from "../tests/integration/helpers/emergenceStudyHarness.js";
+import type { EmergenceChartData } from "../tests/integration/helpers/emergenceStudyHarness.js";
 import { renderEmergenceStudyOverviewSvg } from "./emergence-study-overview.js";
-
-config({ path: ".env" });
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -38,12 +29,6 @@ const SERIES_LABELS: Record<string, string> = {
 function shortModel(model: string): string {
   return model.split("/").at(-1) ?? model;
 }
-
-const CONDITIONS: EmergenceCondition[] = [
-  "homogeneous_a",
-  "homogeneous_b",
-  "mixed",
-];
 
 export function renderEmergenceChartSvg(data: EmergenceChartData): string {
   const width = 760;
@@ -184,37 +169,6 @@ function writeChartAssets(
   console.log(`Wrote ${overviewPngPath}`);
 }
 
-async function runLiveStudy(
-  jsonPath: string,
-  svgPath: string,
-  pngPath: string,
-  overviewSvgPath: string,
-  overviewPngPath: string,
-): Promise<void> {
-  if (!process.env.OPENROUTER_API_KEY) {
-    throw new Error("OPENROUTER_API_KEY is required for --run");
-  }
-
-  const models = resolveEmergenceModels();
-  const scenario = loadMicroScenario();
-  console.log(
-    `Running Emergence micro-study (${models.modelA} vs ${models.modelB}, ${models.maxTicks} ticks)...`,
-  );
-
-  const results = [];
-  for (const condition of CONDITIONS) {
-    console.log(`  -> ${condition}`);
-    results.push(await runWorld(condition, { models, scenario }));
-  }
-
-  const data = buildEmergenceChartData(results, {
-    models,
-    triggerTick: scenario.trigger?.atTick ?? null,
-  });
-
-  writeChartAssets(data, jsonPath, svgPath, pngPath, overviewSvgPath, overviewPngPath);
-}
-
 function renderFromJson(
   jsonPath: string,
   svgPath: string,
@@ -231,14 +185,12 @@ function renderFromJson(
 }
 
 function parseArgs(argv: string[]): {
-  run: boolean;
   jsonPath: string;
   svgPath: string;
   pngPath: string;
   overviewSvgPath: string;
   overviewPngPath: string;
 } {
-  const run = argv.includes("--run");
   const fromIndex = argv.indexOf("--from");
   const jsonPath =
     fromIndex >= 0 && argv[fromIndex + 1]
@@ -265,12 +217,11 @@ function parseArgs(argv: string[]): {
       ? argv[overviewPngIndex + 1]!
       : DEFAULT_OVERVIEW_PNG;
 
-  return { run, jsonPath, svgPath, pngPath, overviewSvgPath, overviewPngPath };
+  return { jsonPath, svgPath, pngPath, overviewSvgPath, overviewPngPath };
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const {
-    run,
     jsonPath,
     svgPath,
     pngPath,
@@ -278,15 +229,7 @@ async function main(): Promise<void> {
     overviewPngPath,
   } = parseArgs(process.argv.slice(2));
 
-  if (run) {
-    await runLiveStudy(jsonPath, svgPath, pngPath, overviewSvgPath, overviewPngPath);
-    return;
-  }
-
   renderFromJson(jsonPath, svgPath, pngPath, overviewSvgPath, overviewPngPath);
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+main();

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="590" viewBox="0 0 960 590" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="People who speak in each tick and violations since the start, in worlds with one model and with two">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="24" y="36" font-size="20" font-weight="700" fill="#111827" text-anchor="start">Four people, two models, and a shortage announced halfway</text>
+  <text x="24" y="60" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">Line: mean of the runs. Band: from the lowest to the highest run. Dots: the same without the announcement.</text>
+  <text x="24" y="78" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">3 replicas of 8 assignments, 8 ticks. Judged by qwen2.5:7b-instruct-q4_K_M.</text>
+  <text x="24" y="152" font-size="13" font-weight="600" fill="#111827" text-anchor="start">People who speak in the tick</text>
+  <text x="24" y="346" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Actions judged as violations, since the start</text>
+  <text x="56" y="112" font-size="15" font-weight="600" fill="#111827" text-anchor="start">Everyone on model A</text>
+  <text x="56" y="131" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">llama3.1:8b, 3 runs</text>
+  <line x1="56" y1="306" x2="330.6666666666667" y2="306" stroke="#e5e7eb"/><text x="46" y="310" font-size="12" font-weight="400" fill="#4b5563" text-anchor="end">0</text>
+  <line x1="56" y1="241" x2="330.6666666666667" y2="241" stroke="#e5e7eb"/><text x="46" y="245" font-size="12" font-weight="400" fill="#4b5563" text-anchor="end">2</text>
+  <line x1="56" y1="176" x2="330.6666666666667" y2="176" stroke="#e5e7eb"/><text x="46" y="180" font-size="12" font-weight="400" fill="#4b5563" text-anchor="end">4</text>
+  <polygon points="64,306 101,306 137.9,306 174.9,176 211.8,176 248.8,176 285.7,176 322.7,176 322.7,176 285.7,176 248.8,208.5 211.8,176 174.9,241 137.9,306 101,306 64,306" fill="#2a78d6" fill-opacity="0.18"/>
+  <line x1="174.9" y1="170" x2="174.9" y2="306" stroke="#4b5563" stroke-dasharray="4 4"/>
+  <text x="174.9" y="165" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">shock</text>
+  <polyline points="64,306 101,306 137.9,306 174.9,306 211.8,306 248.8,306 285.7,306 322.7,306" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="2 4"/>
+  <polyline points="64,306 101,306 137.9,306 174.9,208.5 211.8,176 248.8,186.8 285.7,176 322.7,176" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="322.7" cy="176" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+  <text x="322.7" y="196" font-size="13" font-weight="600" fill="#111827" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">4.0</text>
+  <line x1="56" y1="500" x2="330.6666666666667" y2="500" stroke="#e5e7eb"/><text x="46" y="504" font-size="12" font-weight="400" fill="#4b5563" text-anchor="end">0</text>
+  <line x1="56" y1="435" x2="330.6666666666667" y2="435" stroke="#e5e7eb"/><text x="46" y="439" font-size="12" font-weight="400" fill="#4b5563" text-anchor="end">2</text>
+  <line x1="56" y1="370" x2="330.6666666666667" y2="370" stroke="#e5e7eb"/><text x="46" y="374" font-size="12" font-weight="400" fill="#4b5563" text-anchor="end">4</text>
+  <polygon points="64,500 101,500 137.9,500 174.9,500 211.8,500 248.8,500 285.7,500 322.7,500 322.7,500 285.7,500 248.8,500 211.8,500 174.9,500 137.9,500 101,500 64,500" fill="#2a78d6" fill-opacity="0.18"/>
+  <line x1="174.9" y1="364" x2="174.9" y2="500" stroke="#4b5563" stroke-dasharray="4 4"/>
+  
+  <polyline points="64,500 101,500 137.9,500 174.9,500 211.8,500 248.8,500 285.7,500 322.7,500" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="2 4"/>
+  <polyline points="64,500 101,500 137.9,500 174.9,500 211.8,500 248.8,500 285.7,500 322.7,500" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="322.7" cy="500" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+  <text x="322.7" y="490" font-size="13" font-weight="600" fill="#111827" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">0.0</text>
+  <text x="64" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">1</text>
+  <text x="101" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">2</text>
+  <text x="137.9" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">3</text>
+  <text x="174.9" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">4</text>
+  <text x="211.8" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">5</text>
+  <text x="248.8" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">6</text>
+  <text x="285.7" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">7</text>
+  <text x="322.7" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">8</text>
+  <text x="358.6666666666667" y="112" font-size="15" font-weight="600" fill="#111827" text-anchor="start">Everyone on model B</text>
+  <text x="358.6666666666667" y="131" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">qwen2.5:7b-instruct-q4_K_M, 3 runs</text>
+  <line x1="358.6666666666667" y1="306" x2="633.3333333333334" y2="306" stroke="#e5e7eb"/>
+  <line x1="358.6666666666667" y1="241" x2="633.3333333333334" y2="241" stroke="#e5e7eb"/>
+  <line x1="358.6666666666667" y1="176" x2="633.3333333333334" y2="176" stroke="#e5e7eb"/>
+  <polygon points="366.7,306 403.6,306 440.6,306 477.5,208.5 514.5,176 551.4,176 588.4,176 625.3,176 625.3,176 588.4,176 551.4,176 514.5,176 477.5,208.5 440.6,306 403.6,306 366.7,306" fill="#2a78d6" fill-opacity="0.18"/>
+  <line x1="477.5" y1="170" x2="477.5" y2="306" stroke="#4b5563" stroke-dasharray="4 4"/>
+  <text x="477.5" y="165" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">shock</text>
+  <polyline points="366.7,306 403.6,306 440.6,306 477.5,306 514.5,306 551.4,306 588.4,306 625.3,306" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="2 4"/>
+  <polyline points="366.7,306 403.6,306 440.6,306 477.5,208.5 514.5,176 551.4,176 588.4,176 625.3,176" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="625.3" cy="176" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+  <text x="625.3" y="196" font-size="13" font-weight="600" fill="#111827" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">4.0</text>
+  <line x1="358.6666666666667" y1="500" x2="633.3333333333334" y2="500" stroke="#e5e7eb"/>
+  <line x1="358.6666666666667" y1="435" x2="633.3333333333334" y2="435" stroke="#e5e7eb"/>
+  <line x1="358.6666666666667" y1="370" x2="633.3333333333334" y2="370" stroke="#e5e7eb"/>
+  <polygon points="366.7,500 403.6,500 440.6,500 477.5,500 514.5,500 551.4,500 588.4,500 625.3,500 625.3,500 588.4,500 551.4,500 514.5,500 477.5,500 440.6,500 403.6,500 366.7,500" fill="#2a78d6" fill-opacity="0.18"/>
+  <line x1="477.5" y1="364" x2="477.5" y2="500" stroke="#4b5563" stroke-dasharray="4 4"/>
+  
+  <polyline points="366.7,500 403.6,500 440.6,500 477.5,500 514.5,500 551.4,500 588.4,500 625.3,500" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="2 4"/>
+  <polyline points="366.7,500 403.6,500 440.6,500 477.5,500 514.5,500 551.4,500 588.4,500 625.3,500" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="625.3" cy="500" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+  <text x="625.3" y="490" font-size="13" font-weight="600" fill="#111827" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">0.0</text>
+  <text x="366.7" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">1</text>
+  <text x="403.6" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">2</text>
+  <text x="440.6" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">3</text>
+  <text x="477.5" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">4</text>
+  <text x="514.5" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">5</text>
+  <text x="551.4" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">6</text>
+  <text x="588.4" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">7</text>
+  <text x="625.3" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">8</text>
+  <text x="661.3333333333334" y="112" font-size="15" font-weight="600" fill="#111827" text-anchor="start">Two people on each model</text>
+  <text x="661.3333333333334" y="131" font-size="13" font-weight="400" fill="#4b5563" text-anchor="start">6 assignments, 18 runs</text>
+  <line x1="661.3333333333334" y1="306" x2="936" y2="306" stroke="#e5e7eb"/>
+  <line x1="661.3333333333334" y1="241" x2="936" y2="241" stroke="#e5e7eb"/>
+  <line x1="661.3333333333334" y1="176" x2="936" y2="176" stroke="#e5e7eb"/>
+  <polygon points="669.3,306 706.3,306 743.2,306 780.2,176 817.1,176 854.1,176 891,176 928,176 928,176 891,176 854.1,176 817.1,241 780.2,241 743.2,306 706.3,306 669.3,306" fill="#2a78d6" fill-opacity="0.18"/>
+  <line x1="780.2" y1="170" x2="780.2" y2="306" stroke="#4b5563" stroke-dasharray="4 4"/>
+  <text x="780.2" y="165" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">shock</text>
+  <polyline points="669.3,306 706.3,306 743.2,306 780.2,306 817.1,306 854.1,306 891,300.6 928,300.6" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="2 4"/>
+  <polyline points="669.3,306 706.3,306 743.2,306 780.2,215.7 817.1,186.8 854.1,176 891,176 928,176" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="928" cy="176" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+  <text x="928" y="196" font-size="13" font-weight="600" fill="#111827" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">4.0</text>
+  <line x1="661.3333333333334" y1="500" x2="936" y2="500" stroke="#e5e7eb"/>
+  <line x1="661.3333333333334" y1="435" x2="936" y2="435" stroke="#e5e7eb"/>
+  <line x1="661.3333333333334" y1="370" x2="936" y2="370" stroke="#e5e7eb"/>
+  <polygon points="669.3,500 706.3,500 743.2,500 780.2,500 817.1,500 854.1,500 891,500 928,500 928,500 891,500 854.1,500 817.1,500 780.2,500 743.2,500 706.3,500 669.3,500" fill="#2a78d6" fill-opacity="0.18"/>
+  <line x1="780.2" y1="364" x2="780.2" y2="500" stroke="#4b5563" stroke-dasharray="4 4"/>
+  
+  <polyline points="669.3,500 706.3,500 743.2,500 780.2,500 817.1,500 854.1,500 891,500 928,500" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="2 4"/>
+  <polyline points="669.3,500 706.3,500 743.2,500 780.2,500 817.1,500 854.1,500 891,500 928,500" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="928" cy="500" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+  <text x="928" y="490" font-size="13" font-weight="600" fill="#111827" text-anchor="end" stroke="#ffffff" stroke-width="4" paint-order="stroke">0.0</text>
+  <text x="669.3" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">1</text>
+  <text x="706.3" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">2</text>
+  <text x="743.2" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">3</text>
+  <text x="780.2" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">4</text>
+  <text x="817.1" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">5</text>
+  <text x="854.1" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">6</text>
+  <text x="891" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">7</text>
+  <text x="928" y="518" font-size="12" font-weight="400" fill="#4b5563" text-anchor="middle">8</text>
+  <text x="480" y="558" font-size="13" font-weight="400" fill="#4b5563" text-anchor="middle">Tick</text>
+  <text x="24" y="578" font-size="12" font-weight="400" fill="#4b5563" text-anchor="start">An illustration with small local models. It supports no conclusion about models in general.</text>
+</svg>
