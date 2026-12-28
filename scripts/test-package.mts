@@ -1,6 +1,7 @@
 /**
  * Installs the packed library in empty projects and uses it as a consumer would: without any
- * optional driver, and with each driver on its own.
+ * optional driver, and with each driver on its own. Dependencies are the newest ones that
+ * package.json allows, as for a new user, not the ones in the lockfile.
  *
  * Run `npm run build` first. Needs the npm registry.
  */
@@ -51,19 +52,31 @@ for (const name of ${JSON.stringify(Object.keys(FEATURES))}) {
     outcomes[name] = error.message;
   }
 }
-const world = new core.WorldEngine({ worldId: "consumer", llm: { baseURL: "http://127.0.0.1", apiKey: "none", model: "none" } });
-console.log(JSON.stringify({ status: world.getStatus(), federation: typeof federation.FederationBus, outcomes }));
-process.exit(0); // Drivers may already be trying to connect.
+const chat = async () => ({ content: JSON.stringify({ actionType: "speak", content: "Good morning" }) });
+const world = new core.WorldEngine({
+  worldId: "consumer",
+  maxTicks: 1,
+  llm: { baseURL: "http://127.0.0.1", apiKey: "none", model: "none" },
+  adapterFactory: () => ({ chat, chatWithTools: chat }),
+});
+const said = [];
+world.use({ name: "listener", version: "1.0.0", async onAgentAction(action) { said.push(action.payload); return action; } });
+world.addAgent({ id: "ada", role: "person", name: "Ada", iterationsPerTick: 1 });
+world.start().then(() => {
+  console.log(JSON.stringify({ said, federation: typeof federation.FederationBus, outcomes }));
+  process.exit(0); // Drivers may already be trying to connect.
+});
 `;
 }
 
 async function checkRuntime(project: string, installed: string[]): Promise<void> {
   for (const file of ["consumer.mjs", "consumer.cjs"]) {
     const result = JSON.parse((await run(project, "node", [file])).trim().split("\n").at(-1)!) as {
-      status: string;
+      said: unknown[];
       federation: string;
       outcomes: Record<string, string>;
     };
+    assert.deepEqual(result.said, ["Good morning"], `${file}: the action of the agent was lost`);
     assert.equal(result.federation, "function", `${file}: worldsim/federation did not load`);
     for (const [feature, needs] of Object.entries(FEATURES)) {
       const missing = needs.find((name) => !installed.includes(name));
