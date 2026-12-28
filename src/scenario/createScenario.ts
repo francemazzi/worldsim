@@ -28,6 +28,8 @@ export interface CreateScenarioOptions {
   engine?: Partial<Omit<WorldConfig, "memoryStore" | "graphStore">> | undefined;
   /** Fetch the current weather even if the scenario has a recording. Default: false. */
   liveData?: boolean | undefined;
+  /** Print every action. Default: true. */
+  log?: boolean | undefined;
 }
 
 /** Builds the world of a plan. Add your own plugins to the engine, then call `engine.start()`. */
@@ -57,7 +59,7 @@ export function createScenario(
   // Copied, because interventions change the state of entities and a plan can be run again.
   for (const entity of plan.entities) engine.addEntity({ ...entity });
 
-  engine.use(ConsoleLoggerPlugin);
+  if (options.log ?? true) engine.use(ConsoleLoggerPlugin);
   for (const plugin of plan.plugins) {
     switch (plugin.name) {
       case "relationships": {

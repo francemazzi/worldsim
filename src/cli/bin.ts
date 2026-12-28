@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { StudioServer } from "../studio/StudioServer.js";
+import { runOfflineDemo } from "./offlineDemo.js";
 import { runScenarioFile } from "./runScenarioFile.js";
 import { ServerAccessError } from "../security/ServerAccess.js";
 import { dashboardUrl, openBrowser } from "../studio/openBrowser.js";
@@ -25,10 +26,12 @@ Options:
   --base-url <string>     LLM base URL (default: https://api.openai.com/v1)
   --no-open               Don't auto-open browser
   --headless              No Studio: print the summary and exit (demo, run)
+  --offline               A smaller demo with scripted replies: no key, no network (demo)
   --live-data             Current weather instead of the recorded one (demo, run)
   --help, -h              Show this help message
 
 Usage:
+  npx worldsim demo --offline                    # See who hears a notice, without a model
   npx worldsim demo                              # Run the Villaggio del Sole demo
   npx worldsim demo --model gpt-4o              # Use a specific model
   npx worldsim run my-scenario/scenario.json     # Run your own scenario
@@ -57,6 +60,7 @@ async function main(): Promise<void> {
       open: { type: "boolean", default: true },
       "no-open": { type: "boolean", default: false },
       headless: { type: "boolean", default: false },
+      offline: { type: "boolean", default: false },
       "live-data": { type: "boolean", default: false },
       help: { type: "boolean", short: "h" },
     },
@@ -85,6 +89,17 @@ async function main(): Promise<void> {
 }
 
 async function runDemo(values: Record<string, unknown>): Promise<void> {
+  if (values.offline) {
+    const scenario = findExample("village-well");
+    await runOfflineDemo(scenario);
+    console.log(`  The same village with a real model:\n  OPENAI_API_KEY=... npx worldsim run "${scenario}"\n`);
+    return;
+  }
+  await runScenario(findExample("community-demo"), values);
+}
+
+/** The scenario file of an example that ships with the package. */
+function findExample(name: string): string {
   let currentDir: string;
   try {
     currentDir = typeof __dirname !== "undefined" ? __dirname : dirname(fileURLToPath(import.meta.url));
@@ -94,17 +109,17 @@ async function runDemo(values: Record<string, unknown>): Promise<void> {
 
   // Try multiple paths for the scenario (dev vs npm install)
   const scenarioPaths = [
-    join(currentDir, "..", "..", "examples", "community-demo", "scenario.json"),
-    join(currentDir, "..", "examples", "community-demo", "scenario.json"),
-    join(process.cwd(), "examples", "community-demo", "scenario.json"),
+    join(currentDir, "..", "..", "examples", name, "scenario.json"),
+    join(currentDir, "..", "examples", name, "scenario.json"),
+    join(process.cwd(), "examples", name, "scenario.json"),
   ];
   const scenarioPath = scenarioPaths.find((path) => existsSync(path));
   if (!scenarioPath) {
-    console.error("Error: Could not find the community-demo scenario.");
+    console.error(`Error: Could not find the ${name} scenario.`);
     console.error("Searched:", scenarioPaths.join(", "));
     process.exit(1);
   }
-  await runScenario(scenarioPath, values);
+  return scenarioPath;
 }
 
 async function runScenario(path: string | undefined, values: Record<string, unknown>): Promise<void> {

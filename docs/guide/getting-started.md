@@ -1,5 +1,13 @@
 # Quick Start
 
+## See it without a model
+
+```bash
+npx worldsim demo --offline
+```
+
+No API key, no network and no cost. Four villagers draw water from the same well, and the mayor reads a notice on the square. The output says who heard it, who was told by a neighbour and whose decision changed. The replies are scripted, but the engine decides who hears what, as in any other world. The last line is the command that runs the same village with a real model.
+
 ## Run the demo
 
 ```bash

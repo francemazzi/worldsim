@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `npx worldsim demo --offline`: a small village with scripted replies, without a key or network. It
+  shows who heard an announcement and whose decision changed
+  ([#68](https://github.com/francemazzi/worldsim/issues/68)).
 - `FiniteResourcesPlugin`: an affordance with `consumes` takes units from the `quantity` of its
   entity through the `use_entity` tool. An empty well quenches no thirst, and neither does
   describing a drink from it ([#49](https://github.com/francemazzi/worldsim/issues/49)).
