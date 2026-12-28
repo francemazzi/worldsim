@@ -47,6 +47,7 @@ import type { AgentConfig, AgentStatus } from "../types/AgentTypes.js";
 import type { WorldSimPlugin } from "../types/PluginTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
 import type { WorldIntervention } from "../types/InterventionTypes.js";
+import { checkStoreScopes } from "./internal/checkStoreScopes.js";
 import type { BaseAgent } from "../agents/BaseAgent.js";
 import type { ConsolidationResult } from "../types/ConsolidationTypes.js";
 import type { TokenUsage } from "../types/ScheduleTypes.js";
@@ -88,11 +89,13 @@ export class WorldEngine {
     if (checks?.length && mode !== "enforce") {
       throw new Error('WorldConfig.governance.checks need governance.mode "enforce".');
     }
+    const worldId = config.worldId ?? randomUUID();
+    checkStoreScopes(config, worldId);
     this.runtime = {
       status: "idle",
       pluginsStarted: false,
       config,
-      context: createWorldContext(config.worldId ?? randomUUID()),
+      context: createWorldContext(worldId),
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline, {
         privateMessageTtlTicks: config.messageRouting?.privateMessageTtlTicks,

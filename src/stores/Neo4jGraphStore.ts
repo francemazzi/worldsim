@@ -1,5 +1,7 @@
-import type { Driver, Record as Neo4jRecord } from "neo4j-driver";
+import type { Driver, QueryResult, Record as Neo4jRecord, Session } from "neo4j-driver";
 import { loadOptionalDriver } from "./optionalDriver.js";
+import { requireScope, scopeKey, viewOf } from "./scope.js";
+import type { ScopedStore, StoreScope, UnscopedData } from "../types/StoreScope.js";
 import type {
   GraphStore,
   Relationship,
@@ -26,7 +28,8 @@ function toRelationship(record: Neo4jRecord): Relationship {
   };
 }
 
-export class Neo4jGraphStore implements GraphStore {
+export class Neo4jGraphStore implements GraphStore, ScopedStore {
+  readonly scope: StoreScope | undefined = undefined;
   private readonly neo4j: typeof import("neo4j-driver");
   private driver: Driver;
 
@@ -39,13 +42,29 @@ export class Neo4jGraphStore implements GraphStore {
     this.driver = this.neo4j.driver(uri, this.neo4j.auth.basic(user, password));
   }
 
+  /** A view of the same database that holds only the relationships of one world, or of one run of it. */
+  scoped(scope: StoreScope): Neo4jGraphStore {
+    return viewOf(this, scope);
+  }
+
+  /** Label and properties of an agent. The ones with a scope have a label of their own. */
+  private agent(id?: string): string {
+    if (!this.scope) return id ? `:Agent {id: ${id}}` : ":Agent";
+    return `:ScopedAgent {${id ? `id: ${id}, ` : ""}scope: $scope}`;
+  }
+
+  private run(session: Session, query: string, params: Record<string, unknown>): Promise<QueryResult> {
+    return session.run(query, this.scope ? { ...params, scope: scopeKey(this.scope) } : params);
+  }
+
   async addRelationship(rel: Relationship): Promise<void> {
     const session = this.driver.session();
     try {
-      await session.run(
+      await this.run(
+        session,
         `
-        MERGE (a:Agent {id: $from})
-        MERGE (b:Agent {id: $to})
+        MERGE (a${this.agent("$from")})
+        MERGE (b${this.agent("$to")})
         CREATE (a)-[r:RELATES {type: $type, strength: $strength, since: $since, lastInteraction: $lastInteraction, lastDecay: $lastDecay, metadata: $metadata}]->(b)
         `,
         {
@@ -96,9 +115,10 @@ export class Neo4jGraphStore implements GraphStore {
 
       if (setClauses.length === 0) return;
 
-      await session.run(
+      await this.run(
+        session,
         `
-        MATCH (a:Agent {id: $from})-[r:RELATES {type: $type}]->(b:Agent {id: $to})
+        MATCH (a${this.agent("$from")})-[r:RELATES {type: $type}]->(b${this.agent("$to")})
         SET ${setClauses.join(", ")}
         `,
         params,
@@ -111,9 +131,10 @@ export class Neo4jGraphStore implements GraphStore {
   async getRelationships(query: GraphQuery): Promise<Relationship[]> {
     const session = this.driver.session();
     try {
-      const result = await session.run(
+      const result = await this.run(
+        session,
         `
-        MATCH (:Agent {id: $agentId})-[r:RELATES]-(:Agent)
+        MATCH (${this.agent("$agentId")})-[r:RELATES]-(${this.agent()})
         WITH DISTINCT r, startNode(r).id AS fromId, endNode(r).id AS toId
         WHERE ($types IS NULL OR r.type IN $types)
           AND ($minStrength IS NULL OR r.strength >= $minStrength)
@@ -141,9 +162,10 @@ export class Neo4jGraphStore implements GraphStore {
   ): Promise<Relationship | null> {
     const session = this.driver.session();
     try {
-      const result = await session.run(
+      const result = await this.run(
+        session,
         `
-        MATCH (a:Agent {id: $from})-[r:RELATES {type: $type}]->(b:Agent {id: $to})
+        MATCH (a${this.agent("$from")})-[r:RELATES {type: $type}]->(b${this.agent("$to")})
         RETURN r, a.id AS fromId, b.id AS toId
         LIMIT 1
         `,
@@ -165,9 +187,10 @@ export class Neo4jGraphStore implements GraphStore {
   ): Promise<void> {
     const session = this.driver.session();
     try {
-      await session.run(
+      await this.run(
+        session,
         `
-        MATCH (a:Agent {id: $from})-[r:RELATES {type: $type}]->(b:Agent {id: $to})
+        MATCH (a${this.agent("$from")})-[r:RELATES {type: $type}]->(b${this.agent("$to")})
         DELETE r
         `,
         { from, to, type },
@@ -180,9 +203,10 @@ export class Neo4jGraphStore implements GraphStore {
   async getConnectedAgents(agentId: string): Promise<string[]> {
     const session = this.driver.session();
     try {
-      const result = await session.run(
+      const result = await this.run(
+        session,
         `
-        MATCH (a:Agent {id: $agentId})-[:RELATES]-(b:Agent)
+        MATCH (a${this.agent("$agentId")})-[:RELATES]-(b${this.agent()})
         RETURN DISTINCT b.id AS connectedId
         `,
         { agentId },
@@ -197,10 +221,11 @@ export class Neo4jGraphStore implements GraphStore {
     if (upserts.length === 0) return;
     const session = this.driver.session();
     try {
-      await session.run(
+      await this.run(
+        session,
         `UNWIND $upserts AS u
-         MERGE (a:Agent {id: u.fromId})
-         MERGE (b:Agent {id: u.toId})
+         MERGE (a${this.agent("u.fromId")})
+         MERGE (b${this.agent("u.toId")})
          MERGE (a)-[r:RELATES {type: u.relType}]->(b)
          ON CREATE SET r.strength = u.inc, r.since = u.tick, r.lastInteraction = u.tick, r.metadata = '{}'
          ON MATCH SET r.strength = CASE WHEN r.strength + u.inc > 1.0 THEN 1.0 ELSE r.strength + u.inc END, r.lastInteraction = u.tick`,
@@ -219,10 +244,37 @@ export class Neo4jGraphStore implements GraphStore {
     }
   }
 
-  async clearAll(): Promise<void> {
+  /** Deletes the relationships of every agent in the scope. */
+  async clearScope(): Promise<void> {
+    requireScope(this, "clearScope()");
+    await this.once(`MATCH (a${this.agent()}) DETACH DELETE a`);
+  }
+
+  /** The agents whose relationships belong to no world, with how many each one has. */
+  async listUnscoped(): Promise<UnscopedData[]> {
+    const { records } = await this.once(
+      "MATCH (a:Agent)-[r:RELATES]-(:Agent) RETURN a.id AS agentId, count(DISTINCT r) AS records ORDER BY agentId",
+    );
+    return records.map((record) => ({ agentId: record.get("agentId"), records: toNumber(record.get("records")) }));
+  }
+
+  /** Moves the relationships among these agents, which belong to no world, into the scope. */
+  async adoptUnscoped(agentIds: string[]): Promise<void> {
+    requireScope(this, "adoptUnscoped()");
+    await this.once(
+      `MATCH (from:Agent)-[old:RELATES]->(to:Agent) WHERE from.id IN $agentIds AND to.id IN $agentIds
+       MERGE (a${this.agent("from.id")})
+       MERGE (b${this.agent("to.id")})
+       CREATE (a)-[r:RELATES]->(b) SET r = properties(old)
+       DELETE old`,
+      { agentIds },
+    );
+  }
+
+  private async once(query: string, params: Record<string, unknown> = {}): Promise<QueryResult> {
     const session = this.driver.session();
     try {
-      await session.run("MATCH (n) DETACH DELETE n");
+      return await this.run(session, query, params);
     } finally {
       await session.close();
     }

@@ -210,6 +210,7 @@ export type {
 export { InMemoryGroupStore, InMemoryGatheringStore } from "./stores/InMemorySocialStores.js";
 
 // ─── Store Interfaces ───────────────────────────────────────────────
+export type { ScopedStore, StoreScope, UnscopedData } from "./types/StoreScope.js";
 export type {
   MemoryStore,
   MemoryEntry,

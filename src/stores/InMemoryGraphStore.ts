@@ -1,3 +1,5 @@
+import { scopeKey } from "./scope.js";
+import type { StoreScope } from "../types/StoreScope.js";
 import type {
   GraphStore,
   Relationship,
@@ -15,9 +17,18 @@ function relKey(from: string, to: string, type: string): string {
  * but still want agents to track relationships across ticks.
  */
 export class InMemoryGraphStore implements GraphStore {
+  private readonly scopes: Map<string, InMemoryGraphStore> = new Map();
   private relationships: Map<string, Relationship> = new Map();
   /** Keys of the relationships of each agent, in both directions. */
   private keysByAgent: Map<string, Set<string>> = new Map();
+
+  /** A store with only the data of one world, or of one run of it. The same scope gives the same store. */
+  scoped(scope: StoreScope): InMemoryGraphStore {
+    const key = scopeKey(scope);
+    const store = this.scopes.get(key) ?? new InMemoryGraphStore();
+    this.scopes.set(key, store);
+    return store;
+  }
 
   async addRelationship(rel: Relationship): Promise<void> {
     const key = relKey(rel.from, rel.to, rel.type);

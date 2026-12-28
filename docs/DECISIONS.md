@@ -51,6 +51,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | OQ-001 | Is WorldSim mainly a developer library, a research instrument, or the base of a vertical product? | Orders everything after the P0 work | Order of Later items |
 | OQ-005 | Remove the cross-vendor chart now, or annotate it until it is re-run? | It is on the README and the npm page | RM-008 |
 | OQ-007 | Which real dataset and partner could support an agri-food pilot? | Without data the vertical is a demo | RM-050 |
+| OQ-008 | Should 2.0 refuse a database store without a scope, or give it the scope of its world? | Until then a shared database only causes a warning | RM-053 |
 
 ## Known divergences
 
