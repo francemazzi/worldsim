@@ -98,6 +98,28 @@ What it cannot repeat: changes made by hand from outside while the recorded run 
 
 The dates in the event log of a replay are the start of the tick in which things happened, so two replays of the same run give the same log byte for byte.
 
+## Going on after an interruption
+
+With `then: "live"` the world goes on where the recording ends. After a crash, or to make a finished run longer, start the same program with a new `runId`:
+
+```ts no-check
+const engine = new WorldEngine({
+  ...sameSettings,
+  maxTicks: 40,
+  journal: { directory: "./runs" },
+  replay: { from: "./runs/first", then: "live" },
+});
+```
+
+The checkpoint is the journal itself, up to its last complete tick. The ticks before it are repeated without calls, so memories, plans, needs, positions, relationships, rules, queues, budgets and the state of plugins are what they were. The new journal holds the whole run, and the old one is not changed.
+
+- A tick that was interrupted is played again. The calls to external tools that it had already made are not: the agent gets the recorded result. A call that failed, or that has no recorded result, is [uncertain](../plugins.md#tools-that-reach-outside), and is not made again.
+- One case is left: a process that dies after a service has received a call, and before the result is written. Only a ledger on disk knows about it. Give [`tools.ledger`](../plugins.md#tools-that-reach-outside) a `FileToolLedger` and an idempotent service if this matters.
+- A plugin that does not repeat itself is found before anything new happens, with the tick and the agent, entity or tool that came out different.
+- The answers after that point are new. The run ends like an uninterrupted one only if the model answers in the same way, which hosted models do not promise.
+
+The ticks before the interruption take no calls but some work of the engine, which grows with the length of the run.
+
 ## Reading a run tick by tick
 
 `JournalReader.ticks()` gives the state of agents and entities, the relationships, the rules and the events at the end of each tick, without running anything:
