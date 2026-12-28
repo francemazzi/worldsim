@@ -22,6 +22,17 @@ npx worldsim studio
 - **Relationship Graph** — visualize who influences whom and how social ties evolve
 - **Report** — review post-run metrics, trends, and behavior distribution
 
+## Pause, resume and stop
+
+The buttons under the state of the world, at the bottom of the side bar, act on the run on screen and on no other, also when several runs share a world.
+
+- **Pause** lets the current tick finish, and **Resume** goes on from there. With a real model a tick can take a while, and its calls are paid for.
+- **Stop** asks for confirmation, because a run that was stopped cannot be resumed. What it left can still be read, and its report covers the ticks that were run.
+
+Scripts use `POST /api/world/pause`, `/resume` and `/stop`, with a `runId` or a `worldId` in the address. The answer has the `status` that the engine reports, without waiting for the tick. A request that names no world gets a 400, and one about a run that is over a 409.
+
+In code, [`start()` also resolves at a pause](./ticks.md#pause-resume-stop). A script that goes on with the report or closes a database after `await engine.start()` does so when someone presses **Pause**: check `engine.getStatus()` first, or put that work in the `onWorldStop` hook of a plugin. `worldsim demo` and `worldsim run` wait for the real end.
+
 ## Why did they act?
 
 Each action in the **Event Log** has a button, **Why?**, that opens what is known about it: what the agent read, what did not reach it and for which reason, the rules and the verdict, what followed, and the cost of the turn. From what it read you can go back to the action of whoever said it.
@@ -71,7 +82,7 @@ Studio can hold several worlds, and keeps each run with its own stores after it 
 - `worldId` is the latest run of that world, a running one first.
 - Without either, it is the running world that started first or, when none is running, the latest run.
 
-An unknown id is a 404: Studio never answers with another world. The socket events carry the `worldId`, and `request:snapshot`, `command:pause`, `command:resume` and `command:stop` accept one.
+An unknown id is a 404: Studio never answers with another world. The socket events carry the `worldId`, and `request:snapshot`, `command:pause`, `command:resume` and `command:stop`, which act on one agent, accept one.
 
 ## Large and fast worlds
 
@@ -107,7 +118,7 @@ engine.use(
 The page asks for the token and keeps it until the tab is closed. Scripts send it as `Authorization: Bearer <token>`.
 
 - **Use HTTPS outside a trusted network.** The token and the data travel in clear text otherwise. Put Studio behind a reverse proxy that adds TLS. The proxy must keep the original `Host` header, or its public address must be listed in `corsOrigin`.
-- **A token gives full control**: whoever has it can start runs, which cost money, and change or delete stored data.
+- **A token gives full control**: whoever has it can start runs, which cost money, pause, resume and stop them, and change or delete stored data.
 - **Another web page** can use the API only if its origin is in `corsOrigin`, for example `"http://localhost:5173"`. `"*"` requires a token.
 
 ### Scenarios sent to Studio

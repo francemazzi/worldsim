@@ -61,6 +61,10 @@ This is the work towards 2.0, which changes default behaviour. Read
   are delivered once, and worlds that would resume from different places are refused. See
   [Federation](https://github.com/francemazzi/worldsim/blob/main/docs/federation.md#going-on-after-an-interruption)
   ([#70](https://github.com/francemazzi/worldsim/issues/70)).
+- Studio can pause, resume and stop the world on screen, and scripts can do it with `POST /api/world/pause`,
+  `/resume` and `/stop`. Lists of worlds and runs, and the types `StoredRunSummary` and
+  `LiveReportResponse`, have a new status, `"paused"`. See
+  [Pause, resume and stop](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#pause-resume-and-stop).
 
 ### Changed
 
@@ -89,6 +93,7 @@ This is the work towards 2.0, which changes default behaviour. Read
   tick grew with the square of the population. Now each utterance is read once.
 - A run that ended with `stop()` can be repeated and resumed, and so can a run in which an agent wrote to
   another world.
+- When one of several runs of the same world ended, Studio showed the one on screen as ended too.
 - In the report of Studio, the mood heatmap showed each mood under the tick before its own, without tick 0,
   and cut off the end of long runs. The energy chart had the same shift. Both now show every tick under its
   own label. A mood that was not recorded is left empty, and one without a colour of its own is only

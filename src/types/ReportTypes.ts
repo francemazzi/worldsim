@@ -512,7 +512,7 @@ export interface LiveReportResponse {
   ready: boolean;
   worldId: string;
   runId: string;
-  status: "idle" | "running" | "stopped";
+  status: "idle" | "running" | "paused" | "stopped";
   tick: number;
   updatedAt: string;
   report: SimulationReport | null;
@@ -521,7 +521,7 @@ export interface LiveReportResponse {
 export interface StoredRunSummary {
   runId: string;
   worldId: string;
-  status: "running" | "stopped";
+  status: "running" | "paused" | "stopped";
   startedAt: string;
   stoppedAt?: string | undefined;
   tick: number;

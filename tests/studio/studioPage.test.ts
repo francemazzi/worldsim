@@ -235,6 +235,91 @@ describe("the page of Studio", () => {
     expect(studio.document.getElementById("page").textContent).toContain("No preset scenarios available");
   });
 
+  describe("the controls of a world", () => {
+    /** Studio with a server that does what it is asked, or refuses. */
+    async function controls({ refuses = false } = {}) {
+      const studio = await open();
+      const answer = page.window.fetch;
+      const asked: string[] = [];
+      page.window.fetch = async (url: string, options: { method?: string } = {}) => {
+        const action = /^\/api\/world\/(\w+)\?/.exec(url)?.[1];
+        if (!action) return answer(url);
+        asked.push(`${options.method} ${url}`);
+        const status = { pause: "paused", resume: "running", stop: "stopped" }[action];
+        return refuses
+          ? { status: 409, ok: false, json: async () => ({ error: "This run is over.", status: "stopped" }) }
+          : { status: 200, ok: true, json: async () => ({ worldId: "w", runId: "r", status }) };
+      };
+      const buttons = () => [...studio.document.querySelectorAll("#controls button")].map((el: any) => el.textContent.trim());
+      const status = () => studio.document.querySelector("#status .status").textContent;
+      const press = (name: string) => studio.click("#controls button", name);
+      return { ...studio, asked, buttons, status, press };
+    }
+
+    it("pause and resume the run on screen, and show what the engine reports", async () => {
+      const studio = await controls();
+      expect(studio.buttons()).toEqual(["Pause", "Stop"]);
+      await studio.press("Pause");
+      expect([studio.status(), studio.buttons()]).toEqual(["paused", ["Resume", "Stop"]]);
+      await studio.go("scenarios");
+      expect(studio.document.getElementById("page").textContent).toContain("A simulation is paused.");
+      await studio.press("Resume");
+      expect([studio.status(), studio.buttons()]).toEqual(["running", ["Pause", "Stop"]]);
+      expect(studio.asked).toEqual(["POST /api/world/pause?runId=r", "POST /api/world/resume?runId=r"]);
+    });
+
+    it("ask before they stop a world, and disappear when it is over", async () => {
+      const studio = await controls();
+      await studio.press("Stop");
+      expect(studio.asked).toEqual([]);
+      expect(studio.document.getElementById("controls").textContent).toContain("cannot be resumed");
+      await studio.press("Cancel");
+      expect(studio.buttons()).toEqual(["Pause", "Stop"]);
+      await studio.press("Stop");
+      await studio.press("Stop world");
+      expect(studio.asked).toEqual(["POST /api/world/stop?runId=r"]);
+      expect([studio.status(), studio.buttons()]).toEqual(["stopped", []]);
+    });
+
+    it("forget the question when another run comes on screen", async () => {
+      const studio = await controls();
+      await studio.press("Stop");
+      studio.snapshot({ runId: "r2" });
+      await studio.drawn();
+      expect(studio.buttons()).toEqual(["Pause", "Stop"]);
+    });
+
+    it("say why a command was refused", async () => {
+      const studio = await controls({ refuses: true });
+      await studio.press("Pause");
+      expect(studio.document.querySelector("#controls [role=alert]").textContent).toBe("This run is over.");
+      expect(studio.status()).toBe("stopped");
+    });
+
+    it("stay in place while ticks go by, so that a click is not lost and the keyboard keeps its place", async () => {
+      const studio = await controls();
+      const pause = studio.document.querySelector("#controls button");
+      pause.focus();
+      await studio.logs(5, { over: { tick: 7 } });
+      expect(studio.document.getElementById("status").textContent).toContain("Tick: 7");
+      expect(studio.document.querySelector("#controls button")).toBe(pause);
+      await studio.press("Pause");
+      expect(studio.document.activeElement.textContent).toBe("Resume");
+      await studio.press("Stop");
+      expect(studio.document.activeElement.textContent).toBe("Cancel");
+    });
+
+    it("do not mix up two runs of the same world", async () => {
+      const studio = await controls();
+      studio.handlers["world:status"]!({ worldId: "w", runId: "another", status: "stopped" });
+      await studio.drawn();
+      expect(studio.status()).toBe("running");
+      studio.handlers["world:status"]!({ worldId: "w", runId: "r", status: "paused" });
+      await studio.drawn();
+      expect(studio.status()).toBe("paused");
+    });
+  });
+
   describe("the charts of the report", () => {
     const WIDTH = 1000;
     const HEIGHT = 280;

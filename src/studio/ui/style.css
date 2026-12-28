@@ -82,6 +82,10 @@ body {
   font-size: 12px;
   color: var(--text-muted);
 }
+.world-controls { display: flex; gap: 8px; margin-top: 10px; }
+.world-controls .btn { flex: 1; }
+.world-controls-question { margin-top: 10px; color: var(--text); }
+.world-controls-error { margin-top: 8px; color: var(--red); }
 
 /* Cards */
 .card {
