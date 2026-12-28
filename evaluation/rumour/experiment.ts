@@ -327,6 +327,8 @@ export function unexplainedExposures(people: PersonTrace[]): string[] {
 }
 
 export interface RunMetrics {
+  /** The first one passed the news on. Without this it can reach nobody, whatever the routing. */
+  told: boolean;
   /** People other than the first one who had the news, in any version, from 0 to 1. */
   reached: number;
   /** The same, with the right number. */
@@ -344,6 +346,7 @@ export function metricsOf({ people, retellings, inputTokens, outputTokens }: Run
   const told = retellings.filter(({ detail }) => detail !== "vague");
   const half = ticks[Math.ceil(others.length / 2) - 1];
   return {
+    told: people.some(({ id, repetition }) => id === ORIGIN && repetition),
     reached: ticks.length / others.length,
     reachedByDetail: others.filter(({ detailExposure }) => detailExposure).length / others.length,
     ticksToHalf: half === undefined ? null : half - RUMOUR_TICK,
