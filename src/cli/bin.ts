@@ -27,6 +27,9 @@ Options:
   --no-open               Don't auto-open browser
   --headless              No Studio: print the summary and exit (demo, run)
   --offline               A smaller demo with scripted replies: no key, no network (demo)
+  --record <folder>       Write a journal of the run there, with prompts and
+                          answers (not with --offline)
+  --diagnostics           Show private messages in "Why did they act?" also with a token (studio)
   --live-data             Current weather instead of the recorded one (demo, run)
   --help, -h              Show this help message
 
@@ -62,6 +65,8 @@ async function main(): Promise<void> {
       headless: { type: "boolean", default: false },
       offline: { type: "boolean", default: false },
       "live-data": { type: "boolean", default: false },
+      record: { type: "string" },
+      diagnostics: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
     allowPositionals: true,
@@ -142,6 +147,7 @@ async function runScenario(path: string | undefined, values: Record<string, unkn
   const { engine } = await runScenarioFile(path, {
     llm,
     liveData: Boolean(values["live-data"]),
+    engine: typeof values.record === "string" ? { journal: { directory: values.record } } : {},
     studio: values.headless ? undefined : {
       port: values.port ? parseInt(values.port as string, 10) : 4400,
       host: (values.host as string | undefined) ?? "127.0.0.1",
@@ -180,7 +186,11 @@ async function runStudio(values: Record<string, unknown>): Promise<void> {
   const multiWorldEnabled = process.env.STUDIO_MULTI_WORLD !== "false";
   console.log(`[WorldSim Studio] Starting in live mode (${multiWorldEnabled ? "multi-world enabled" : "single-world compatibility"})...`);
 
-  const server = new StudioServer({ port, host, token: studioToken() });
+  const server = new StudioServer({
+    port, host, token: studioToken(),
+    record: typeof values.record === "string" ? values.record : undefined,
+    diagnostics: values.diagnostics === true ? true : undefined,
+  });
 
   await server.start();
   const url = dashboardUrl(host, port);

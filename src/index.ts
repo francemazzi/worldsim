@@ -7,6 +7,10 @@ export type { SkillCategory } from "./plugins/built-in/LifeSkillsPlugin.js";
 export { reportGeneratorPlugin } from "./plugins/built-in/ReportGeneratorPlugin.js";
 export type { ReportGeneratorOptions } from "./plugins/built-in/ReportGeneratorPlugin.js";
 export { JournalReader } from "./journal/JournalReader.js";
+export { explainAction } from "./journal/explainAction.js";
+export type {
+  ActionExplanation, MissedItem, ReadItem, RespondsTo, SentMessage, ToolUse,
+} from "./types/ExplanationTypes.js";
 export { compareRuns } from "./journal/compareRuns.js";
 export type {
   ComparedRun, CompareRunsOptions, Divergence, DivergentEntry, MetricComparison, RecordedFact, RunComparison, RunMetric, RunToCompare, Spread,

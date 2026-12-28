@@ -44,7 +44,8 @@ A run writes a folder named after its `runId`, readable only by your user. A sec
 | `arrival` | A message from another world, in the tick in which it came in |
 | `intervention` | An intervention when it is applied, with its rules read from their files |
 | `message` | A message for one recipient. A sentence with many hearers is written once, and the others point to it with `sameContentAs` |
-| `stimulus` | Something that could be perceived, and whose senses it reached |
+| `stimulus` | Something that could be perceived, whose senses it reached, and why it missed the others who were near (`missedBy`) |
+| `turn` | What entered the prompt of an agent, by ID, and what its attention or a plugin left out |
 | `event` | An entry of the event log: actions, verdicts, interventions, changes of status |
 | `agent:state`, `entity:state` | What changed since the last entry of the same agent or entity |
 | `relationships` | The relationships that changed or ended |
@@ -192,6 +193,30 @@ for await (const { tick, agents, events, omitted } of journal.ticks()) {
 ```
 
 It also works with `content: "none"`. Then it knows which things happened and not their values, and `omitted` names the entries that lack them.
+
+## Why an agent did something
+
+`explainAction` follows an action from what the agent had in front of it to what came out of it:
+
+```ts
+import { explainAction } from "worldsim";
+
+const why = await explainAction("./runs/first", "maria:3:1");
+console.log(why?.read, why?.missed, why?.outcome, why?.effects);
+```
+
+The ID of an action is `<agent>:<tick>:<number>`, as in the event log. The answer comes from the journal, and nothing is computed again: it holds also when agents have moved or rules have changed.
+
+- **`read`** is what entered the prompt. What comes from an action has its `actionId`, so you can go back step by step to the first cause.
+- **`respondsTo`** is the stimulus it answers. With `stated: false` the model did not say which, and the engine took the strongest.
+- **`missed`** is what happened since the last turn and did not enter the prompt, with the reason: `out_of_range`, `below_floor`, `filtered`, `attention`, `plugin`, or `too_far_or_no_sense` for what was not even considered.
+- **`rules`** and **`outcome`** are the rules in force and the verdict. A blocked action has a reason and no effects.
+- **`effects`** are the messages it sent, with their recipients, and the tools it used. **`changedInTick`** is what was different at the end of the tick: others who acted in it can be the cause.
+- **`cost`** is that of the whole turn.
+
+It shows what was in front of the model, not how the model reasoned. In a journal with `content: "none"` the texts are missing.
+
+[Studio](./studio.md#why-did-they-act) shows the same chain.
 
 ## What it is not
 

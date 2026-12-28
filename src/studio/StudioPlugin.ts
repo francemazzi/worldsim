@@ -39,6 +39,7 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
     host: options.host,
     token: options.token,
     corsOrigin: options.corsOrigin,
+    diagnostics: options.diagnostics,
     reportGetter: options.reportGetter,
   });
 

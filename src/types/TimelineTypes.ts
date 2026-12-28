@@ -15,6 +15,8 @@ export interface TimelineMetadata extends Partial<TimelineStamp> {
    * delivery receipts. WorldSim treats every nested key as opaque.
    */
   custom?: Record<string, unknown> | undefined;
+  /** The action it comes from. */
+  actionId?: string | undefined;
   /** Messages or events observed before producing this event. */
   observedMessageIds?: string[] | undefined;
   /** Start of the agent's simulated thinking window within the tick. */

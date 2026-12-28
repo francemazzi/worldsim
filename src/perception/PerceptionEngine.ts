@@ -59,6 +59,8 @@ interface Reception {
   received: Map<string, Percept>;
   /** Why the others missed it. */
   reasons: Set<PerceptionDropReason>;
+  /** Those with the right sense who were near enough to be considered, by why they missed it. */
+  missed: Map<PerceptionDropReason, string[]>;
 }
 
 export type PerceptionDropReason =
@@ -217,6 +219,14 @@ export class PerceptionEngine {
   }
 
   /**
+   * Who had the right sense and missed a recorded stimulus, by reason. Those that the grid left out
+   * are not here: they are too far, or have no position.
+   */
+  missedBy(stim: Stimulus): Partial<Record<PerceptionDropReason, string[]>> {
+    return Object.fromEntries(this.receipts.get(stim)?.missed ?? []);
+  }
+
+  /**
    * Applies the delivery hooks to a percept, once for each perceiver and
    * stimulus: later calls get the first result, whoever asks.
    */
@@ -242,6 +252,7 @@ export class PerceptionEngine {
   private receive(stim: Stimulus): Reception {
     const received = new Map<string, Percept>();
     const reasons = new Set<PerceptionDropReason>();
+    const missedBy = new Map<PerceptionDropReason, string[]>();
     const drop = (reason: PerceptionDropReason, count = 1): void => {
       if (count <= 0) return;
       reasons.add(reason);
@@ -256,7 +267,10 @@ export class PerceptionEngine {
       evaluated += 1;
       const { percept, reason } = this.evaluate(perceiver, stim);
       if (percept) received.set(perceiver.id, percept);
-      else drop(reason);
+      else {
+        drop(reason);
+        missedBy.set(reason, [...missedBy.get(reason) ?? [], perceiver.id]);
+      }
     }
     this.receivedCount += received.size;
 
@@ -273,7 +287,7 @@ export class PerceptionEngine {
       drop("out_of_range", missed - noLocation);
     }
     drop("no_matching_sense", this.perceivers.size - (emitter ? 1 : 0) - (channel.all.length - emitterHasSense));
-    return { received, reasons };
+    return { received, reasons, missed: missedBy };
   }
 
   /** The perceivers a stimulus may reach, in registration order. Never leaves out one it does. */

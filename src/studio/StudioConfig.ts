@@ -14,6 +14,12 @@ export interface StudioOptions extends ServerAccessOptions {
   /** Auto-open browser on start. Default: true. */
   open?: boolean;
 
+  /**
+   * Shows private messages, thoughts and what tools were given in the view "Why did they act?".
+   * Default: only without a `token`, when Studio serves this machine alone.
+   */
+  diagnostics?: boolean;
+
   // Optional stores — pass the same ones from your WorldConfig
   memoryStore?: MemoryStore;
   graphStore?: GraphStore;
