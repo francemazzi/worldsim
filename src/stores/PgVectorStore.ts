@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type {
   VectorStore,
   VectorEntry,
@@ -7,6 +7,10 @@ import type {
   EmbeddingAdapter,
 } from "../types/VectorTypes.js";
 import { loadOptionalDriver } from "./optionalDriver.js";
+import { requireScope, scopeKey, viewOf } from "./scope.js";
+import type { ScopedStore, StoreScope, UnscopedData } from "../types/StoreScope.js";
+
+const COLUMNS = "id, agent_id, content, embedding, metadata, timestamp, memory_entry_id";
 
 /**
  * PostgreSQL + pgvector implementation of VectorStore.
@@ -15,7 +19,8 @@ import { loadOptionalDriver } from "./optionalDriver.js";
  * Uses a dedicated `vector_entries` table with a `embedding vector(N)` column
  * and the `<=>` cosine distance operator for similarity search.
  */
-export class PgVectorStore implements VectorStore {
+export class PgVectorStore implements VectorStore, ScopedStore {
+  readonly scope: StoreScope | undefined = undefined;
   private pool: Pool;
   private dimensions: number;
   private embeddingAdapter?: EmbeddingAdapter | undefined;
@@ -49,57 +54,68 @@ export class PgVectorStore implements VectorStore {
       );
       CREATE INDEX IF NOT EXISTS idx_vector_agent
         ON vector_entries (agent_id);
+
+      CREATE TABLE IF NOT EXISTS scoped_vector_entries (
+        scope TEXT NOT NULL,
+        id TEXT NOT NULL,
+        agent_id TEXT NOT NULL,
+        content TEXT NOT NULL,
+        embedding vector(${this.dimensions}) NOT NULL,
+        metadata JSONB,
+        timestamp TIMESTAMPTZ NOT NULL,
+        memory_entry_id TEXT,
+        PRIMARY KEY (scope, id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_scoped_vector_agent
+        ON scoped_vector_entries (scope, agent_id);
     `);
   }
 
+  /** A view of the same database that holds only the vectors of one world, or of one run of it. */
+  scoped(scope: StoreScope): PgVectorStore {
+    return viewOf(this, scope);
+  }
+
   async upsert(entry: VectorEntry): Promise<void> {
-    const embStr = `[${entry.embedding.join(",")}]`;
-    await this.pool.query(
-      `INSERT INTO vector_entries (id, agent_id, content, embedding, metadata, timestamp, memory_entry_id)
-       VALUES ($1, $2, $3, $4::vector, $5, $6, $7)
-       ON CONFLICT (id) DO UPDATE SET
-         content = EXCLUDED.content,
-         embedding = EXCLUDED.embedding,
-         metadata = EXCLUDED.metadata,
-         timestamp = EXCLUDED.timestamp`,
-      [
-        entry.id,
-        entry.agentId,
-        entry.content,
-        embStr,
-        entry.metadata ? JSON.stringify(entry.metadata) : null,
-        entry.timestamp,
-        entry.memoryEntryId ?? null,
-      ],
-    );
+    await this.insert(this.pool, entry);
   }
 
   async upsertBatch(entries: VectorEntry[]): Promise<void> {
     if (entries.length === 0) return;
+    await this.inTransaction(async (client) => {
+      for (const entry of entries) await this.insert(client, entry);
+    });
+  }
+
+  private async insert(client: Pick<PoolClient, "query">, entry: VectorEntry): Promise<void> {
+    const values = [
+      entry.id,
+      entry.agentId,
+      entry.content,
+      `[${entry.embedding.join(",")}]`,
+      entry.metadata ? JSON.stringify(entry.metadata) : null,
+      entry.timestamp,
+      entry.memoryEntryId ?? null,
+    ];
+    const { table, scope } = this.place();
+    const scoped = scope.length > 0;
+    await client.query(
+      `INSERT INTO ${table} (${COLUMNS}${scoped ? ", scope" : ""})
+       VALUES ($1, $2, $3, $4::vector, $5, $6, $7${scoped ? ", $8" : ""})
+       ON CONFLICT (${scoped ? "scope, " : ""}id) DO UPDATE SET
+         content = EXCLUDED.content,
+         embedding = EXCLUDED.embedding,
+         metadata = EXCLUDED.metadata,
+         timestamp = EXCLUDED.timestamp`,
+      [...values, ...scope],
+    );
+  }
+
+  private async inTransaction(work: (client: PoolClient) => Promise<void>): Promise<void> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      for (const entry of entries) {
-        const embStr = `[${entry.embedding.join(",")}]`;
-        await client.query(
-          `INSERT INTO vector_entries (id, agent_id, content, embedding, metadata, timestamp, memory_entry_id)
-           VALUES ($1, $2, $3, $4::vector, $5, $6, $7)
-           ON CONFLICT (id) DO UPDATE SET
-             content = EXCLUDED.content,
-             embedding = EXCLUDED.embedding,
-             metadata = EXCLUDED.metadata,
-             timestamp = EXCLUDED.timestamp`,
-          [
-            entry.id,
-            entry.agentId,
-            entry.content,
-            embStr,
-            entry.metadata ? JSON.stringify(entry.metadata) : null,
-            entry.timestamp,
-            entry.memoryEntryId ?? null,
-          ],
-        );
-      }
+      await work(client);
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK");
@@ -107,6 +123,13 @@ export class PgVectorStore implements VectorStore {
     } finally {
       client.release();
     }
+  }
+
+  /** Where the entries of this store are, and the condition that selects them, whose value is parameter `n`. */
+  private place(n = 0): { table: string; scope: [] | [string]; only: string } {
+    return this.scope
+      ? { table: "scoped_vector_entries", scope: [scopeKey(this.scope)], only: ` AND scope = $${n}` }
+      : { table: "vector_entries", scope: [], only: "" };
   }
 
   async search(query: VectorQuery): Promise<VectorSearchResult[]> {
@@ -122,16 +145,17 @@ export class PgVectorStore implements VectorStore {
     const minScore = query.minScore ?? 0;
     const embStr = `[${embedding.join(",")}]`;
 
+    const { table, scope, only } = this.place(6);
     const result = await this.pool.query(
       `SELECT id, agent_id, content, metadata, timestamp, memory_entry_id,
               1 - (embedding <=> $1::vector) AS score
-       FROM vector_entries
+       FROM ${table}
        WHERE agent_id = $2
          AND 1 - (embedding <=> $1::vector) >= $3
-         AND ($5::jsonb IS NULL OR metadata @> $5::jsonb)
+         AND ($5::jsonb IS NULL OR metadata @> $5::jsonb)${only}
        ORDER BY embedding <=> $1::vector
        LIMIT $4`,
-      [embStr, query.agentId, minScore, topK, query.filter ? JSON.stringify(query.filter) : null],
+      [embStr, query.agentId, minScore, topK, query.filter ? JSON.stringify(query.filter) : null, ...scope],
     );
 
     return result.rows.map((row: Record<string, unknown>) => ({
@@ -150,22 +174,43 @@ export class PgVectorStore implements VectorStore {
 
   async delete(agentId: string, ids: string[]): Promise<void> {
     if (ids.length === 0) return;
-    const placeholders = ids.map((_, i) => `$${i + 2}`).join(",");
+    const { table, scope, only } = this.place(3);
     await this.pool.query(
-      `DELETE FROM vector_entries WHERE agent_id = $1 AND id IN (${placeholders})`,
-      [agentId, ...ids],
+      `DELETE FROM ${table} WHERE agent_id = $1 AND id = ANY($2)${only}`,
+      [agentId, ids, ...scope],
     );
   }
 
   async clear(agentId: string): Promise<void> {
-    await this.pool.query(
-      "DELETE FROM vector_entries WHERE agent_id = $1",
-      [agentId],
-    );
+    const { table, scope, only } = this.place(2);
+    await this.pool.query(`DELETE FROM ${table} WHERE agent_id = $1${only}`, [agentId, ...scope]);
   }
 
-  async dropTable(): Promise<void> {
-    await this.pool.query("DROP TABLE IF EXISTS vector_entries CASCADE");
+  /** Deletes the vectors of every agent in the scope. */
+  async clearScope(): Promise<void> {
+    await this.pool.query("DELETE FROM scoped_vector_entries WHERE scope = $1", [requireScope(this, "clearScope()")]);
+  }
+
+  /** The agents whose vectors belong to no world, with how many there are. */
+  async listUnscoped(): Promise<UnscopedData[]> {
+    const { rows } = await this.pool.query(
+      'SELECT agent_id AS "agentId", count(*)::int AS records FROM vector_entries GROUP BY agent_id ORDER BY agent_id',
+    );
+    return rows as UnscopedData[];
+  }
+
+  /** Moves the vectors of these agents, which belong to no world, into the scope. */
+  async adoptUnscoped(agentIds: string[]): Promise<void> {
+    const scope = requireScope(this, "adoptUnscoped()");
+    await this.inTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO scoped_vector_entries (scope, ${COLUMNS})
+         SELECT $1, ${COLUMNS} FROM vector_entries WHERE agent_id = ANY($2)
+         ON CONFLICT (scope, id) DO NOTHING`,
+        [scope, agentIds],
+      );
+      await client.query("DELETE FROM vector_entries WHERE agent_id = ANY($1)", [agentIds]);
+    });
   }
 
   async disconnect(): Promise<void> {

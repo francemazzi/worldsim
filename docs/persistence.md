@@ -173,6 +173,49 @@ const engine = new WorldEngine({
 });
 ```
 
+### Several worlds or runs on one database
+
+The names of agents repeat: two runs of the same village both have a `maria`. Give each run its own view of the stores, and use the same views wherever you read or write its data:
+
+```ts
+import { WorldEngine, Neo4jGraphStore, PgPersistenceStore, RedisMemoryStore } from "worldsim";
+
+const run = { worldId: "village", runId: "2027-01-10-a" };
+const memoryStore = new RedisMemoryStore("redis://localhost:6379").scoped(run);
+const graphStore = new Neo4jGraphStore("bolt://localhost:7687", "neo4j", "password").scoped(run);
+const persistenceStore = new PgPersistenceStore("postgres://...").scoped(run);
+
+const engine = new WorldEngine({
+  worldId: run.worldId,
+  llm: { baseURL: "...", apiKey: "...", model: "gpt-4o" },
+  memoryStore,
+  graphStore,
+  persistenceStore,
+});
+
+// Deletes the memories and the relationships of this run, and nothing else.
+await Promise.all([memoryStore.clearScope(), graphStore.clearScope()]);
+```
+
+- Reads, writes, deletes and vector search see only the data of the scope. Views share the connection of the store.
+- Without `runId` the scope is the whole world: a world that restarts finds its memories, and so do all its runs.
+- The engine refuses stores of another world, or of different runs. It warns about a database store without a scope, whose data every world shares by agent name. `PgPersistenceStore` always files its records by world. Its scope adds the run. It has no `clearScope()`: use `deleteAgentData(agentId, worldId)` for each agent.
+- `PgVectorStore` keeps scoped vectors in a table of its own. Call `createTable()` once after the upgrade.
+
+Data saved without a scope stay where they are, and no run finds them. List them, then move the ones whose world you know:
+
+```ts
+import { RedisMemoryStore } from "worldsim";
+
+const shared = new RedisMemoryStore("redis://localhost:6379");
+console.log(await shared.listUnscoped()); // [{ agentId: "maria", records: 120 }, ...]
+await shared.scoped({ worldId: "village" }).adoptUnscoped(["maria"]);
+```
+
+`Neo4jGraphStore` and `PgVectorStore` have the same two methods. A relationship moves only if both of its agents are named.
+
+A store of your own can offer the same by implementing `ScopedStore`.
+
 When `memoryStore` is provided alongside `vectorStore` or `persistenceStore`, the engine automatically composes a `BrainMemory` instance that coordinates writes across all layers.
 
 ---

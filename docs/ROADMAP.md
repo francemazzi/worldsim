@@ -47,6 +47,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-047 | Costs that match the invoice | [issue 31](https://github.com/francemazzi/worldsim/issues/31) | — | S | done | Two equal requests are paid once, and unknown usage is reported as unknown |
 | RM-048 | Token budgets that hold | [issue 32](https://github.com/francemazzi/worldsim/issues/32) | RM-047 | S | done | No request is sent beyond the limit, also inside a tool loop, and `degrade` reduces context before it |
 | RM-049 | An agent loop without preparation | [issue 34](https://github.com/francemazzi/worldsim/issues/34) | — | S | done | No graph is compiled during a run, and agents without tools use none |
+| RM-053 | Isolated storage | AUD-024, [issue 39](https://github.com/francemazzi/worldsim/issues/39) | RM-015 | M | done | Clearing one run leaves the others intact, on every store |
 
 **Version 2.0** contains, as decided so far:
 
@@ -83,7 +84,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-034 | Compare runs side by side | Old phase 4 | RM-010, RM-012 | M | todo | Studio shows the differences between two runs |
 | RM-035 | Validation against real data | Landscape review | RM-011 | L | todo | One scenario is compared with a public dataset and a simple baseline |
 | RM-036 | Walls, doors and partial intelligibility | AUD-013, AUD-015 | ADR 011 | M | todo | Occlusion works from geometry, not only from labels |
-| RM-037 | Resumable runs and isolated storage | AUD-024 | ADR 009 | L | todo | A stopped run resumes; clearing one world leaves the others intact |
+| RM-037 | Resumable runs | AUD-024 | ADR 009 | L | todo | A stopped run resumes |
 | RM-038 | Scale with real models | AUD-007 | RM-013, RM-014 | L | todo | Published tiers at 50, 100 and more agents over long runs |
 | RM-039 | Federation phases 2 to 5 | Old phase 5, [federation](./federation.md) | ADR 001, RM-003 | L | todo | Directory, calls and travel work across worlds |
 | RM-040 | Studio views for relationships, moods and beliefs over time | Old phase 4 | RM-012 | M | todo | Views read from recorded runs |

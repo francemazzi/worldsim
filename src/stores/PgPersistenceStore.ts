@@ -14,11 +14,16 @@ import type { MemoryEntry } from "../types/MemoryTypes.js";
 import type { AgentInternalState } from "../types/AgentTypes.js";
 import type { PrivacyConsentStatus, PrivacyDataCategory } from "../types/PrivacyTypes.js";
 import { loadOptionalDriver } from "./optionalDriver.js";
+import { scopedPersistence } from "./ScopedPersistenceStore.js";
+import { scopeKey } from "./scope.js";
+import type { StoreScope } from "../types/StoreScope.js";
 import { createSchema } from "./schema/tables.js";
 
 type Schema = ReturnType<typeof createSchema>;
 
 export class PgPersistenceStore implements PersistenceStore {
+  /** Without one, records are still filed by world: only the runs of a world share them. */
+  readonly scope: StoreScope | undefined = undefined;
   private readonly orm: typeof import("drizzle-orm");
   private readonly schema: Schema;
   private db: NodePgDatabase<Schema>;
@@ -34,6 +39,12 @@ export class PgPersistenceStore implements PersistenceStore {
     this.schema = createSchema();
     this.pool = new Pool({ connectionString });
     this.db = drizzle(this.pool, { schema: this.schema });
+  }
+
+  /** A view of the same database that holds only the records of one world, or of one run of it. */
+  scoped(scope: StoreScope): PgPersistenceStore {
+    if (this.scope) throw new Error(`This store is already limited to ${scopeKey(this.scope)}.`);
+    return scopedPersistence(this, scope);
   }
 
   // --- Agent configs ---
@@ -743,19 +754,6 @@ export class PgPersistenceStore implements PersistenceStore {
         ON privacy_policy_audits (world_id, tick);
       CREATE INDEX IF NOT EXISTS idx_privacy_audits_agent
         ON privacy_policy_audits (world_id, agent_id, timestamp DESC);
-    `);
-  }
-
-  async dropTables(): Promise<void> {
-    await this.pool.query(`
-      DROP TABLE IF EXISTS privacy_policy_audits CASCADE;
-      DROP TABLE IF EXISTS privacy_consents CASCADE;
-      DROP TABLE IF EXISTS relationships CASCADE;
-      DROP TABLE IF EXISTS consolidated_knowledge CASCADE;
-      DROP TABLE IF EXISTS conversations CASCADE;
-      DROP TABLE IF EXISTS state_snapshots CASCADE;
-      DROP TABLE IF EXISTS memory_entries CASCADE;
-      DROP TABLE IF EXISTS agent_configs CASCADE;
     `);
   }
 

@@ -1,3 +1,5 @@
+import { scopeKey } from "./scope.js";
+import type { StoreScope } from "../types/StoreScope.js";
 import type {
   MemoryStore,
   MemoryEntry,
@@ -10,7 +12,16 @@ import type {
  * but still want agents to remember across ticks.
  */
 export class InMemoryMemoryStore implements MemoryStore {
+  private readonly scopes: Map<string, InMemoryMemoryStore> = new Map();
   private entries: MemoryEntry[] = [];
+
+  /** A store with only the data of one world, or of one run of it. The same scope gives the same store. */
+  scoped(scope: StoreScope): InMemoryMemoryStore {
+    const key = scopeKey(scope);
+    const store = this.scopes.get(key) ?? new InMemoryMemoryStore();
+    this.scopes.set(key, store);
+    return store;
+  }
 
   async save(entry: MemoryEntry): Promise<void> {
     this.entries.push(entry);

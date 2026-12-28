@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `scoped({ worldId, runId })` on every store gives a view with the data of one world or run,
+  so that several can share a database. In Redis, Neo4j and pgvector, `clearScope()` deletes it
+  ([#39](https://github.com/francemazzi/worldsim/issues/39)).
 - Prices for each model in `observability.pricing.models`, and `metrics.llmUsage` with input
   and output tokens, requests that reached the provider, cache hits and requests of unknown
   usage ([#31](https://github.com/francemazzi/worldsim/issues/31)).
@@ -37,6 +40,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Publishing an utterance evaluates only that stimulus, not the whole tick again.
   `onPerceptDelivered` runs once for each agent and stimulus, with that percept alone
   ([#21](https://github.com/francemazzi/worldsim/issues/21)).
+
+### Removed
+
+- `Neo4jGraphStore.clearAll()`, `PgVectorStore.dropTable()` and
+  `PgPersistenceStore.dropTables()`, which deleted the data of every world.
 
 ### Fixed
 
