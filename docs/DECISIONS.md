@@ -27,6 +27,7 @@ The one place to look up what is decided, what is proposed and what is still ope
 | [017](./adr/017-simulated-clock.md) | How long a tick lasts | **Accepted** | RM-063 |
 | [018](./adr/018-short-api.md) | A short API for running and comparing worlds | **Accepted** | RM-068 |
 | [019](./adr/019-resuming-connected-worlds.md) | Resuming connected worlds together | **Accepted** | RM-069 |
+| [020](./adr/020-hybrid-populations.md) | Populations that mix models and rules | **Accepted** | RM-070 |
 
 Proposed means written up with a recommendation and waiting for the maintainer.
 
@@ -52,6 +53,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-016 | 2026-12-28 | A run is resumed, repeated or forked by running it again from its start with recorded answers. There is no saved state: plugins need no code to save themselves, and a wrong repetition is found instead of loaded. The price is that resuming takes longer as the run grows (OQ-009). Chosen by the coding agent, as in D-013 | [ADR 009](./adr/009-reproducible-runs.md), issues [54](https://github.com/francemazzi/worldsim/issues/54), [55](https://github.com/francemazzi/worldsim/issues/55), [56](https://github.com/francemazzi/worldsim/issues/56) |
 | D-017 | 2026-12-28 | ADR 018 is accepted: `run(n)` means n more ticks, and the seed does not cover what a model answers. The maintainer asked the coding agent to choose on their behalf | Issue [67](https://github.com/francemazzi/worldsim/issues/67) |
 | D-018 | 2026-12-28 | ADR 019 is accepted: connected worlds find their common point from their journals, and messages leave at the end of a tick. The maintainer asked the coding agent to choose on their behalf | Issue [70](https://github.com/francemazzi/worldsim/issues/70) |
+| D-019 | 2026-12-28 | ADR 020 is accepted: a function can decide in place of the model of a person, and a person can get a stronger model for some ticks within a limit of the world. No claim that such a population behaves like one on models only. The maintainer asked the coding agent to choose on their behalf | Issue [65](https://github.com/francemazzi/worldsim/issues/65) |
 
 ## Open questions
 

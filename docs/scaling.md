@@ -39,6 +39,21 @@ Whole worlds in perception mode, on a model that answers in 5 ms, with outbound 
 
 Range over 3 runs of 20 ticks, at most 50 agents at a time. Half of the turns are speech, except where the row says otherwise. Tokens are estimated at one for every 4 characters. All the agents think at every turn they have: [quiet turns](./perception.md#quiet-turns) are switched off.
 
+### Hybrid populations on a mock model
+
+How the engine handles [a crowd on rules](#rules-for-the-crowd): 1% of the agents on the full model, 9% on the light one and 90% on rules, of whom one in a hundred per tick asks for a promotion of 2 ticks. Both models are the same mock, which answers in 5 ms, so this says nothing about the time of real ones. `npx tsx --expose-gc benchmarks/hybrid.ts 5000`, and the same with `all-model`.
+
+| | Full model calls per tick | Light model calls per tick | p50 tick | p95 tick | Highest heap |
+|---|---|---|---|---|---|
+| 500, hybrid | 9 | 45 | 73–75 ms | 83–88 ms | 151–152 MB |
+| 1,000, hybrid | 19 | 90 | 138–148 ms | 181–188 ms | 210–242 MB |
+| 5,000, hybrid | 97 | 450 | 1.1–1.6 s | 1.4–2.3 s | 570–586 MB |
+| 500, all on the full model | 500 | 0 | 137–170 ms | 158–208 ms | 178–184 MB |
+| 1,000, all on the full model | 1,000 | 0 | 290–337 ms | 446–529 ms | 225–230 MB |
+| 5,000, all on the full model | 5,000 | 0 | 2.9–3.1 s | 4.8–6.7 s | 650–851 MB |
+
+Range over 3 runs of 10 ticks on 2026-12-28, at most 50 agents at a time, 2,000 agents for each km², in-memory stores and no journal. The machine was also doing other work. The rules of this benchmark are three lines long, and memory grows with the length of the run.
+
 ### The run journal
 
 What [recording a run](./guide/run-journal.md) adds to the worlds of the mock profile. `npx tsx benchmarks/journal.ts`
@@ -297,6 +312,65 @@ engine.addAgent({
 Agents without `llmTier` (or with `llmTier: "default"`) use the main `llm` config. If `lightLlm` is not set, light-tier agents fall back to the main model.
 
 Source: [`../src/llm/LLMAdapterPool.ts`](../src/llm/LLMAdapterPool.ts)
+
+---
+
+## Rules for the crowd
+
+In a large world most people do ordinary things. With a `policy`, a function decides in place of the model:
+
+```ts
+import { WorldEngine, worldRandom, type AgentPolicy } from "worldsim";
+
+const farmer: AgentPolicy = ({ percepts, state }) => {
+  if (state.energy < 20) return { actionType: "finish", stateUpdate: { energy: 80 } };
+  const question = percepts.find(({ stimulus }) => String(stimulus.payload).includes("?"));
+  if (question && worldRandom() < 0.5) return { actionType: "speak", content: "Ask me after the harvest" };
+  return { actionType: "interact", content: "works in the field" };
+};
+
+const village = new WorldEngine({ llm, promotions: { maxAtOnce: 10, maxTotal: 200 } });
+
+village.addAgent({
+  id: "farmer-1",
+  role: "person",
+  name: "Farmer 1",
+  policy: farmer,
+  promotion: {
+    when: ({ percepts }) => (percepts.some(({ stimulus }) => String(stimulus.payload).includes("flood")) ? "heard of a flood" : undefined),
+    ticks: 3,
+  },
+});
+```
+
+The function gets the facts a model would find in its prompt: unread messages, percepts, state, relationships, needs, the results of the tools it used and its rejected actions. Its memories are not there. It returns an action, tools to use with `toolCalls`, or `undefined` when there is nothing to do.
+
+- It is a person like the others. It hears only what reaches it, its actions go through the same governance, and its speech reaches the same people. It makes no model calls during a tick.
+- It must depend only on what it is given. For a draw use `worldRandom()`, not `Math.random()`, or the run cannot be [repeated](./guide/run-journal.md#repeating-a-run).
+- It decides at every tick. Set `initiativeInterval` on the agent to let quiet ticks pass.
+
+### A stronger model for a while
+
+`promotion` gives the agent the main model, or the one in `promotion.llm`, when `when` returns a reason. It also works for an agent with `llmTier: "light"`. After `ticks` ticks the agent is back to what it was, with what it learned: it is the same agent, and its memories, beliefs and relationships stay.
+
+Promotions cost money, so they have limits: `maxTimes` for each agent, by default 1, and `promotions.maxAtOnce` and `maxTotal` for the world. A world where someone can be promoted does not start without `maxAtOnce`. The event log has `agent:promoted` with the reason, `agent:promotion-ended`, and `agent:promotion-refused` when there was no room.
+
+### What a hybrid run can tell
+
+Rules are assumptions, and in a hybrid world they decide most of what happens. **Do not expect the same results as with a model for everybody.** Say in what you publish which part of the population follows rules, and compare a small version of your world in both ways first.
+
+A small check shows why. Eight neighbours for 5 ticks on a local `llama3.1:8b`, then the same with six of them on three lines of rules, with three seeds, on 2026-12-28 (`npx tsx benchmarks/hybridDifference.ts`):
+
+| | Model calls | Share of actions that are speech | Mean familiarity |
+|---|---|---|---|
+| All on the model | 40 | 0% | 0 |
+| 2 on the model, 6 on rules | 10 | 28–42% | 0.14–0.26 |
+
+This model only watched, the rules made people talk, and the relationships of the village follow from that. The two people who kept the model never spoke in either case. Another model or other rules give another difference.
+
+Why it works like this: [ADR 020](./adr/020-hybrid-populations.md).
+
+Source: [`../src/types/PolicyTypes.ts`](../src/types/PolicyTypes.ts)
 
 ---
 

@@ -1,3 +1,4 @@
+import type { AgentPolicy, PromotionConfig } from "./PolicyTypes.js";
 import type { AgentTool } from "./PluginTypes.js";
 import type { ActivitySchedule, TokenBudget } from "./ScheduleTypes.js";
 import type { LocationConfig } from "./LocationTypes.js";
@@ -101,6 +102,14 @@ export interface AgentConfig {
    * Agents with explicit `llm` config override this setting.
    */
   llmTier?: "full" | "light" | undefined;
+  /**
+   * Decides in place of the model, which is then never asked during a tick. What the agent perceives
+   * and what happens to its actions stay the same. Only for persons. With a policy
+   * `initiativeInterval` is 1 by default, because a decision costs nothing.
+   */
+  policy?: AgentPolicy | undefined;
+  /** Gives it a stronger model for some ticks. It needs `WorldConfig.promotions`. Only for persons. */
+  promotion?: PromotionConfig | undefined;
   /** External MCP servers this agent can connect to */
   mcp?: McpServerConfig[] | undefined;
   /**

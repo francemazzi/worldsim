@@ -11,6 +11,11 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Added
 
+- Populations that mix models and rules. With `AgentConfig.policy` a function decides in place of the model, and
+  the agent perceives and acts under the same rules as the others. `AgentConfig.promotion` gives an agent a
+  stronger model for some ticks, within the limits of `WorldConfig.promotions`. See
+  [Rules for the crowd](https://github.com/francemazzi/worldsim/blob/main/docs/scaling.md#rules-for-the-crowd)
+  ([#65](https://github.com/francemazzi/worldsim/issues/65)).
 - `replay: { from }` repeats a recorded run with no call to models, embeddings, external tools, MCP servers
   or other worlds. Every prompt, tool result and state is compared with the recording, and a difference
   ends the run with a `ReplayMismatchError` that says at which tick and for whom. `JournalReader.ticks()`

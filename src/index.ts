@@ -125,6 +125,13 @@ export type {
   AgentInternalState,
 } from "./types/AgentTypes.js";
 export type {
+  AgentPolicy,
+  PolicyDecision,
+  PromotionConfig,
+  PromotionLimits,
+  TurnView,
+} from "./types/PolicyTypes.js";
+export type {
   TimelineStamp,
   TimelineMetadata,
   ThinkingDelayConfig,
