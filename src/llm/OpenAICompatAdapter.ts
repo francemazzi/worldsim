@@ -1,4 +1,5 @@
-import OpenAI from "openai";
+import type OpenAI from "openai";
+import { createOpenAIClient, isConnectionError } from "./openAIClient.js";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import type { AgentMessage } from "../types/AgentTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
@@ -33,18 +34,15 @@ function parseToolArguments(raw: string): Pick<ToolCall, "arguments" | "argument
 }
 
 export class OpenAICompatAdapter implements LLMAdapter {
-  private client: OpenAI;
+  // Runtime-private: the client holds the API key, which must not show up when the adapter is logged.
+  readonly #client: OpenAI;
   private defaultModel: string;
   private defaultTemperature: number | undefined;
   private defaultMaxTokens: number | undefined;
   private retry: RetryConfig;
 
-  constructor(config: LLMConfig) {
-    this.client = new OpenAI({
-      baseURL: config.baseURL,
-      apiKey: config.apiKey,
-      ...(config.headers ? { defaultHeaders: config.headers } : {}),
-    });
+  constructor(config: LLMConfig, client: OpenAI = createOpenAIClient(config)) {
+    this.#client = client;
     this.defaultModel = config.model;
     this.defaultTemperature = config.temperature;
     this.defaultMaxTokens = config.maxTokens;
@@ -60,7 +58,7 @@ export class OpenAICompatAdapter implements LLMAdapter {
     messages: AgentMessage[],
     options?: ChatOptions,
   ): Promise<LLMResponse> {
-    const response = await this.withRetry(() => this.client.chat.completions.create({
+    const response = await this.withRetry(() => this.#client.chat.completions.create({
       model: options?.model ?? this.defaultModel,
       messages: this.convertMessages(messages),
       temperature: (options?.temperature ?? this.defaultTemperature) ?? null,
@@ -93,7 +91,7 @@ export class OpenAICompatAdapter implements LLMAdapter {
       },
     }));
 
-    const response = await this.withRetry(() => this.client.chat.completions.create({
+    const response = await this.withRetry(() => this.#client.chat.completions.create({
       model: options?.model ?? this.defaultModel,
       messages: this.convertMessages(messages),
       tools: openaiTools,
@@ -127,7 +125,7 @@ export class OpenAICompatAdapter implements LLMAdapter {
     messages: AgentMessage[],
     options?: ChatOptions,
   ): AsyncIterable<string> {
-    const stream = await this.withRetry(() => this.client.chat.completions.create({
+    const stream = await this.withRetry(() => this.#client.chat.completions.create({
       model: options?.model ?? this.defaultModel,
       messages: this.convertMessages(messages),
       temperature: (options?.temperature ?? this.defaultTemperature) ?? null,
@@ -160,7 +158,9 @@ export class OpenAICompatAdapter implements LLMAdapter {
     if (attempt >= this.retry.maxRetries) return false;
 
     const status = this.getStatusCode(err);
-    return status !== undefined && TRANSIENT_STATUS_CODES.has(status);
+    return status !== undefined
+      ? TRANSIENT_STATUS_CODES.has(status)
+      : isConnectionError(err);
   }
 
   private getRetryDelayMs(err: unknown, attempt: number): number {

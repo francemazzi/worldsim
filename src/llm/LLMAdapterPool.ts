@@ -1,21 +1,57 @@
+import { createHash } from "node:crypto";
+import type OpenAI from "openai";
 import type { LLMConfig } from "../types/WorldTypes.js";
 import type { AgentConfig } from "../types/AgentTypes.js";
 import type { LLMAdapter } from "./LLMAdapter.js";
 import { OpenAICompatAdapter } from "./OpenAICompatAdapter.js";
+import { createOpenAIClient } from "./openAIClient.js";
 import { ResponseCache } from "./ResponseCache.js";
 
 /** Builds the adapter for one resolved LLM configuration. */
 export type LLMAdapterFactory = (config: LLMConfig) => LLMAdapter;
 
-const createOpenAICompatAdapter: LLMAdapterFactory = (config) => new OpenAICompatAdapter(config);
+/** Adapters with settings of their own over one HTTP client per endpoint and credential. */
+function openAICompatFactory(): LLMAdapterFactory {
+  const clients = new Map<string, OpenAI>();
+  return (config) => {
+    const key = fingerprint([config.baseURL, config.apiKey, config.headers]);
+    let client = clients.get(key);
+    if (!client) {
+      client = createOpenAIClient(config);
+      clients.set(key, client);
+    }
+    return new OpenAICompatAdapter(config, client);
+  };
+}
+
+/** A hash, so that no credential ends up in a key. */
+function fingerprint(values: unknown[]): string {
+  return createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
+function configFingerprint(config: LLMConfig): string {
+  return fingerprint([
+    config.baseURL,
+    config.apiKey,
+    config.headers,
+    config.model,
+    config.temperature,
+    config.maxTokens,
+    config.maxRetries,
+    config.retryInitialDelayMs,
+    config.retryMaxDelayMs,
+    config.retryBackoffFactor,
+  ]);
+}
 
 /**
- * Manages a pool of LLM adapters, caching by config fingerprint.
- * Agents sharing the same LLM config share a single adapter instance.
+ * Manages a pool of LLM adapters. Agents whose resolved settings are all equal
+ * share an adapter; with any difference each one gets its own.
  */
 export class LLMAdapterPool {
-  private worldConfig: LLMConfig;
-  private lightConfig: LLMConfig | undefined;
+  // Runtime-private: they hold credentials, which must not show up when the pool is logged.
+  readonly #worldConfig: LLMConfig;
+  readonly #lightConfig: LLMConfig | undefined;
   private pool: Map<string, LLMAdapter> = new Map();
   private cacheEnabled: boolean;
   private cacheTtl: number;
@@ -26,10 +62,10 @@ export class LLMAdapterPool {
     lightConfig?: LLMConfig,
     cacheEnabled = false,
     cacheTtl = 5,
-    private readonly createAdapter: LLMAdapterFactory = createOpenAICompatAdapter,
+    private readonly createAdapter: LLMAdapterFactory = openAICompatFactory(),
   ) {
-    this.worldConfig = worldConfig;
-    this.lightConfig = lightConfig;
+    this.#worldConfig = worldConfig;
+    this.#lightConfig = lightConfig;
     this.cacheEnabled = cacheEnabled;
     this.cacheTtl = cacheTtl;
   }
@@ -47,13 +83,13 @@ export class LLMAdapterPool {
   /**
    * Returns an LLM adapter for the given agent config.
    * Resolution order: agent.llm override > llmTier-based config > world config.
-   * Adapters are cached by config fingerprint.
+   * An agent's own headers replace the world's, which only go to the world's endpoint.
    */
   getAdapter(agentConfig: AgentConfig): LLMAdapter {
     const resolved = this.resolveConfig(agentConfig);
     const cacheKey = this.cacheEnabled
-      ? `cached:${this.fingerprint(resolved)}`
-      : this.fingerprint(resolved);
+      ? `cached:${configFingerprint(resolved)}`
+      : configFingerprint(resolved);
 
     const existing = this.pool.get(cacheKey);
     if (existing) return existing;
@@ -75,11 +111,11 @@ export class LLMAdapterPool {
    * Returns the world-level adapter (used for non-agent operations).
    */
   getWorldAdapter(): LLMAdapter {
-    const key = this.fingerprint(this.worldConfig);
+    const key = configFingerprint(this.#worldConfig);
     const existing = this.pool.get(key);
     if (existing) return existing;
 
-    const adapter = this.createAdapter(this.worldConfig);
+    const adapter = this.createAdapter(this.#worldConfig);
     this.pool.set(key, adapter);
     return adapter;
   }
@@ -89,28 +125,28 @@ export class LLMAdapterPool {
     const agentLlm = agentConfig.llm;
     if (agentLlm) {
       return {
-        baseURL: agentLlm.baseURL ?? this.worldConfig.baseURL,
-        apiKey: agentLlm.apiKey ?? this.worldConfig.apiKey,
-        model: agentLlm.model ?? this.worldConfig.model,
-        temperature: agentLlm.temperature ?? this.worldConfig.temperature,
-        maxTokens: agentLlm.maxTokens ?? this.worldConfig.maxTokens,
-        maxRetries: agentLlm.maxRetries ?? this.worldConfig.maxRetries,
-        retryInitialDelayMs: agentLlm.retryInitialDelayMs ?? this.worldConfig.retryInitialDelayMs,
-        retryMaxDelayMs: agentLlm.retryMaxDelayMs ?? this.worldConfig.retryMaxDelayMs,
-        retryBackoffFactor: agentLlm.retryBackoffFactor ?? this.worldConfig.retryBackoffFactor,
+        baseURL: agentLlm.baseURL ?? this.#worldConfig.baseURL,
+        apiKey: agentLlm.apiKey ?? this.#worldConfig.apiKey,
+        model: agentLlm.model ?? this.#worldConfig.model,
+        temperature: agentLlm.temperature ?? this.#worldConfig.temperature,
+        maxTokens: agentLlm.maxTokens ?? this.#worldConfig.maxTokens,
+        maxRetries: agentLlm.maxRetries ?? this.#worldConfig.maxRetries,
+        retryInitialDelayMs: agentLlm.retryInitialDelayMs ?? this.#worldConfig.retryInitialDelayMs,
+        retryMaxDelayMs: agentLlm.retryMaxDelayMs ?? this.#worldConfig.retryMaxDelayMs,
+        retryBackoffFactor: agentLlm.retryBackoffFactor ?? this.#worldConfig.retryBackoffFactor,
+        headers: agentLlm.headers
+          ?? (agentLlm.baseURL == null || agentLlm.baseURL === this.#worldConfig.baseURL
+            ? this.#worldConfig.headers
+            : undefined),
       };
     }
 
     // llmTier: "light" uses the light config if available
-    if (agentConfig.llmTier === "light" && this.lightConfig) {
-      return this.lightConfig;
+    if (agentConfig.llmTier === "light" && this.#lightConfig) {
+      return this.#lightConfig;
     }
 
-    return this.worldConfig;
-  }
-
-  private fingerprint(config: LLMConfig): string {
-    return `${config.baseURL}|${config.apiKey}|${config.model}`;
+    return this.#worldConfig;
   }
 
   clear(): void {
