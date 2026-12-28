@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- The LangGraph graph is compiled once instead of at each iteration, and agents without tools
+  no longer use it ([#34](https://github.com/francemazzi/worldsim/issues/34)).
 - Delivered messages, their metadata and stimulus payloads are immutable, and a message to
   many recipients is one shared record with one place in the timeline. A plugin that
   changed them in place gets a `TypeError`: return a copy instead. The message of an
