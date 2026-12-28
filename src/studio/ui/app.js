@@ -225,8 +225,6 @@
     for (const agent of state.agents) {
       if (data.statuses[agent.id]) agent.status = data.statuses[agent.id];
     }
-    // The snapshot can come before the agents of a world that is starting.
-    if (data.totalAgents !== state.agents.length) loadAgents();
     addEvents(data.events.filter(matchesFilters));
     if (ticked && state.page === "perception" && !state.perception.loading) loadPerception();
     render();
@@ -2168,30 +2166,26 @@
   }
 
   // ── Chart drawing ───────────────────────────────────────────────────
+  // The words of src/analysis/moodValence.ts, and a few more.
   const MOOD_COLORS = {
-    neutral: "#8b949e",
-    happy: "#3fb950", felice: "#3fb950", contento: "#3fb950",
+    neutral: "#8b949e", neutro: "#8b949e", neutra: "#8b949e",
+    happy: "#3fb950", felice: "#3fb950", contento: "#3fb950", contenta: "#3fb950",
     sad: "#6e7681", triste: "#6e7681",
-    angry: "#f85149", arrabbiato: "#f85149", furioso: "#f85149",
-    anxious: "#d29922", ansioso: "#d29922", preoccupato: "#d29922",
-    excited: "#58a6ff", eccitato: "#58a6ff", entusiasta: "#58a6ff",
-    frustrated: "#f0883e", frustrato: "#f0883e",
-    calm: "#56d364", calmo: "#56d364", sereno: "#56d364",
-    curious: "#bc8cff", curioso: "#bc8cff",
+    angry: "#f85149", arrabbiato: "#f85149", arrabbiata: "#f85149", furioso: "#f85149", furiosa: "#f85149",
+    anxious: "#d29922", ansioso: "#d29922", ansiosa: "#d29922", preoccupato: "#d29922",
+    excited: "#58a6ff", eccitato: "#58a6ff", eccitata: "#58a6ff", entusiasta: "#58a6ff",
+    frustrated: "#f0883e", frustrato: "#f0883e", frustrata: "#f0883e",
+    calm: "#56d364", calmo: "#56d364", calma: "#56d364", sereno: "#56d364", serena: "#56d364",
+    curious: "#bc8cff", curioso: "#bc8cff", curiosa: "#bc8cff",
     worried: "#d29922", preoccupata: "#d29922",
     determined: "#58a6ff", determinato: "#58a6ff", determinata: "#58a6ff",
-    hopeful: "#56d364", speranzoso: "#56d364",
-    resigned: "#6e7681", rassegnato: "#6e7681",
+    hopeful: "#56d364", speranzoso: "#56d364", speranzosa: "#56d364",
+    resigned: "#6e7681", rassegnato: "#6e7681", rassegnata: "#6e7681",
     irritated: "#f0883e", irritato: "#f0883e", irritata: "#f0883e",
     thoughtful: "#bc8cff", riflessivo: "#bc8cff", riflessiva: "#bc8cff",
     optimistic: "#3fb950", ottimista: "#3fb950",
     pessimistic: "#6e7681", pessimista: "#6e7681",
   };
-
-  function moodColor(mood) {
-    const m = (mood || "neutral").toLowerCase();
-    return MOOD_COLORS[m] || "#8b949e";
-  }
 
   function drawMoodHeatmap() {
     const container = document.getElementById("mood-heatmap");
@@ -2213,7 +2207,9 @@
     const cellH = Math.min(28, (canvas.height - topMargin - 10) / agents.length);
     const maxTick = state.report.summary.totalTicks;
     const chartW = canvas.width - labelWidth - 20;
-    const cellW = Math.max(4, chartW / maxTick);
+    // A run is measured before its first tick, as tick 0, and at the end of each one.
+    const cellW = chartW / (maxTick + 1);
+    const gap = cellW > 4 ? 1 : 0;
 
     // Header ticks
     ctx.fillStyle = "#8b949e";
@@ -2237,11 +2233,20 @@
 
       // Cells
       const moodMap = new Map(a.moodTrajectory.map((s) => [s.tick, s.mood]));
-      for (let t = 0; t < maxTick; t++) {
-        const mood = moodMap.get(t + 1) || "neutral";
-        ctx.fillStyle = moodColor(mood);
+      for (let t = 0; t <= maxTick; t++) {
+        const mood = moodMap.get(t);
+        if (!mood) continue;
+        const x = labelWidth + t * cellW + gap;
+        const color = MOOD_COLORS[mood.toLowerCase()];
         ctx.globalAlpha = 0.85;
-        ctx.fillRect(labelWidth + t * cellW + 1, y + 1, cellW - 2, cellH - 2);
+        if (color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y + 1, cellW - 2 * gap, cellH - 2);
+        } else {
+          // A mood without a colour of its own is only outlined.
+          ctx.strokeStyle = "#8b949e";
+          ctx.strokeRect(x + 0.5, y + 1.5, cellW - 2 * gap - 1, cellH - 3);
+        }
         ctx.globalAlpha = 1.0;
       }
     }
@@ -2267,7 +2272,7 @@
     const topMargin = 20;
     const chartW = canvas.width - leftMargin - 20;
     const chartH = canvas.height - topMargin - bottomMargin;
-    const maxTick = state.report.summary.totalTicks;
+    const maxTick = Math.max(1, state.report.summary.totalTicks);
 
     // Axes
     ctx.strokeStyle = "#30363d";
@@ -2310,7 +2315,7 @@
       ctx.beginPath();
       let started = false;
       for (const snap of a.energyTrajectory) {
-        const x = leftMargin + ((snap.tick - 1) / maxTick) * chartW;
+        const x = leftMargin + (snap.tick / maxTick) * chartW;
         const y = topMargin + chartH - (snap.energy / 100) * chartH;
         if (!started) {
           ctx.moveTo(x, y);
