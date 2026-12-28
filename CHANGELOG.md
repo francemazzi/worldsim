@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-28
+
+**Please upgrade from 1.7.0.** In a new installation of 1.7.0 agents do nothing, without an error. See
+the first entry under Fixed.
+
+Some behaviour changes, and three store methods that deleted the data of every world are gone. Read
+[upgrading from 1.7](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md#from-17-to-18) first.
+
 ### Added
 
 - A rumour experiment in `evaluation/rumour`: one person gets a detail that nobody could guess, and

@@ -13,7 +13,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Control requests work.** A `control_agent` request made at tick N is in force from tick N+1, so agents that a control agent asked to stop will now stop. For `pauseAgent()`, `resumeAgent()` and `stopAgent()` the log has one event (`agent:paused`, `agent:resumed`, `agent:stopped`) and the hook runs once; before, a second `agent:pause` could follow.
 - **Blocking is available, not automatic.** With `governance: { mode: "enforce" }` a blocked action has no effect. Without it nothing changes: verdicts are recorded after the action, as before. See [the two modes](/guide/creating-scenarios#governance-watch-or-decide).
 
-## Unreleased
+## From 1.7 to 1.8
 
 - **Needs grow for every agent, not only for the ones that act.** With `defaultActiveTickRatio`, or while an agent is paused, its needs used to stand still. Lower `decayPerTick` if you had raised it to make up for that. See [Needs](../perception.md#needs-and-the-satisfier-loop).
 - **In perception mode agents no longer ask the model at every tick.** With nothing new, no active need and no message, a turn is a passive `perceive` with status `quiet`, and the agent acts on its own initiative after 5 quiet ticks. Set `initiativeInterval: 1` for the previous behaviour. See [Quiet turns](../perception.md#quiet-turns).
