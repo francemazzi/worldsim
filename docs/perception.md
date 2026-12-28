@@ -265,6 +265,21 @@ Default rules (Italian + English aware):
 | `finish` or `observe` with `internalState.energy < 30`| `satisfy("fatigue", 0.2)` |
 | `speak` inside a topic with ≥ 2 participants          | `satisfy("social", 0.1)` |
 
+Structured data comes before keywords: an `affordanceVerb`, `verb` or `action`
+such as `drink` or `sleep`, and tool results, including those in the
+`toolResults` array of a `tool_call`.
+
+One action satisfies each need at most once. Rules are tried in this order, and
+the first one that satisfies a need wins:
+
+1. your own `rules`, in the order you list them;
+2. structured rules;
+3. the keyword rules above.
+
+A custom rule that calls `satisfy(needId, 0)` switches the built-in effect off
+for the actions it matches. During the sleep hours of `schedule.sleepCycle`,
+fatigue also drops by 0.02 per tick.
+
 You can replace the defaults with your own:
 
 ```ts
