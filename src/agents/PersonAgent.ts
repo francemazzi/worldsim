@@ -1,7 +1,7 @@
 import { createRecordId, worldNow } from "../engine/worldScope.js";
 import { BaseAgent } from "./BaseAgent.js";
 import type { AgentStoreOptions, TickContext } from "./BaseAgent.js";
-import type { AgentDiagnosticsDeps } from "./internal/AgentDeps.js";
+import type { AgentDiagnosticsDeps, TurnRecord } from "./internal/AgentDeps.js";
 import {
   parseAgentAction,
   applyEnergyDecay,
@@ -63,6 +63,8 @@ export class PersonAgent extends BaseAgent {
   private pluginRegistry?: AgentStoreOptions["pluginRegistry"];
   private getWorldContext?: (() => WorldContext) | undefined;
   private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
+  private readonly recordTurn: AgentDiagnosticsDeps["recordTurn"];
+  private ignored: TurnRecord["ignored"] = { attention: [], plugin: [] };
   private responseRepairAttempts: number;
   private readonly initiativeInterval: number;
   /** From this tick on the agent thinks even if nothing happens. It does so at its first one. */
@@ -114,6 +116,7 @@ export class PersonAgent extends BaseAgent {
     this.pluginRegistry = options?.pluginRegistry;
     this.getWorldContext = options?.getWorldContext;
     this.logDiagnostic = options?.logDiagnostic;
+    this.recordTurn = options?.recordTurn;
     this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
     this.actionGate = options?.actionGate;
     this.toolRunner = options?.toolRunner;
@@ -210,9 +213,17 @@ export class PersonAgent extends BaseAgent {
       let turn: Turn;
       try {
         attended ??= await this.computeAttendedPercepts(ctx.tickCount, relationships);
+        const messages = incomingMessages.filter((message) => !this.isAlsoPercept(message));
+        this.recordTurn?.({
+          round: i,
+          firstAction: this.lastAction.tick === ctx.tickCount ? this.lastAction.count + 1 : 1,
+          messages: messages.map(({ id }) => id),
+          percepts: attended.map(({ percept }) => percept.stimulus.id),
+          ignored: this.ignored,
+        });
         if (this.pluginRegistry?.hasHook("onTurnInput")) {
           await this.pluginRegistry.runHook("onTurnInput", this.id, {
-            messages: incomingMessages.filter((message) => !this.isAlsoPercept(message)),
+            messages,
             percepts: attended.map(({ percept }) => percept),
           }, ctx);
         }
@@ -382,7 +393,7 @@ export class PersonAgent extends BaseAgent {
     iterationIndex: number,
   ): TimelineMetadata {
     const observedMessageIds = observedMessages.map((m) => m.id);
-    const causalMetadata = observedMessageIds.length > 0 ? { observedMessageIds } : {};
+    const causalMetadata = { actionId: action.actionId, ...(observedMessageIds.length > 0 ? { observedMessageIds } : {}) };
 
     if (!this.timeline) return causalMetadata;
 
@@ -828,6 +839,8 @@ REGOLE DI RISPOSTA:
     }
 
     let raw = this.perceiveRetained(tick);
+    const reached = idsOf(raw);
+    this.ignored = { attention: [], plugin: [] };
     const worldCtx = this.getWorldContext?.();
     const { perceptionEngine, pluginRegistry } = this;
     if (pluginRegistry && worldCtx) {
@@ -836,6 +849,8 @@ REGOLE DI RISPOSTA:
           pluginRegistry.runPerceptDeliveredHooks(this.id, percepts, worldCtx))));
       raw = await pluginRegistry.runPerceptsGatheredHooks(this.id, delivered.flat(), worldCtx);
     }
+    const left = idsOf(raw);
+    this.ignored.plugin = reached.filter((id) => !left.includes(id));
     if (raw.length === 0) return [];
     this.rememberTopicParticipants(raw);
 
@@ -857,6 +872,7 @@ REGOLE DI RISPOSTA:
       && !this.recentPerceivedStimulusIds.includes(stimulus.id)));
 
     const seen = ranked.map((r) => r.percept.stimulus.id);
+    this.ignored.attention = left.filter((id) => !seen.includes(id));
     if (seen.length > 0) {
       this.recentPerceivedStimulusIds = [
         ...this.recentPerceivedStimulusIds,
@@ -1060,4 +1076,8 @@ function formatCallLine(msg: Message): string {
   const number = msg.metadata?.fromNumber;
   const label = number ? `${number} (${msg.from})` : msg.from;
   return `[${label}]: ${msg.content}`;
+}
+
+function idsOf(percepts: Percept[]): string[] {
+  return percepts.map(({ stimulus }) => stimulus.id);
 }

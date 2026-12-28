@@ -396,3 +396,4 @@ body {
 }
 .muted { color: var(--text-muted); }
 .need-bar { font-family: var(--font); }
+.why-button { margin-left: auto; flex-shrink: 0; }

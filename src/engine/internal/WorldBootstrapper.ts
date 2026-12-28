@@ -148,6 +148,7 @@ export class WorldBootstrapper {
         actionGate,
         toolRunner,
         exclusive: (agentId, work) => this.runtime.turnStage.exclusive(agentId, work),
+        recordTurn: journal && ((turn) => journal.record("turn", { subject: agentConfig.id, facts: { ...turn } })),
         logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
         responseRepairAttempts: this.runtime.config.responseRepairAttempts,
         initiativeInterval: this.runtime.config.initiativeInterval,
@@ -334,7 +335,7 @@ export class WorldBootstrapper {
       const { id, kind, channel, source, tick: _tick, ...content } = stim;
       journal.record("stimulus", {
         subject: source.id,
-        facts: { stimulusId: id, kind, channel, receivedBy: [...perceptionEngine.perceiveStimulus(stim).keys()] },
+        facts: { stimulusId: id, kind, channel, actionId: stim.metadata?.["actionId"], receivedBy: [...perceptionEngine.perceiveStimulus(stim).keys()], missedBy: perceptionEngine.missedBy(stim) },
         content,
       });
     };

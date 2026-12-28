@@ -22,6 +22,20 @@ npx worldsim studio
 - **Relationship Graph** — visualize who influences whom and how social ties evolve
 - **Report** — review post-run metrics, trends, and behavior distribution
 
+## Why did they act?
+
+Each action in the **Event Log** has a button, **Why?**, that opens what is known about it: what the agent read, what did not reach it and for which reason, the rules and the verdict, what followed, and the cost of the turn. From what it read you can go back to the action of whoever said it.
+
+It reads the [journal of the run](./run-journal.md#why-an-agent-did-something), so the run must have one: set `WorldConfig.journal`, or give the command line a folder. An action can be opened once its tick has ended.
+
+```bash
+npx worldsim studio --record ./runs
+```
+
+`--record` works with `demo` and `run` too, not with `demo --offline`. The folder then holds all that agents read and wrote: see [personal data](./run-journal.md#personal-data-and-credentials).
+
+When Studio has a `token`, this view hides the text of private messages, of thoughts and of what tools were given and answered. `--diagnostics`, or `diagnostics: true` in the options, shows them. The setting is about this view only: the event log shows the payload of actions to whoever can open Studio.
+
 ## Programmatic setup
 
 ```typescript

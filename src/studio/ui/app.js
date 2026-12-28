@@ -31,6 +31,10 @@
     worldRuns: [],
     compare: null,
     selectedCompareRuns: [],
+    // Why an action happened
+    why: { actionId: null, answer: null, error: null },
+    whyBack: [],
+    whyFrom: null,
     topics: null,
     topicsLoading: false,
     narrative: null,
@@ -739,6 +743,7 @@
       case "agents": return renderAgents();
       case "agentDetail": return renderAgentDetail();
       case "events": return renderEvents();
+      case "why": return renderWhy();
       case "perception": return renderPerceptionPage();
       case "graph": return renderGraphPage();
       case "scenarios": return renderScenariosPage();
@@ -1001,7 +1006,83 @@
         <span class="event-type">${esc(event.type)}</span>
         <span class="event-agent">${esc(event.agentName || event.agentId || "—")}</span>
         <span class="event-payload">${esc(payload)}</span>
+        ${whyButton(String(event.type).startsWith("action:") && event.payload?.actionId)}
       </div>
+    `;
+  }
+
+  // ── Why did they act? ──────────────────────────────────────────────
+  // What the journal recorded: nothing here is computed again or guessed.
+  function whyButton(actionId, text = "Why?") {
+    return actionId ? `<button class="btn btn-sm why-button" data-why="${esc(actionId)}">${esc(text)}</button>` : "";
+  }
+
+  async function loadWhy(actionId, { back = false } = {}) {
+    if (!back && state.page === "why" && state.why.actionId) state.whyBack.push(state.why.actionId);
+    if (state.page !== "why") {
+      state.whyBack = [];
+      state.whyFrom = [state.page, state.agentDetailId];
+    }
+    state.page = "why";
+    state.why = { actionId, answer: null, error: null };
+    state.firstRow = {};
+    render();
+    let answer = null;
+    let error = null;
+    try {
+      answer = await api(withWorld(`/actions/why?actionId=${encodeURIComponent(actionId)}`));
+      if (answer.error) [answer, error] = [null, answer.error];
+    } catch (err) {
+      error = err && err.message ? err.message : String(err);
+    }
+    // Another one was opened in the meantime.
+    if (state.page !== "why" || state.why.actionId !== actionId) return;
+    state.why = { actionId, answer, error };
+    render();
+  }
+
+  function renderWhy() {
+    const { actionId, answer: a, error } = state.why;
+    const text = (value) => {
+      if (value === undefined) return "(not recorded)";
+      if (typeof value !== "string") return JSON.stringify(value);
+      // Agents send what they say as JSON.
+      return value.startsWith('"') ? value.slice(1, -1) : value;
+    };
+    const head = `
+      <button class="btn btn-sm" id="why-back" style="background:var(--border)">Back</button>
+      <div class="section-title" style="margin-top:12px">Why did they act?</div>`;
+    if (error) return `${head}<div class="card"><div class="empty-state"><div class="empty-state-text">${esc(error)}</div></div></div>`;
+    if (!a) return `${head}<div class="card">Loading ${esc(actionId)}...</div>`;
+    const card = (id, title, body, empty) => `
+      <div class="card" id="why-${id}">
+        <div class="card-header"><span class="card-title">${title}</span></div>
+        ${body || `<div class="empty-state-text">${empty}</div>`}
+      </div>`;
+    const row = (what, content, extra = "") => `
+      <div class="event-row">
+        <span class="event-type">${esc(what)}</span>
+        <span class="event-payload">${esc(content)}</span>
+        ${extra}
+      </div>`;
+    const source = (item) => `T${item.tick} ${item.from}`;
+    const mark = (item) => a.respondsTo && item.id === a.respondsTo.stimulusId
+      ? `<span class="badge">${a.respondsTo.stated ? "it answers this" : "strongest, taken as the cause"}</span>` : "";
+    const { cost, effects, outcome } = a;
+    return `${head}
+      <div class="section-subtitle">Only what was recorded: what was in front of the agent, not what the model was thinking.</div>
+      ${card("action", `${esc(a.agentId)}, tick ${esc(a.tick)}`, row(a.actionType, text(a.payload)))}
+      ${card("read", "1. What it read", pageOf("whyRead", a.read).map((item) => row(source(item), text(item.content), mark(item) + whyButton(item.actionId))).join("")
+        + renderPager("whyRead", a.read.length), "Nothing new: it acted on its own initiative.")}
+      ${card("missed", "2. What did not reach it", pageOf("whyMissed", a.missed).map((item) => row(source(item), item.reason.replaceAll("_", " "), whyButton(item.actionId))).join("")
+        + renderPager("whyMissed", a.missed.length), "Nothing.")}
+      ${card("rules", "3. Rules and verdict", row(outcome.tookEffect ? "took effect" : "blocked", [outcome.verdict?.replaceAll("_", " "), outcome.reason, outcome.suggestion].filter(Boolean).join(" - "))
+        + a.rules.map((rule) => row(rule.id, [rule.enforcement, rule.instruction].filter(Boolean).join(": "))).join(""))}
+      ${card("effects", "4. What followed", effects.tools.map((tool) => row(tool.tool, tool.failed ? `failed: ${text(tool.error)}` : `${text(tool.input)} -> ${text(tool.result)}`)).join("")
+        + effects.messages.map((message) => row(`to ${message.to.slice(0, 10).join(", ")}${message.to.length > 10 ? ` and ${message.to.length - 10} more` : ""}`, text(message.content))).join(""),
+        outcome.tookEffect ? "Nobody noticed it." : "Nothing: it was blocked.")}
+      ${card("changes", "Changed by the end of the tick, also by others", a.changedInTick.map((change) => row(change.id, change.values ? JSON.stringify(change.values).slice(0, 300) : change.changes.join(", "))).join(""), "Nothing.")}
+      ${card("cost", "Cost of the turn", row(cost.models.join(", ") || "no model", `${cost.requests} ${cost.requests === 1 ? "request" : "requests"}, ${cost.cached} from the cache, ${cost.inputTokens} tokens read, ${cost.outputTokens} written, ${cost.durationMs} ms`))}
     `;
   }
 
@@ -2235,6 +2316,15 @@
         const id = el.getAttribute("data-agent-detail");
         if (id) navigate("agentDetail", id);
       });
+    });
+
+    document.querySelectorAll("[data-why]").forEach((el) => {
+      el.addEventListener("click", () => loadWhy(el.getAttribute("data-why")));
+    });
+    document.getElementById("why-back")?.addEventListener("click", () => {
+      const last = state.whyBack.pop();
+      if (last) loadWhy(last, { back: true });
+      else navigate(...state.whyFrom);
     });
 
     // Perception page handlers

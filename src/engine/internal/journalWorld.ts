@@ -2,7 +2,7 @@ import type { AgentConfig } from "../../types/AgentTypes.js";
 import type { JournalManifest } from "../../types/JournalTypes.js";
 import type { Relationship } from "../../types/GraphTypes.js";
 import type { Message } from "../../messaging/Message.js";
-import { isPrivateMessage } from "../../messaging/Message.js";
+import { isPrivateMessage, type MessageMetadata } from "../../messaging/Message.js";
 import type { RulesContext } from "../../types/RulesTypes.js";
 import type { WorldEvent } from "../../types/WorldTypes.js";
 import { describeConfig } from "../../journal/describeConfig.js";
@@ -41,11 +41,11 @@ export function describeRun({ config, context, runId, pendingAgentConfigs, plugi
   };
 }
 
-export function recordEvent(journal: RunJournal, { type, agentId, payload }: WorldEvent): void {
+export function recordEvent(journal: RunJournal, { type, agentId, payload, metadata }: WorldEvent): void {
   const { actionId, actionType, verdict, interventionId } = (payload ?? {}) as Record<string, unknown>;
   journal.record("event", {
     subject: agentId || undefined,
-    facts: { event: type, actionId, actionType, verdict, interventionId },
+    facts: { event: type, actionId, actionType, verdict, interventionId, ...((metadata as MessageMetadata | undefined)?.channel === "direct" ? { private: true } : {}) },
     content: { payload },
   });
 }
@@ -65,7 +65,7 @@ export function createMessageRecorder(journal: RunJournal): (message: Message) =
     const same = last?.message.id === id && last.message.content === content && last.message.metadata === metadata;
     const entry = journal.record("message", {
       subject: from,
-      facts: { messageId: id, to, type, private: isPrivateMessage(message), ...(same ? { sameContentAs: last!.entry } : {}) },
+      facts: { messageId: id, to, type, private: isPrivateMessage(message), actionId: metadata?.actionId, ...(same ? { sameContentAs: last!.entry } : {}) },
       content: same ? undefined : { content, metadata },
     });
     if (!same) last = { message, entry };

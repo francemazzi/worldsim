@@ -9,7 +9,7 @@ import { recordedTicks } from "./recordedTicks.js";
 
 /** In the order in which a tick goes, so that the first difference is the one that others can come from. */
 const ORDER: ReadonlyArray<JournalEntry["type"]> = [
-  "tool:definition", "arrival", "intervention", "rules", "mcp:tools", "world:order", "model:call", "tool:call", "event", "message", "stimulus",
+  "tool:definition", "arrival", "intervention", "rules", "mcp:tools", "world:order", "turn", "model:call", "tool:call", "event", "message", "stimulus",
   "agent:state", "entity:state", "relationships",
 ];
 const compared = new Set(ORDER);

@@ -18,6 +18,8 @@ export interface JournalConfig {
  * - `tick:start`, `tick:end`
  * - `rules`: the rules in force, at the start and after every change
  * - `model:call`: a request to a model and its answer or error, also when it comes from the cache
+ * - `turn`: what an agent was about to read, by ID, before its requests to the model. `ignored` has what
+ *   reached its senses and not its prompt, by reason. Its actions are numbered from `firstAction`
  * - `tool:definition`: what models are told about a tool, before its first use
  * - `tool:call`: a tool with its input and its result or error
  * - `mcp:tools`: the tools that an MCP server offered to an agent
@@ -26,13 +28,13 @@ export interface JournalConfig {
  * - `intervention`: an intervention when it is applied, with its rules read from their files
  * - `world:order`: who changed the world first, each time that several agents were about to
  * - `message`: a message for one recipient, or `*`
- * - `stimulus`: something that could be perceived, and who perceived it
+ * - `stimulus`: something that could be perceived, and who perceived it. `missedBy` has those who could have and did not, by reason
  * - `event`: an entry of the event log: actions, verdicts, interventions, changes of status
  * - `agent:state`, `entity:state`: the parts that changed since the last entry of the same subject
  * - `relationships`: those that changed or ended during the tick
  */
 export type JournalEntryType =
-  | "run:start" | "run:end" | "tick:start" | "tick:end" | "rules" | "model:call"
+  | "run:start" | "run:end" | "tick:start" | "tick:end" | "rules" | "turn" | "model:call"
   | "tool:definition" | "tool:call" | "mcp:tools" | "embedding" | "arrival" | "intervention" | "world:order"
   | "message" | "stimulus" | "event" | "agent:state" | "entity:state" | "relationships";
 

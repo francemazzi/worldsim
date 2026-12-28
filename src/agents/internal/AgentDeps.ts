@@ -117,10 +117,24 @@ export interface AgentDiagnosticsDeps {
   /** Runs what changes the world for others when no other agent is acting. Default: at once. */
   exclusive?: (<T>(agentId: string, work: () => Promise<T>) => Promise<T>) | undefined;
   logDiagnostic?: (<T extends AgentDiagnosticType>(type: T, payload: AgentDiagnostics[T]) => void) | undefined;
+  /** For the journal of the run: what the agent is about to read. */
+  recordTurn?: ((turn: TurnRecord) => void) | undefined;
   /** Quiet ticks before the agent thinks on its own initiative. */
   initiativeInterval?: number | undefined;
   /** How many times to ask the model again after an invalid response. Default 0. */
   responseRepairAttempts?: number | undefined;
+}
+
+export interface TurnRecord {
+  round: number;
+  /** The number of the first action that can come out of it. */
+  firstAction: number;
+  /** IDs, without the speech that `percepts` already contains. */
+  messages: string[];
+  /** IDs of stimuli, the ones with most weight first. */
+  percepts: string[];
+  /** Stimuli that reached its senses and not its prompt. */
+  ignored: { attention: string[]; plugin: string[] };
 }
 
 export interface AgentDiagnostics {

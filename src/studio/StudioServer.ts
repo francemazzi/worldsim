@@ -14,6 +14,7 @@ import { registerVectorApi } from "./api/vectorApi.js";
 import { registerReportApi } from "./api/reportApi.js";
 import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
+import { registerExplainApi } from "./api/explainApi.js";
 import { createScenario } from "../scenario/createScenario.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
@@ -67,6 +68,8 @@ export class StudioServer {
   private worldRegistry: MultiWorldRegistry;
   private readonly live = new Map<StudioRun, LiveUpdates>();
   private access: ServerAccess;
+  private readonly record: string | undefined;
+  private readonly diagnostics: boolean;
 
   constructor(options: ServerAccessOptions & {
     engine?: WorldEngine | undefined;
@@ -74,7 +77,13 @@ export class StudioServer {
     port?: number | undefined;
     reportGetter?: (() => SimulationReport | null) | undefined;
     scenarioPresets?: ScenarioPreset[] | undefined;
+    /** Folder for the journals of the scenarios started here. Default: they are not recorded. */
+    record?: string | undefined;
+    /** See {@link StudioOptions.diagnostics}. */
+    diagnostics?: boolean | undefined;
   }) {
+    this.record = options.record;
+    this.diagnostics = options.diagnostics ?? options.token === undefined;
     this.access = new ServerAccess("WorldSim Studio", options);
     this.port = options.port ?? STUDIO_DEFAULTS.port;
     this.scenarioPresets = options.scenarioPresets ?? [];
@@ -167,6 +176,7 @@ export class StudioServer {
     registerAgentsApi(this.router, run);
     registerEventsApi(this.router, run);
     registerPerceptionApi(this.router, run);
+    registerExplainApi(this.router, run, this.diagnostics);
     registerMemoryApi(this.router, run);
     registerGraphApi(this.router, run);
     registerPersistenceApi(this.router, run);
@@ -178,7 +188,9 @@ export class StudioServer {
       () => this.scenarioPresets,
       async (plan, llmConfig) => {
         try {
-          const { engine, memoryStore, graphStore, getReport } = createScenario(plan, llmConfig);
+          const { engine, memoryStore, graphStore, getReport } = createScenario(plan, llmConfig, {
+            engine: this.record ? { journal: { directory: this.record } } : {},
+          });
           const started = this.addRun(engine, { memoryStore, graphStore }, getReport);
 
           // Not awaited: the answer says that it started.

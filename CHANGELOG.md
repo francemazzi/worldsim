@@ -30,6 +30,11 @@ This is the work towards 2.0, which changes default behaviour. Read
   that are not fair. See
   [Comparing runs](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md#comparing-runs)
   ([#57](https://github.com/francemazzi/worldsim/issues/57)).
+- "Why?" next to each action in the event log of Studio, and `explainAction()` in code, show what the agent
+  read, what did not reach it and why, the rules and the verdict, what followed and the cost, from the
+  journal of the run. `--record <folder>` writes the journals of the runs started from the command line. See
+  [Why did they act?](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#why-did-they-act)
+  ([#58](https://github.com/francemazzi/worldsim/issues/58)).
 
 ### Changed
 
