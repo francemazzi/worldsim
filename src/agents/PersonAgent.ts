@@ -126,7 +126,7 @@ export class PersonAgent extends BaseAgent {
   override async buildChatContext(
     rules: RulesContext,
   ): Promise<{ systemPrompt: string; state: AgentInternalState }> {
-    const tickContext = await this.gatherTickContext();
+    const tickContext = await this.gatherTickContext(this.getWorldContext?.().worldId);
     const systemPrompt = this.buildSystemPrompt(rules, tickContext);
     return { systemPrompt, state: cloneValue(this.internalState) };
   }
@@ -159,7 +159,7 @@ export class PersonAgent extends BaseAgent {
       this.tokenBudgetTracker.resetTick(this.id, ctx.tickCount);
     }
 
-    const tickContext = await this.gatherTickContext();
+    const tickContext = await this.gatherTickContext(ctx.worldId);
     const actions: AgentAction[] = [];
     let toldAboutRejections = false;
 
@@ -352,9 +352,9 @@ export class PersonAgent extends BaseAgent {
     };
   }
 
-  private async gatherTickContext(): Promise<TickContext> {
+  private async gatherTickContext(worldId: string | undefined): Promise<TickContext> {
     const degraded = this.isDegraded() || this.config.llmTier === "light";
-    return this.contextLoader.load(degraded, this.describeCurrentSituation());
+    return this.contextLoader.load(degraded, this.describeCurrentSituation(), worldId);
   }
 
   /**
@@ -392,10 +392,24 @@ export class PersonAgent extends BaseAgent {
     }));
 
     if (this.brainMemory) {
-      await this.brainMemory.saveBatch(entries, ctx.worldId);
+      const { primary, projection } = await this.brainMemory.saveBatch(entries, ctx.worldId);
+      this.reportFailedWrite("memory:write-failed", entries, primary);
+      this.reportFailedWrite("memory:projection-failed", entries, projection);
     } else if (this.memoryStore) {
       await this.memoryStore.saveBatch(entries);
     }
+  }
+
+  private reportFailedWrite(
+    type: "memory:write-failed" | "memory:projection-failed",
+    entries: { id: string }[],
+    errors: unknown[],
+  ): void {
+    if (errors.length === 0) return;
+    this.logDiagnostic?.(type, {
+      entryIds: entries.map((entry) => entry.id),
+      errors: errors.map((error) => (error instanceof Error ? error.message : String(error))),
+    });
   }
 
   private async updateRelationships(ctx: WorldContext): Promise<void> {

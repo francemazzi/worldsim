@@ -218,4 +218,57 @@ describe("BrainMemory", () => {
       expect(knowledge).toEqual([]);
     });
   });
+
+  describe("knowledge", () => {
+    beforeEach(async () => {
+      for (const worldId of ["world-1", "world-2"]) await persistenceStore.saveKnowledge(knowledge(worldId));
+    });
+
+    function knowledge(worldId: string): Parameters<InMemoryPersistenceStore["saveKnowledge"]>[0] {
+      return {
+        id: `k-${worldId}`, agentId: "agent-a", worldId, summary: `known in ${worldId}`,
+        sourceMemoryIds: [], importance: 1, category: "general",
+        createdAt: new Date(),
+      };
+    }
+
+    it("is loaded for the given world only", async () => {
+      const { knowledge: found } = await brain.recall({ agentId: "agent-a", worldId: "world-1" });
+      expect(found.map((k) => k.summary)).toEqual(["known in world-1"]);
+    });
+
+    it("is not loaded without a world or when excluded", async () => {
+      expect((await brain.recall({ agentId: "agent-a" })).knowledge).toEqual([]);
+      expect((await brain.recall({ agentId: "agent-a", worldId: "world-1", includeKnowledge: false })).knowledge)
+        .toEqual([]);
+    });
+  });
+
+  describe("write outcome", () => {
+    it("reports a failed primary write and still does the others", async () => {
+      memoryStore.saveBatch = async () => { throw new Error("memory store down"); };
+      const result = await brain.save(makeEntry("1", "x"), "world-1");
+      expect(result).toEqual({ primary: [new Error("memory store down")], projection: [] });
+      expect(persistenceStore.getAllMemoryEntries()).toHaveLength(1);
+      expect(vectorStore.getAll()).toHaveLength(1);
+    });
+
+    it("keeps a failed embedding apart from the primary writes", async () => {
+      embedder.embed = async () => { throw new Error("embeddings down"); };
+      embedder.embedBatch = async () => { throw new Error("embeddings down"); };
+      const result = await brain.save(makeEntry("1", "x"), "world-1");
+      expect(result.primary).toEqual([]);
+      expect(result.projection).toHaveLength(1);
+      expect(memoryStore.getAll()).toHaveLength(1);
+    });
+
+    it("does not treat a late vector write as a failure", async () => {
+      const upsertBatch = vectorStore.upsertBatch.bind(vectorStore);
+      vectorStore.upsertBatch = async (entries) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await upsertBatch(entries);
+      };
+      expect(await brain.save(makeEntry("1", "x"), "world-1")).toEqual({ primary: [], projection: [] });
+    });
+  });
 });

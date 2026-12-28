@@ -109,12 +109,26 @@ export interface AgentGovernanceDeps {
 
 /** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */
 export interface AgentDiagnosticsDeps {
-  logDiagnostic?: ((type: AgentDiagnosticType, payload: AgentDiagnostic) => void) | undefined;
+  logDiagnostic?: (<T extends AgentDiagnosticType>(type: T, payload: AgentDiagnostics[T]) => void) | undefined;
   /** How many times to ask the model again after an invalid response. Default 0. */
   responseRepairAttempts?: number | undefined;
 }
 
-export type AgentDiagnosticType = "action:invalid" | "action:repaired";
+export interface AgentDiagnostics {
+  "action:invalid": AgentDiagnostic;
+  "action:repaired": AgentDiagnostic;
+  /** Actions that were not saved in the memory or persistence store. */
+  "memory:write-failed": MemoryWriteDiagnostic;
+  /** Actions that are saved but cannot be found by semantic search. */
+  "memory:projection-failed": MemoryWriteDiagnostic;
+}
+
+export type AgentDiagnosticType = keyof AgentDiagnostics;
+
+export interface MemoryWriteDiagnostic {
+  entryIds: string[];
+  errors: string[];
+}
 
 export interface AgentDiagnostic {
   reason: string;
