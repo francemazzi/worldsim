@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `FiniteResourcesPlugin`: an affordance with `consumes` takes units from the `quantity` of its
+  entity through the `use_entity` tool. An empty well quenches no thirst, and neither does
+  describing a drink from it ([#49](https://github.com/francemazzi/worldsim/issues/49)).
 - `actionLog` in the report plugin writes the single actions to a file (`FileActionLog`) instead
   of keeping them in memory, and `getGraphAt(tick)` gives the relationships at a tick
   ([#53](https://github.com/francemazzi/worldsim/issues/53)).

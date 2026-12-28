@@ -1,6 +1,7 @@
 import { WorldEngine } from "../engine/WorldEngine.js";
 import type { LLMAdapterFactory } from "../llm/LLMAdapterPool.js";
 import { ConsoleLoggerPlugin } from "../plugins/built-in/ConsoleLoggerPlugin.js";
+import { FiniteResourcesPlugin } from "../plugins/built-in/FiniteResourcesPlugin.js";
 import { LifeSkillsPlugin } from "../plugins/built-in/LifeSkillsPlugin.js";
 import { MovementPlugin } from "../plugins/built-in/MovementPlugin.js";
 import { RealWorldToolsPlugin } from "../plugins/built-in/RealWorldToolsPlugin.js";
@@ -75,6 +76,9 @@ export function createScenario(
         break;
       case "movement":
         engine.use(movementPlugin(engine, plan));
+        break;
+      case "finite-resources":
+        engine.use(new FiniteResourcesPlugin());
         break;
     }
   }

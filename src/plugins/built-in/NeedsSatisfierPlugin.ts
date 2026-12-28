@@ -3,6 +3,7 @@ import type { AgentAction } from "../../types/AgentTypes.js";
 import type { NeedsTracker } from "../../needs/NeedsTracker.js";
 import type { TopicTracker } from "../../perception/TopicTracker.js";
 import type { AgentRegistry } from "../../agents/AgentRegistry.js";
+import type { Entity, EntityRegistry } from "../../types/EntityTypes.js";
 import type { NeedsState } from "../../types/NeedsTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import type { ActivityScheduler } from "../../scheduling/ActivityScheduler.js";
@@ -121,6 +122,19 @@ export function defaultNeedsSatisfyRules(): NeedsSatisfyRule[] {
   ];
 }
 
+/** The needs that the uses of limited entities satisfy, such as thirst for a well. */
+function limitedNeeds(entities: Iterable<Entity>): string[] {
+  return [...entities].flatMap(({ affordances = [] }) => affordances.flatMap(({ verb, consumes }) => {
+    const effect = consumes === undefined ? undefined : effectOfVerb(verb);
+    return effect ? [effect.needId] : [];
+  }));
+}
+
+function effectOfVerb(verb: string): { needId: string; amount: number } | undefined {
+  const known = verb.toLowerCase();
+  return Object.hasOwn(AFFORDANCE_SATISFY, known) ? AFFORDANCE_SATISFY[known] : undefined;
+}
+
 /** Fatigue recovered per tick while asleep, on top of the need's own rates. */
 const SLEEP_RECOVERY_PER_TICK = 0.02;
 
@@ -174,15 +188,22 @@ export function structuredNeedsSatisfyRules(): NeedsSatisfyRule[] {
  * An action satisfies each need at most once. Rules are tried in order, custom,
  * then structured, then keywords, and the first one that satisfies a need wins.
  *
+ * A need that a limited resource covers is not satisfied by describing the act, but only by a tool
+ * that did it, or by a custom rule.
+ *
  * The engine auto-registers this plugin in perception mode when agents have
  * needs, unless `interaction.autoNeedsSatisfier` is `false`.
  */
 export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin {
   readonly name = "needs-satisfier";
-  readonly version = "1.1.0";
+  readonly version = "1.2.0";
   readonly parallel = true;
 
   private readonly rules: NeedsSatisfyRule[];
+  private readonly customRules: ReadonlySet<NeedsSatisfyRule>;
+  /** They stay limited when the resource is removed. */
+  private readonly limited = new Set<string>();
+  private entityRegistry?: EntityRegistry | undefined;
   private needsTracker?: NeedsTracker | undefined;
   private topicTracker?: TopicTracker | undefined;
   private agentRegistry?: AgentRegistry | undefined;
@@ -193,7 +214,8 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     const useStructured = options.structuredRules ?? true;
     const base = useDefaults ? defaultNeedsSatisfyRules() : [];
     const structured = useStructured ? structuredNeedsSatisfyRules() : [];
-    this.rules = [...(options.rules ?? []), ...structured, ...base];
+    this.customRules = new Set(options.rules);
+    this.rules = [...this.customRules, ...structured, ...base];
   }
 
   /** Returns every rule in the order it is tried. Mostly useful for tests. */
@@ -206,6 +228,8 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     this.topicTracker = ctx.topicTracker;
     this.agentRegistry = ctx.agentRegistry;
     this.activityScheduler = ctx.activityScheduler;
+    this.entityRegistry = ctx.entityRegistry;
+    this.updateLimitedNeeds();
   }
 
   async afterCommit(action: AgentAction): Promise<void> {
@@ -214,6 +238,8 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
 
     const ruleCtx = this.buildContext(action);
     const satisfied = new Set<string>();
+    const isDescription = action.actionType === "interact";
+    if (isDescription) this.updateLimitedNeeds();
 
     for (const rule of this.rules) {
       if (!rule.match(action, ruleCtx)) continue;
@@ -225,6 +251,7 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
       );
       for (const [needId, amount] of effects) {
         if (satisfied.has(needId)) continue;
+        if (isDescription && this.limited.has(needId) && !this.customRules.has(rule)) continue;
         satisfied.add(needId);
         tracker.satisfy(action.agentId, needId, amount);
       }
@@ -252,6 +279,10 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
           : { ...n }
       )),
     };
+  }
+
+  private updateLimitedNeeds(): void {
+    for (const need of limitedNeeds(this.entityRegistry?.values() ?? [])) this.limited.add(need);
   }
 
   private buildContext(action: AgentAction): NeedsSatisfyRuleContext {
@@ -291,9 +322,8 @@ function affordanceEffects(action: AgentAction): Map<string, number> {
   if (action.actionType !== "interact" && action.actionType !== "tool_call") return effects;
   for (const record of structuredRecords(action.payload)) {
     const verb = extractAffordanceVerb(record);
-    if (verb == null || !Object.hasOwn(AFFORDANCE_SATISFY, verb)) continue;
-    const { needId, amount } = AFFORDANCE_SATISFY[verb]!;
-    if (!effects.has(needId)) effects.set(needId, amount);
+    const effect = verb == null ? undefined : effectOfVerb(verb);
+    if (effect && !effects.has(effect.needId)) effects.set(effect.needId, effect.amount);
   }
   return effects;
 }

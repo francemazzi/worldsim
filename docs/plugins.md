@@ -402,6 +402,43 @@ This is a factory function (not a plain object) because it needs a reference to 
 
 Source: [`../src/plugins/built-in/ReportGeneratorPlugin.ts`](../src/plugins/built-in/ReportGeneratorPlugin.ts)
 
+### FiniteResourcesPlugin
+
+Things that run out. An affordance with `consumes` takes that many units from the `quantity` of its entity:
+
+```ts
+import { FiniteResourcesPlugin } from "worldsim";
+
+const resources = new FiniteResourcesPlugin();
+engine.use(resources);
+engine.addEntity({
+  id: "well", kind: "object", name: "Well", position: { latitude: 45.07, longitude: 7.68 },
+  state: { quantity: 40, clean: true },
+  affordances: [{ verb: "drink", consumes: 1, requires: { target: ["clean"] } }],
+});
+
+resources.add("well", 5); // It rained.
+console.log(resources.balances()); // initial, added, taken, quantity, unexplained
+```
+
+Agents use entities with one tool, `use_entity`. It fails, takes nothing and tells the agent why when:
+
+- the quantity is not enough;
+- a label of `requires.target` is not true in the state of the entity;
+- the affordance has a label in `requires.actor` and your `actorMeets(agentId, label)` does not confirm it;
+- the agent is more than `reachKm` away (0.05 by default). This is not checked when one of the two positions is unknown;
+- your own `check` gives a reason.
+
+The check and the write happen together, so two agents cannot take the last unit. In `enforce` mode a rejected use takes nothing. In `observe` mode a control agent judges after the fact, and the unit is gone.
+
+Describing an act takes nothing. It also satisfies no need that a limited entity covers: with a limited `drink` in the world, "I drink from the well" no longer lowers thirst, and `use_entity` does. Your own rules in `NeedsSatisfierPlugin` still apply. Several uses in one turn count as one action, which satisfies each need once.
+
+Change a quantity with `add()` or with `entityState` in an intervention. Anything else shows up as `unexplained` in the balance, and as a warning when the world stops.
+
+A world with a `consumes` and without the plugin does not start. A scenario file adds the plugin by itself. An agent with a `toolNames` list needs `use_entity` in it.
+
+Source: [`../src/plugins/built-in/FiniteResourcesPlugin.ts`](../src/plugins/built-in/FiniteResourcesPlugin.ts)
+
 ---
 
 ## Example: creating a custom plugin

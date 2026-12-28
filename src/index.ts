@@ -51,6 +51,12 @@ export { ChatPlugin } from "./plugins/built-in/ChatPlugin.js";
 export type { ChatPluginOptions } from "./plugins/built-in/ChatPlugin.js";
 export { privacyCompliancePlugin } from "./plugins/built-in/PrivacyCompliancePlugin.js";
 export type { PrivacyCompliancePluginOptions } from "./plugins/built-in/PrivacyCompliancePlugin.js";
+export { FiniteResourcesPlugin } from "./plugins/built-in/FiniteResourcesPlugin.js";
+export type {
+  FiniteResourcesOptions,
+  ResourceBalance,
+  ResourceUse,
+} from "./plugins/built-in/FiniteResourcesPlugin.js";
 export { NeedsSatisfierPlugin, defaultNeedsSatisfyRules, structuredNeedsSatisfyRules } from "./plugins/built-in/NeedsSatisfierPlugin.js";
 export type {
   NeedsSatisfierPluginOptions,

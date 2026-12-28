@@ -21,8 +21,9 @@ export interface Affordance {
   description?: string | undefined;
   /**
    * Required state on the actor (e.g. `["hands_free"]`) and on the target
-   * (e.g. `["edible", "ripe"]`). The engine does not enforce these — they
-   * are documentation hints. Plugins may inspect them to filter tools.
+   * (e.g. `["edible", "ripe"]`). `FiniteResourcesPlugin` enforces them: a
+   * target label is a key of `state` that must be truthy. Without that plugin
+   * they are hints.
    */
   requires?:
     | {
@@ -30,6 +31,11 @@ export interface Affordance {
         target?: string[] | undefined;
       }
     | undefined;
+  /**
+   * Units that one use takes from the `quantity` in the entity's state. Needs
+   * `FiniteResourcesPlugin`: a world without it does not start.
+   */
+  consumes?: number | undefined;
   /**
    * What the affordance produces, as a free-form list of effect labels. Used
    * by needs satisfiers and by the report layer to summarize behavior.
