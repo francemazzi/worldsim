@@ -15,9 +15,10 @@ import { registerReportApi } from "./api/reportApi.js";
 import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
 import { createScenario } from "../scenario/createScenario.js";
-import { detectCapabilities, type StoreRefs } from "./StoreDetector.js";
+import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
-import { MultiWorldRegistry } from "./MultiWorldRegistry.js";
+import { MultiWorldRegistry, type StudioRun } from "./MultiWorldRegistry.js";
+import { withRun } from "./withRun.js";
 import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
 import type { WorldEngine } from "../engine/WorldEngine.js";
 import type { SimulationReport } from "../types/ReportTypes.js";
@@ -59,11 +60,8 @@ export class StudioServer {
   private httpServer: HttpServer;
   private io: TypedSocketIOServer;
   private router: StudioRouter;
-  private engine: WorldEngine | null;
-  private stores: StoreRefs;
   private port: number;
   private uiDir: string;
-  private reportGetter: (() => SimulationReport | null) | null;
   private scenarioPresets: ScenarioPreset[];
   private worldRegistry: MultiWorldRegistry;
   private access: ServerAccess;
@@ -76,10 +74,7 @@ export class StudioServer {
     scenarioPresets?: ScenarioPreset[] | undefined;
   }) {
     this.access = new ServerAccess("WorldSim Studio", options);
-    this.engine = options.engine ?? null;
-    this.stores = options.stores ?? {};
     this.port = options.port ?? STUDIO_DEFAULTS.port;
-    this.reportGetter = options.reportGetter ?? null;
     this.scenarioPresets = options.scenarioPresets ?? [];
     this.worldRegistry = new MultiWorldRegistry();
 
@@ -116,25 +111,41 @@ export class StudioServer {
     this.registerRoutes();
     this.setupSocketHandlers();
 
-    if (this.engine) {
-      this.worldRegistry.registerWorld(
-        this.engine.getContext().worldId,
-        this.engine,
-        this.reportGetter ?? undefined,
-      );
-      this.setupEngineEvents(this.engine);
-    }
+    if (options.engine) this.addRun(options.engine, options.stores ?? {}, options.reportGetter);
   }
 
   getIO(): TypedSocketIOServer {
     return this.io;
   }
 
-  setEngine(engine: WorldEngine): void {
-    this.engine = engine;
-    const worldId = engine.getContext().worldId;
-    this.worldRegistry.registerWorld(worldId, engine, this.reportGetter ?? undefined);
-    this.setupEngineEvents(engine);
+  /** The world of this engine has ended. What it left can still be read. */
+  markStopped(engine: WorldEngine): void {
+    for (const { runId } of this.worldRegistry.listRuns()) {
+      const run = this.worldRegistry.resolve({ runId })!;
+      if (run.engine === engine && run.status === "running") this.stop(run);
+    }
+  }
+
+  private addRun(engine: WorldEngine, stores: StoreRefs, reportGetter?: () => SimulationReport | null): StudioRun {
+    const run = this.worldRegistry.registerRun(engine, stores, reportGetter);
+    this.io.emit("world:status", { worldId: run.worldId, status: "running" });
+    engine.on("tick", (tick) => {
+      const statuses = Object.values(engine.getAgentStatuses());
+      run.tick = tick;
+      this.io.emit("world:tick", {
+        worldId: run.worldId,
+        tick,
+        activeAgents: statuses.filter((status) => status === "running" || status === "idle").length,
+        totalAgents: statuses.length,
+        timestamp: new Date().toISOString(),
+      });
+    });
+    return run;
+  }
+
+  private stop(run: StudioRun): void {
+    this.worldRegistry.stopRun(run);
+    this.io.emit("world:status", { worldId: run.worldId, status: "stopped" });
   }
 
   async start(): Promise<void> {
@@ -158,95 +169,36 @@ export class StudioServer {
   }
 
   private registerRoutes(): void {
-    const getEngine = (worldId?: string) => {
-      const worldState = this.worldRegistry.getActiveWorld(worldId);
-      if (worldState) return worldState.engine;
-      return this.engine;
-    };
-    const getCapabilities = () =>
-      detectCapabilities(this.stores, this.worldRegistry.listRuns().length > 0 || !!this.engine);
-
-    registerStoresApi(this.router, getCapabilities);
-    registerAgentsApi(
-      this.router,
-      getEngine,
-      () => this.stores.persistenceStore,
-      () => this.stores.graphStore,
-    );
-    registerEventsApi(this.router, getEngine);
-    registerPerceptionApi(this.router, getEngine);
-    registerMemoryApi(this.router, () => this.stores.memoryStore);
-    registerGraphApi(this.router, () => this.stores.graphStore, getEngine);
-    registerPersistenceApi(this.router, () => this.stores.persistenceStore, getEngine);
-    registerVectorApi(this.router, () => this.stores.vectorStore, () => this.stores.embeddingAdapter);
-    if (this.reportGetter) {
-      registerReportApi(this.router, this.reportGetter, this.worldRegistry);
-    } else {
-      registerReportApi(this.router, () => null, this.worldRegistry);
-    }
+    const run = withRun(this.worldRegistry);
+    registerStoresApi(this.router, this.worldRegistry);
+    registerAgentsApi(this.router, run);
+    registerEventsApi(this.router, run);
+    registerPerceptionApi(this.router, run);
+    registerMemoryApi(this.router, run);
+    registerGraphApi(this.router, run);
+    registerPersistenceApi(this.router, run);
+    registerVectorApi(this.router, this.worldRegistry);
+    registerReportApi(this.router, this.worldRegistry);
 
     registerScenarioApi(
       this.router,
       () => this.scenarioPresets,
       async (plan, llmConfig) => {
         try {
-          const result = createScenario(plan, llmConfig);
-          const worldId = result.engine.getContext().worldId;
-          this.engine = result.engine;
-          this.stores = {
-            memoryStore: result.memoryStore,
-            graphStore: result.graphStore,
-          };
-          this.setReportGetter(result.getReport);
-          this.worldRegistry.registerWorld(worldId, result.engine, result.getReport);
+          const { engine, memoryStore, graphStore, getReport } = createScenario(plan, llmConfig);
+          const started = this.addRun(engine, { memoryStore, graphStore }, getReport);
 
-          // Wire events to Socket.IO
-          this.setupEngineEvents(result.engine);
+          // Not awaited: the answer says that it started.
+          engine.start()
+            .catch((err: unknown) => console.error("[Studio] Scenario error:", err))
+            .finally(() => this.stop(started));
 
-          // Start simulation (non-blocking)
-          result.engine.start().then(() => {
-            this.worldRegistry.stopWorld(worldId);
-            this.io.emit("world:status", { status: "stopped" });
-            this.io.to(`world:${worldId}`).emit("world:status", { status: "stopped" });
-          }).catch((err) => {
-            console.error("[Studio] Scenario error:", err);
-          });
-
-          return { started: true };
+          return { started: true, worldId: started.worldId, runId: started.runId };
         } catch (err) {
           return { started: false, error: (err as Error).message };
         }
       },
     );
-  }
-
-  private setupEngineEvents(engine: WorldEngine): void {
-    const worldId = engine.getContext().worldId;
-    this.io.emit("world:status", { status: "running" });
-    this.io.to(`world:${worldId}`).emit("world:status", { status: "running" });
-    engine.on("tick", (tick) => {
-      const statuses = engine.getAgentStatuses();
-      const active = Object.values(statuses).filter((s) => s === "running" || s === "idle").length;
-      this.worldRegistry.updateWorldTick(worldId, tick);
-      this.io.emit("world:tick", {
-        worldId,
-        tick,
-        activeAgents: active,
-        totalAgents: Object.keys(statuses).length,
-        timestamp: new Date().toISOString(),
-      });
-      this.io.to(`world:${worldId}`).emit("world:tick", {
-        worldId,
-        tick,
-        activeAgents: active,
-        totalAgents: Object.keys(statuses).length,
-        timestamp: new Date().toISOString(),
-      });
-    });
-  }
-
-  setReportGetter(getter: () => SimulationReport | null): void {
-    this.reportGetter = getter;
   }
 
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -310,44 +262,38 @@ export class StudioServer {
 
   private setupSocketHandlers(): void {
     this.io.on("connection", (socket) => {
-      // Send initial snapshot on connect
-      const active = this.worldRegistry.getActiveWorld();
-      if (active) socket.emit("world:snapshot", this.buildSnapshot(active.engine));
-
-      // Agent control commands
-      socket.on("command:pause", (data) => {
-        try {
-          const current = this.worldRegistry.getActiveWorld();
-          current?.engine.pauseAgent(data.agentId, data.reason);
+      const fail = (message: string): void => { socket.emit("error", { message }); };
+      const sendSnapshot = (worldId?: string): void => {
+        const run = this.worldRegistry.resolve({ worldId });
+        if (run) socket.emit("world:snapshot", this.buildSnapshot(run.engine));
+        else if (worldId !== undefined) fail(`Unknown world "${worldId}"`);
+      };
+      const command = (worldId: string | undefined, act: (engine: WorldEngine) => void): void => {
+        const run = this.worldRegistry.resolve({ worldId });
+        if (!run) {
+          fail(worldId === undefined ? "No world is loaded" : `Unknown world "${worldId}"`);
+          return;
         }
-        catch (err) { socket.emit("error", { message: (err as Error).message }); }
-      });
-
-      socket.on("command:resume", (data) => {
         try {
-          const current = this.worldRegistry.getActiveWorld();
-          current?.engine.resumeAgent(data.agentId);
+          act(run.engine);
+        } catch (err) {
+          fail((err as Error).message);
         }
-        catch (err) { socket.emit("error", { message: (err as Error).message }); }
-      });
+      };
 
-      socket.on("command:stop", (data) => {
-        try {
-          const current = this.worldRegistry.getActiveWorld();
-          current?.engine.stopAgent(data.agentId, data.reason);
-        }
-        catch (err) { socket.emit("error", { message: (err as Error).message }); }
-      });
+      sendSnapshot();
+      socket.on("command:pause", ({ agentId, reason, worldId }) =>
+        command(worldId, (engine) => engine.pauseAgent(agentId, reason)));
+      socket.on("command:resume", ({ agentId, worldId }) =>
+        command(worldId, (engine) => engine.resumeAgent(agentId)));
+      socket.on("command:stop", ({ agentId, reason, worldId }) =>
+        command(worldId, (engine) => engine.stopAgent(agentId, reason)));
 
       socket.on("subscribe:agent", (agentId) => socket.join(`agent:${agentId}`));
       socket.on("unsubscribe:agent", (agentId) => socket.leave(`agent:${agentId}`));
       socket.on("subscribe:world", (worldId) => socket.join(`world:${worldId}`));
       socket.on("unsubscribe:world", (worldId) => socket.leave(`world:${worldId}`));
-      socket.on("request:snapshot", () => {
-        const current = this.worldRegistry.getActiveWorld();
-        if (!current) return;
-        socket.emit("world:snapshot", this.buildSnapshot(current.engine));
-      });
+      socket.on("request:snapshot", (request) => sendSnapshot(request?.worldId));
     });
   }
 

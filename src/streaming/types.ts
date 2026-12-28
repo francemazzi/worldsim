@@ -11,7 +11,7 @@ export interface ServerToClientEvents {
   "world:tick": (data: TickEvent) => void;
 
   /** Emitted when the world status changes (running, paused, stopped). */
-  "world:status": (data: { status: WorldStatus }) => void;
+  "world:status": (data: { worldId?: string; status: WorldStatus }) => void;
 
   /** Emitted when any agent performs an action (speak, observe, interact, tool_call, finish). */
   "agent:action": (data: AgentActionEvent) => void;
@@ -59,8 +59,8 @@ export interface ClientToServerEvents {
   /** Unsubscribe from a specific agent's events. Leaves the agent's room. */
   "unsubscribe:agent": (agentId: string) => void;
 
-  /** Request current world snapshot. */
-  "request:snapshot": () => void;
+  /** Request current world snapshot. Studio can hold several worlds: `worldId` says which. */
+  "request:snapshot": (request?: { worldId?: string }) => void;
 
   /** Subscribe to a specific world room. */
   "subscribe:world": (worldId: string) => void;
@@ -68,14 +68,14 @@ export interface ClientToServerEvents {
   /** Unsubscribe from a specific world room. */
   "unsubscribe:world": (worldId: string) => void;
 
-  /** Pause an agent. */
-  "command:pause": (data: { agentId: string; reason?: string }) => void;
+  /** Pause an agent. `worldId`, here and below, is for Studio. */
+  "command:pause": (data: { agentId: string; reason?: string; worldId?: string }) => void;
 
   /** Resume an agent. */
-  "command:resume": (data: { agentId: string }) => void;
+  "command:resume": (data: { agentId: string; worldId?: string }) => void;
 
   /** Stop an agent. */
-  "command:stop": (data: { agentId: string; reason?: string }) => void;
+  "command:stop": (data: { agentId: string; reason?: string; worldId?: string }) => void;
 
   /** Pause the world. */
   "command:world:pause": () => void;

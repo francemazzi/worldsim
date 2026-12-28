@@ -69,20 +69,6 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
       }
     },
 
-    async onWorldTick(tick: number, _ctx: WorldContext): Promise<void> {
-      const worldId = options.engine.getContext().worldId;
-      const statuses = options.engine.getAgentStatuses();
-      const active = Object.values(statuses).filter((s) => s === "running" || s === "idle").length;
-
-      server.getIO().emit("world:tick", {
-        worldId,
-        tick,
-        activeAgents: active,
-        totalAgents: Object.keys(statuses).length,
-        timestamp: new Date().toISOString(),
-      });
-    },
-
     async afterCommit(action: AgentAction): Promise<void> {
       const worldId = options.engine.getContext().worldId;
       const event = {
@@ -119,7 +105,7 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
     },
 
     async onWorldStop(_ctx: WorldContext, _events: WorldEvent[]): Promise<void> {
-      server.getIO().emit("world:status", { status: "stopped" });
+      server.markStopped(options.engine);
       console.log(`[WorldSim Studio] World stopped. Dashboard still available at ${url}`);
     },
   };

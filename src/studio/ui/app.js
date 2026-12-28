@@ -144,7 +144,7 @@
   });
 
   socket.on("world:status", (data) => {
-    if (state.world) state.world.status = data.status;
+    if (state.world && data.worldId === state.world.worldId) state.world.status = data.status;
     loadWorlds();
     render();
   });
@@ -197,8 +197,24 @@
     return `${path}${hasQuery ? "&" : "?"}worldId=${encodeURIComponent(state.selectedWorldId)}`;
   }
 
+  function selectWorld(worldId) {
+    state.selectedWorldId = worldId;
+    state.world = null;
+    state.agents = [];
+    state.events = [];
+    state.graph = null;
+    state.report = null;
+    loadCapabilities().then(() => { if (state.page === "graph") loadGraph(); });
+    loadWorld();
+    loadAgents();
+    if (state.page === "events") loadEvents();
+    if (state.page === "report") loadReport();
+    if (state.page === "dashboard") loadTuning();
+    if (state.page === "perception") loadPerception();
+  }
+
   async function loadCapabilities() {
-    state.capabilities = await api("/stores");
+    state.capabilities = await api(withWorld("/stores"));
     render();
   }
 
@@ -1211,8 +1227,7 @@
 
       if (result.started) {
         navigate("dashboard");
-        // Request fresh snapshot
-        setTimeout(() => socket.emit("request:snapshot"), 500);
+        selectWorld(result.worldId);
       } else {
         alert("Failed to start: " + (result.error || "Unknown error"));
       }
@@ -1236,7 +1251,7 @@
 
       if (result.started) {
         navigate("dashboard");
-        setTimeout(() => socket.emit("request:snapshot"), 500);
+        selectWorld(result.worldId);
       } else {
         alert("Failed to start: " + (result.error || "Unknown error"));
       }
@@ -2060,18 +2075,7 @@
     const worldSelector = document.getElementById("world-selector");
     if (worldSelector) {
       worldSelector.addEventListener("change", () => {
-        const newWorldId = worldSelector.value || "";
-        if (state.selectedWorldId) {
-          socket.emit("unsubscribe:world", state.selectedWorldId);
-        }
-        state.selectedWorldId = newWorldId;
-        if (state.selectedWorldId) {
-          socket.emit("subscribe:world", state.selectedWorldId);
-        }
-        loadWorld();
-        loadAgents();
-        if (state.page === "events") loadEvents();
-        if (state.page === "report") loadReport();
+        selectWorld(worldSelector.value || "");
       });
     }
 

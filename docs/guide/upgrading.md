@@ -15,6 +15,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 
 ## Unreleased
 
+- **The Studio API answers 404 for an unknown `worldId`.** It used to answer with the last world loaded. A stopped world can still be read. See [Several worlds](./studio.md#several-worlds).
 - **The shorter range wins.** When both the stimulus (`rangeKm`) and the sense (`radiusKm`) have a limit, a stimulus reaches the shorter one. The stimulus limit used to replace the sense limit, so a loud source was heard beyond the hearing of the agent. Raise `radiusKm` if agents should hear it from farther away.
 - **`senses: []` perceives nothing.** It used to apply `interaction.defaultSenses`. Omit `senses` to get the defaults.
 - **Declared languages take effect.** Speech now has the language of its speaker, so agents whose `language` senses share no language perceive a voice without words. They used to understand everything unless the caller set a language.

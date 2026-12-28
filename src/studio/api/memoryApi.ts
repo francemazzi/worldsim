@@ -1,13 +1,10 @@
 import type { StudioRouter } from "../StudioRouter.js";
+import type { WithRun } from "../withRun.js";
 import { json } from "../StudioRouter.js";
-import type { MemoryStore, MemoryEntry } from "../../types/MemoryTypes.js";
+import type { MemoryEntry } from "../../types/MemoryTypes.js";
 
-export function registerMemoryApi(
-  router: StudioRouter,
-  getMemoryStore: () => MemoryStore | undefined,
-): void {
-  router.get("/api/agents/:id/memories", async (_req, res, params, query) => {
-    const store = getMemoryStore();
+export function registerMemoryApi(router: StudioRouter, withRun: WithRun): void {
+  router.get("/api/agents/:id/memories", withRun(async ({ stores: { memoryStore: store } }, _req, res, params, query) => {
     if (!store) {
       json(res, { error: "MemoryStore not connected" }, 503);
       return;
@@ -30,5 +27,5 @@ export function registerMemoryApi(
     const memories = await store.query(memoryQuery);
 
     json(res, { memories, count: memories.length });
-  });
+  }));
 }

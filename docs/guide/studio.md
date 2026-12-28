@@ -30,6 +30,16 @@ import { studioPlugin } from "worldsim";
 engine.use(studioPlugin({ engine, port: 4400, memoryStore, graphStore }));
 ```
 
+## Several worlds
+
+Studio can hold several worlds, and keeps each run with its own stores after it ends. Requests to the API say which one they are about with `worldId` or `runId` in the address, for example `/api/agents?worldId=village`:
+
+- `runId` is one run. `POST /api/scenario/start` returns it, and `/api/worlds` lists them all.
+- `worldId` is the latest run of that world, a running one first.
+- Without either, it is the running world that started first or, when none is running, the latest run.
+
+An unknown id is a 404: Studio never answers with another world. The socket events carry the `worldId`, and `request:snapshot`, `command:pause`, `command:resume` and `command:stop` accept one.
+
 ## Who can connect
 
 By default Studio serves only the machine it runs on, and refuses requests from web pages of other sites. No configuration is needed for local use.

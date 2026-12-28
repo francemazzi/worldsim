@@ -1,17 +1,10 @@
 import type { StudioRouter } from "../StudioRouter.js";
 import { json } from "../StudioRouter.js";
-import type { GraphStore } from "../../types/GraphTypes.js";
-import type { WorldEngine } from "../../engine/WorldEngine.js";
+import type { WithRun } from "../withRun.js";
 
-export function registerGraphApi(
-  router: StudioRouter,
-  getGraphStore: () => GraphStore | undefined,
-  getEngine: (worldId?: string) => WorldEngine | null,
-): void {
+export function registerGraphApi(router: StudioRouter, withRun: WithRun): void {
   // Full relationship graph (all agents)
-  router.get("/api/graph", async (_req, res, _params, query) => {
-    const store = getGraphStore();
-    const engine = getEngine(query.worldId);
+  router.get("/api/graph", withRun(async ({ engine, stores: { graphStore: store } }, _req, res) => {
     if (!store) {
       json(res, { error: "GraphStore not connected" }, 503);
       return;
@@ -67,11 +60,10 @@ export function registerGraphApi(
     });
 
     json(res, { nodes, relationships });
-  });
+  }));
 
   // Relationships for a single agent
-  router.get("/api/agents/:id/relationships", async (_req, res, params, query) => {
-    const store = getGraphStore();
+  router.get("/api/agents/:id/relationships", withRun(async ({ stores: { graphStore: store } }, _req, res, params, query) => {
     if (!store) {
       json(res, { error: "GraphStore not connected" }, 503);
       return;
@@ -90,5 +82,5 @@ export function registerGraphApi(
     const relationships = await store.getRelationships(queryObj);
 
     json(res, { relationships });
-  });
+  }));
 }

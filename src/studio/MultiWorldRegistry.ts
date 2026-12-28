@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { WorldEngine } from "../engine/WorldEngine.js";
+import type { StoreRefs } from "./StoreDetector.js";
 import type {
   LiveReportResponse,
   NarrativeReport,
@@ -9,10 +10,18 @@ import type {
   TopicInsight,
 } from "../types/ReportTypes.js";
 
-interface WorldRuntimeState {
+/** Which run a request is about. */
+export interface RunQuery {
+  worldId?: string | undefined;
+  runId?: string | undefined;
+}
+
+export interface StudioRun {
   runId: string;
   worldId: string;
   engine: WorldEngine;
+  /** The stores of this run. Two runs never look into each other's. */
+  stores: StoreRefs;
   status: "running" | "stopped";
   startedAt: string;
   stoppedAt?: string;
@@ -26,82 +35,60 @@ interface WorldRuntimeState {
 }
 
 export class MultiWorldRegistry {
-  private worlds = new Map<string, WorldRuntimeState>();
-  private runsById = new Map<string, WorldRuntimeState>();
-  private runOrder: string[] = [];
+  private runsById = new Map<string, StudioRun>();
 
-  registerWorld(
-    worldId: string,
+  registerRun(
     engine: WorldEngine,
+    stores: StoreRefs = {},
     reportGetter?: (() => SimulationReport | null) | undefined,
-  ): WorldRuntimeState {
-    const now = new Date().toISOString();
-    const state: WorldRuntimeState = {
+  ): StudioRun {
+    const { worldId, tickCount } = engine.getContext();
+    const run: StudioRun = {
       runId: randomUUID(),
       worldId,
       engine,
+      stores,
       status: "running",
-      startedAt: now,
-      tick: engine.getContext().tickCount,
+      startedAt: new Date().toISOString(),
+      tick: tickCount,
       reportGetter,
     };
-    this.worlds.set(worldId, state);
-    this.runsById.set(state.runId, state);
-    this.runOrder.unshift(state.runId);
-    return state;
+    this.runsById.set(run.runId, run);
+    return run;
   }
 
-  updateWorldTick(worldId: string, tick: number): void {
-    const state = this.worlds.get(worldId);
-    if (!state) return;
-    state.tick = tick;
+  stopRun(run: StudioRun): void {
+    run.status = "stopped";
+    run.stoppedAt = new Date().toISOString();
+    run.tick = run.engine.getContext().tickCount;
+    run.finalReport = run.reportGetter?.() ?? undefined;
   }
 
-  stopWorld(worldId: string): void {
-    const state = this.worlds.get(worldId);
-    if (!state) return;
-    state.status = "stopped";
-    state.stoppedAt = new Date().toISOString();
-    state.tick = state.engine.getContext().tickCount;
-    state.finalReport = state.reportGetter?.() ?? undefined;
-    this.worlds.delete(worldId);
-  }
-
-  getActiveWorld(worldId?: string): WorldRuntimeState | null {
-    if (worldId) return this.worlds.get(worldId) ?? null;
-    const first = this.worlds.values().next();
-    return first.done ? null : first.value;
-  }
-
-  getWorldByRun(runId: string): WorldRuntimeState | null {
-    return this.runsById.get(runId) ?? null;
-  }
-
-  listWorlds(): Array<{ worldId: string; status: "running" | "stopped" }> {
-    const active = [...this.worlds.values()].map((w) => ({
-      worldId: w.worldId,
-      status: w.status,
-    }));
-    const historical = this.runOrder
-      .map((runId) => this.runsById.get(runId))
-      .filter((w): w is WorldRuntimeState => !!w)
-      .filter((w) => w.status === "stopped")
-      .map((w) => ({ worldId: w.worldId, status: "stopped" as const }));
-
-    const dedup = new Map<string, { worldId: string; status: "running" | "stopped" }>();
-    for (const item of [...active, ...historical]) {
-      if (!dedup.has(item.worldId) || item.status === "running") {
-        dedup.set(item.worldId, item);
-      }
+  /**
+   * The run with this id, or the latest of this world, a running one first. Without an id: the
+   * running one that started first, or the latest when none is running. Null when there is none.
+   */
+  resolve({ worldId, runId }: RunQuery): StudioRun | null {
+    if (runId !== undefined) {
+      const run = this.runsById.get(runId);
+      return run && (worldId === undefined || run.worldId === worldId) ? run : null;
     }
-    return [...dedup.values()];
+    const runs = [...this.runsById.values()].filter((run) => worldId === undefined || run.worldId === worldId);
+    const running = runs.filter(({ status }) => status === "running");
+    return (worldId === undefined ? running[0] : running.at(-1)) ?? runs.at(-1) ?? null;
   }
 
+  /** Each world once, as `resolve` would find it. Running ones first. */
+  listWorlds(): Array<{ worldId: string; status: "running" | "stopped" }> {
+    const ids = new Set([...this.runsById.values()].map(({ worldId }) => worldId));
+    return [...ids]
+      .map((worldId) => ({ worldId, status: this.resolve({ worldId })!.status }))
+      .sort((a, b) => Number(b.status === "running") - Number(a.status === "running"));
+  }
+
+  /** The latest first. */
   listRuns(worldId?: string): StoredRunSummary[] {
-    const runs = this.runOrder
-      .map((runId) => this.runsById.get(runId))
-      .filter((w): w is WorldRuntimeState => !!w)
-      .filter((w) => !worldId || w.worldId === worldId);
+    const runs = [...this.runsById.values()].reverse().filter((run) => !worldId || run.worldId === worldId);
 
     return runs.map((w) => {
       const report = w.finalReport ?? w.reportGetter?.() ?? null;
@@ -119,9 +106,9 @@ export class MultiWorldRegistry {
   }
 
   getLiveReport(worldId?: string): LiveReportResponse | null {
-    const state = this.getActiveWorld(worldId);
+    const state = this.resolve({ worldId });
     if (!state) return null;
-    const report = state.reportGetter?.() ?? null;
+    const report = this.getRunReport(state.runId);
     return {
       ready: true,
       worldId: state.worldId,

@@ -190,7 +190,7 @@ describe("one file, one experiment", () => {
       const response = await fetch(`http://127.0.0.1:${address.port}/api/scenario/start`, {
         method: "POST", headers: { "content-type": "application/json" }, body: '{"presetId":"one"}',
       });
-      expect(await response.json()).toEqual({ started: true });
+      expect(await response.json()).toMatchObject({ started: true });
     });
     await server.close();
 

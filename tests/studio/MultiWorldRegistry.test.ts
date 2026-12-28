@@ -44,10 +44,9 @@ function createReport(worldId: string, actions = 10): SimulationReport {
 }
 
 describe("MultiWorldRegistry", () => {
-  it("registers active worlds and exposes live report", () => {
+  it("exposes the report of a running world", () => {
     const registry = new MultiWorldRegistry();
-    registry.registerWorld("italy-milan", createEngine("italy-milan", 2), () => createReport("italy-milan"));
-
+    registry.registerRun(createEngine("italy-milan", 2), {}, () => createReport("italy-milan"));
     const live = registry.getLiveReport("italy-milan");
     expect(live?.worldId).toBe("italy-milan");
     expect(live?.report?.summary.totalActions).toBe(10);
@@ -55,17 +54,35 @@ describe("MultiWorldRegistry", () => {
 
   it("keeps stopped runs in history and compares runs", () => {
     const registry = new MultiWorldRegistry();
-    const first = registry.registerWorld("italy-milan", createEngine("italy-milan"), () => createReport("italy-milan", 30));
-    registry.stopWorld("italy-milan");
+    const first = registry.registerRun(createEngine("italy-milan"), {}, () => createReport("italy-milan", 30));
+    registry.stopRun(first);
+    const second = registry.registerRun(createEngine("japan-tokyo"), {}, () => createReport("japan-tokyo", 10));
+    registry.stopRun(second);
 
-    const second = registry.registerWorld("japan-tokyo", createEngine("japan-tokyo"), () => createReport("japan-tokyo", 10));
-    registry.stopWorld("japan-tokyo");
+    expect(registry.compareRuns(first.runId, second.runId)?.metrics.totalActionsDelta).toBe(20);
+    expect(registry.listRuns().map(({ worldId }) => worldId)).toEqual(["japan-tokyo", "italy-milan"]);
+  });
 
-    const compare = registry.compareRuns(first.runId, second.runId);
-    expect(compare).not.toBeNull();
-    expect(compare?.metrics.totalActionsDelta).toBe(20);
+  it("finds the run a request is about", () => {
+    const registry = new MultiWorldRegistry();
+    expect(registry.resolve({})).toBeNull();
+    const [a, b, again] = ["a", "b", "a"].map((worldId) => registry.registerRun(createEngine(worldId)));
 
-    const runs = registry.listRuns();
-    expect(runs.length).toBeGreaterThanOrEqual(2);
+    expect(registry.resolve({})).toBe(a);
+    expect(registry.resolve({ worldId: "b" })).toBe(b);
+    expect(registry.resolve({ worldId: "a" })).toBe(again);
+    expect(registry.resolve({ runId: a!.runId })).toBe(a);
+    expect(registry.resolve({ worldId: "b", runId: a!.runId })).toBeNull();
+    expect(registry.resolve({ worldId: "c" })).toBeNull();
+    expect(registry.resolve({ runId: "c" })).toBeNull();
+
+    registry.stopRun(again!);
+    expect(registry.resolve({ worldId: "a" })).toBe(a);
+    registry.stopRun(a!);
+    expect(registry.resolve({})).toBe(b);
+    expect(registry.resolve({ worldId: "a" })).toBe(again);
+    registry.stopRun(b!);
+    expect(registry.resolve({})).toBe(again);
+    expect(registry.listWorlds()).toEqual([{ worldId: "a", status: "stopped" }, { worldId: "b", status: "stopped" }]);
   });
 });
