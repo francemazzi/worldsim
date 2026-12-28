@@ -168,8 +168,8 @@ export class TickOrchestrator {
         const topicId = this.runtime.topicTracker.ingest(stim);
         if (topicId) stim.topicId = topicId;
       }
-      // Tick the needs tracker for every active agent (decay/regen).
-      for (const agent of activePersonAgents) {
+      // Time passes for everyone in the world, whether they acted, were skipped or are paused.
+      for (const agent of this.runtime.personAgents) {
         const needs = this.runtime.needsTracker.tick(agent.id);
         if (needs) {
           const transformed = await this.runtime.pluginRegistry.runNeedsTickHooks(

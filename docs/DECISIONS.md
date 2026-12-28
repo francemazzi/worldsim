@@ -24,6 +24,7 @@ The one place to look up what is decided, what is proposed and what is still ope
 | [014](./adr/014-memory-and-beliefs.md) | Agent memory and beliefs | Proposed | RM-031 |
 | [015](./adr/015-quality-gates-and-releases.md) | Quality gates and releases | **Accepted** | RM-002, RM-017 |
 | [016](./adr/016-trust-boundaries.md) | Trust boundaries | **Accepted** | RM-003 |
+| [017](./adr/017-simulated-clock.md) | How long a tick lasts | Proposed | RM-063 |
 
 Proposed means written up with a recommendation and waiting for the maintainer.
 

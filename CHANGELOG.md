@@ -109,6 +109,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Needs grow for every agent at every tick, also for the ones that are skipped or paused. An agent
+  recovers from fatigue only in its sleep hours, not while a quota, a cooldown or the active ratio
+  keeps it inactive ([#29](https://github.com/francemazzi/worldsim/issues/29)).
 - Recall with `semanticTopK: 0` no longer computes an embedding ([#26](https://github.com/francemazzi/worldsim/issues/26)).
 - Studio reads memories, relationships, conversations and reports from the run that was asked
   for. An unknown `worldId` or `runId` is a 404 instead of the data of another world, also when

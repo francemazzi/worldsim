@@ -265,11 +265,7 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
   ): Promise<NeedsState> {
     const agent = this.agentRegistry?.get(agentId);
     const schedule = agent?.getConfig().schedule;
-    if (!schedule?.sleepCycle || !this.activityScheduler) return needs;
-
-    const tick = ctx.tickCount;
-    const inSleepWindow = !this.activityScheduler.shouldActivate(agentId, tick, schedule);
-    if (!inSleepWindow) return needs;
+    if (!this.activityScheduler?.isAsleep(ctx.tickCount, schedule)) return needs;
 
     // The tracker has already applied this tick's decay and regeneration.
     return {
