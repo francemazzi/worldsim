@@ -142,7 +142,7 @@ describe("reception in a running world", () => {
   it("uses the same recipients for activation, idle check, prompt and Studio", async () => {
     const result = await run();
     expect(result.heardBy).toEqual(["leaver"]);
-    expect(result.activeInTick2).toEqual(["leaver", "speaker"]);
+    expect(result.activeInTick2).toEqual(["leaver"]);
     expect(result.studio).toEqual({ leaver: ["WORDS"], arriver: [] });
   });
 

@@ -15,6 +15,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 
 ## Unreleased
 
+- **In perception mode agents no longer ask the model at every tick.** With nothing new, no active need and no message, a turn is a passive `perceive` with status `quiet`, and the agent acts on its own initiative after 5 quiet ticks. Set `initiativeInterval: 1` for the previous behaviour. See [Quiet turns](../perception.md#quiet-turns).
 - **Studio sends `world:update`, not one socket message per event.** It holds the tick, the events and the changed statuses of a tenth of a second. It replaces the `world:tick`, `agent:action` and `agent:status` messages that Studio sent to every client. Clients that send `subscribe:agent` still get `agent:action` and `agent:status`. `WorldSimServer` is unchanged. See [Large and fast worlds](./studio.md#large-and-fast-worlds).
 - **The Studio API answers 404 for an unknown `worldId`.** It used to answer with the last world loaded. A stopped world can still be read. See [Several worlds](./studio.md#several-worlds).
 - **The shorter range wins.** When both the stimulus (`rangeKm`) and the sense (`radiusKm`) have a limit, a stimulus reaches the shorter one. The stimulus limit used to replace the sense limit, so a loud source was heard beyond the hearing of the agent. Raise `radiusKm` if agents should hear it from farther away.

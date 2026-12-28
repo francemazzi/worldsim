@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { BrainMemory } from "../../src/memory/BrainMemory.js";
 import { InMemoryMemoryStore } from "../helpers/InMemoryMemoryStore.js";
 import { InMemoryVectorStore } from "../helpers/InMemoryVectorStore.js";
@@ -40,6 +40,16 @@ describe("BrainMemory", () => {
       timestamp: new Date(),
     };
   }
+
+  it("neither embeds nor searches when no semantic memory is wanted", async () => {
+    await brain.save(makeEntry("1", "hello world"), "world-1");
+    const embed = vi.spyOn(embedder, "embed");
+    const embedBatch = vi.spyOn(embedder, "embedBatch");
+    const search = vi.spyOn(vectorStore, "search");
+    const { memories } = await brain.recall({ agentId: "agent-a", semanticQuery: "hello", semanticTopK: 0 });
+    expect(memories.map((memory) => memory.id)).toEqual(["1"]);
+    expect([embed, embedBatch, search].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+  });
 
   describe("save", () => {
     it("writes to all three stores simultaneously", async () => {

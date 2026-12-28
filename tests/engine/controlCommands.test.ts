@@ -23,6 +23,7 @@ async function run(options: {
   const changes: string[] = [];
   const engine: WorldEngine = new WorldEngine({
     worldId: "commands",
+    initiativeInterval: 1,
     maxTicks: options.maxTicks ?? 4,
     llm: { baseURL: "http://unused.test", apiKey: "test", model: "world" },
     interaction: { mode: "perception", defaultSenses: [{ channel: "sound", radiusKm: 1 }] },

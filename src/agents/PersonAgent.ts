@@ -35,13 +35,18 @@ import type { AffordanceResolver } from "../entities/AffordanceResolver.js";
 import type { MessageBus } from "../messaging/MessageBus.js";
 import { isPrivateMessage, type Message } from "../messaging/Message.js";
 import type { LLMAdapter, LLMResponse } from "../llm/LLMAdapter.js";
+import { assertLimit } from "../scheduling/assertLimit.js";
 import { TokenBudgetExceededError } from "../scheduling/TokenBudgetTracker.js";
 import type { AgentConfig, AgentAction, AgentMessage, AgentInternalState } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { ActionProposal } from "../types/GovernanceTypes.js";
+import type { Relationship } from "../types/GraphTypes.js";
 import type { TimelineMetadata } from "../types/TimelineTypes.js";
+
+/** After how many quiet ticks an agent thinks on its own initiative, in perception mode. */
+export const DEFAULT_INITIATIVE_INTERVAL = 5;
 
 export class PersonAgent extends BaseAgent {
   private iterationsPerTick: number;
@@ -59,6 +64,11 @@ export class PersonAgent extends BaseAgent {
   private getWorldContext?: (() => WorldContext) | undefined;
   private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
   private responseRepairAttempts: number;
+  private readonly initiativeInterval: number;
+  /** From this tick on the agent thinks even if nothing happens. It does so at its first one. */
+  private nextInitiativeTick = 0;
+  /** The rules it last thought about. New ones are news. */
+  private knownRules: RulesContext | undefined;
   private recentPerceivedStimulusIds: string[] = [];
   /** Speech this agent attended to and understood, not yet counted in its relationships. */
   private heardPercepts: Percept[] = [];
@@ -105,6 +115,10 @@ export class PersonAgent extends BaseAgent {
     this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
     this.actionGate = options?.actionGate;
     this.toolRunner = options?.toolRunner;
+    // Without perception an agent that skips a turn may never hear what is said during it.
+    this.initiativeInterval = config.initiativeInterval ?? options?.initiativeInterval
+      ?? (options?.perceptionEngine ? DEFAULT_INITIATIVE_INTERVAL : 1);
+    assertLimit("initiativeInterval", this.initiativeInterval);
 
     if (this.perceptionEngine && this.stimulusBus) {
       this.attentionPolicy = new AttentionPolicy();
@@ -146,25 +160,27 @@ export class PersonAgent extends BaseAgent {
 
     // Idle agent optimization: skip LLM call if no stimulus
     if (!this.config.alwaysThink && this.isIdle(ctx.tickCount)) {
-      const restAction: AgentAction = {
-        agentId: this.id,
-        actionType: "observe",
-        payload: { status: "resting" },
-        tick: ctx.tickCount,
-      };
-      const committed = await this.commit(
-        { actions: [restAction], stateDelta: { energy: Math.min(100, this.internalState.energy + 5) }, perceivedIds: [] },
-        [],
-        0,
-        ctx,
-      );
-      if (this.activityScheduler) {
-        this.activityScheduler.recordAction(this.id, ctx.tickCount);
-      }
-      return committed;
+      return this.passTick("observe", "resting", { energy: Math.min(100, this.internalState.energy + 5) }, ctx);
     }
 
-    const tickContext = await this.gatherTickContext(ctx.worldId);
+    // Cheap facts first. Memories and tools are only for the agents that will decide something.
+    const degraded = this.isDegraded() || this.config.llmTier === "light";
+    const wanted = this.isWanted(ctx.tickCount) || rules !== this.knownRules;
+    const mayAttend = this.mayAttend(ctx.tickCount);
+    if (!wanted && !mayAttend) return this.passTick("perceive", "quiet", undefined, ctx);
+
+    const relationships = await this.contextLoader.loadRelationships(degraded);
+    let attended: RankedPercept[] | undefined;
+    if (mayAttend) {
+      const known = new Set(this.recentPerceivedStimulusIds);
+      attended = await this.computeAttendedPercepts(ctx.tickCount, relationships);
+      const isNews = attended.some(({ percept }) => !known.has(percept.stimulus.id));
+      if (!wanted && !isNews) return this.passTick("perceive", "quiet", undefined, ctx);
+    }
+
+    const tickContext = await this.contextLoader.load(
+      degraded, this.describeCurrentSituation(), ctx.worldId, relationships,
+    );
     const actions: AgentAction[] = [];
     let toldAboutRejections = false;
 
@@ -189,7 +205,11 @@ export class PersonAgent extends BaseAgent {
       const incomingMessages = this.bus.getMessages(this.id, ctx.tickCount);
       let turn: Turn;
       try {
-        turn = await this.singleIteration(ctx, rules, incomingMessages, i, tickContext);
+        attended ??= await this.computeAttendedPercepts(ctx.tickCount, relationships);
+        turn = await this.singleIteration(ctx, rules, incomingMessages, i, tickContext, attended);
+        attended = undefined;
+        this.nextInitiativeTick = ctx.tickCount + this.initiativeInterval;
+        this.knownRules = rules;
       } catch (error) {
         if (!(error instanceof TokenBudgetExceededError)) throw error;
         // Private messages stay unread, for when it can think again.
@@ -368,6 +388,35 @@ export class PersonAgent extends BaseAgent {
     return this.contextLoader.load(degraded, this.describeCurrentSituation(), worldId);
   }
 
+  /** Must the agent think, whatever it perceives? */
+  private isWanted(tick: number): boolean {
+    return this.config.alwaysThink === true
+      || tick >= this.nextInitiativeTick
+      || this.rejections.length > 0
+      || this.contextLoader.isWanted(tick);
+  }
+
+  /** Does the agent perceive anything it has not attended to yet? */
+  private mayAttend(tick: number): boolean {
+    // A plugin may add percepts of its own.
+    if (this.pluginRegistry?.hasHook("onPerceptsGathered")) return true;
+    const known = new Set(this.recentPerceivedStimulusIds);
+    return this.perceiveRetained(tick).some(({ stimulus }) => !known.has(stimulus.id));
+  }
+
+  /** Nothing to decide: time goes on without asking the model. */
+  private async passTick(
+    actionType: "observe" | "perceive",
+    status: "resting" | "quiet",
+    stateDelta: Partial<AgentInternalState> | undefined,
+    ctx: WorldContext,
+  ): Promise<AgentAction[]> {
+    const action: AgentAction = { agentId: this.id, actionType, payload: { status }, tick: ctx.tickCount };
+    const committed = await this.commit({ actions: [action], stateDelta, perceivedIds: [] }, [], 0, ctx);
+    if (status === "resting") this.activityScheduler?.recordAction(this.id, ctx.tickCount);
+    return committed;
+  }
+
   /**
    * Lightweight check: does this agent have any stimulus worth an LLM call?
    * If idle, we skip the expensive LLM call and return a "rest" action.
@@ -471,15 +520,12 @@ export class PersonAgent extends BaseAgent {
     incomingMessages: Message[],
     iterationIndex: number,
     tickContext: TickContext,
+    rankedPercepts: RankedPercept[],
   ): Promise<Turn> {
     const perceptionActive =
       this.perceptionEngine != null
       && this.stimulusBus != null
       && this.attentionPolicy != null;
-
-    const rankedPercepts = perceptionActive
-      ? await this.computeAttendedPercepts(ctx.tickCount, tickContext)
-      : [];
 
     const dominantTopic = perceptionActive
       ? this.findDominantTopic(rankedPercepts, ctx.tickCount)
@@ -753,7 +799,7 @@ REGOLE DI RISPOSTA:
    */
   private async computeAttendedPercepts(
     tick: number,
-    tickContext: TickContext,
+    relationships: Relationship[],
   ): Promise<RankedPercept[]> {
     if (!this.perceptionEngine || !this.stimulusBus || !this.attentionPolicy) {
       return [];
@@ -777,7 +823,7 @@ REGOLE DI RISPOSTA:
       ...(this.needsTracker?.get(this.id)
         ? { needs: this.needsTracker.get(this.id)! }
         : {}),
-      relationships: tickContext.relationships,
+      relationships,
       recentPerceptStimulusIds: this.recentPerceivedStimulusIds,
       currentTick: tick,
       ...(this.config.attention ? { config: this.config.attention } : {}),

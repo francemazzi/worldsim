@@ -131,6 +131,7 @@ export class BrainMemory {
 
     if (
       semanticQuery &&
+      semanticTopK > 0 &&
       this.vectorStore &&
       this.embeddingManager
     ) {

@@ -29,7 +29,7 @@ const controlRequestSchema = z.object({
 });
 
 /** Actions that affect nobody else. Control agents are not asked about them. */
-export const SAFE_ACTION_TYPES: ReadonlySet<string> = new Set(["observe", "finish"]);
+export const SAFE_ACTION_TYPES: ReadonlySet<string> = new Set(["observe", "perceive", "finish"]);
 
 /** The rules control agents judge the actions of persons by. */
 export function hardRulesFor(rules: RulesContext): Rule[] {

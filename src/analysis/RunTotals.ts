@@ -20,6 +20,8 @@ export class RunTotals {
   private readonly ticks = new Map<number, TickTotals>();
   readonly speeches: Speech[] = [];
   readonly questionsByAgent = new Map<string, number>();
+  /** Turns in which nobody asked the model. */
+  quietTurns = 0;
   private readonly counted = new WeakSet<Stimulus>();
   private readonly answered = new WeakSet<Stimulus>();
   private readonly byKind: Record<string, number> = {};
@@ -34,6 +36,7 @@ export class RunTotals {
     if (hasFailed(action)) totals.failed++;
     else totals.applied++;
     if (action.actionType === "tool_call") totals.toolCalls++;
+    if (isQuiet(action)) this.quietTurns++;
     if (action.actionType !== "speak") return;
     totals.speaks++;
     this.speeches.push(speechOf(action));
@@ -146,4 +149,9 @@ function hasFailed({ actionType, payload }: AgentAction): boolean {
   const { toolResults } = (payload ?? {}) as { toolResults?: unknown };
   return Array.isArray(toolResults) && toolResults.length > 0
     && toolResults.every((result) => typeof result === "object" && result !== null && "error" in result);
+}
+
+function isQuiet({ payload }: AgentAction): boolean {
+  const status = (payload as { status?: unknown } | undefined)?.status;
+  return status === "quiet" || status === "resting";
 }

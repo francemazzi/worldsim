@@ -33,6 +33,7 @@ function world(options: {
 } = {}) {
   const { prompts, adapterFactory } = promptRecorder();
   const engine = new WorldEngine({
+    initiativeInterval: 1,
     worldId: "interventions",
     maxTicks: 7,
     llm: { baseURL: "http://unused.test", apiKey: "test", model: "m" },
@@ -270,7 +271,7 @@ describe("the runners", () => {
       name: "loader",
       maxTicks: 4,
       tickIntervalMs: 0,
-      agents: ["a", "b"].map((id) => ({ id, role: "person", name: id, iterationsPerTick: 1 })),
+      agents: ["a", "b"].map((id) => ({ id, role: "person", name: id, iterationsPerTick: 1, initiativeInterval: 1 })),
       initialRelationships: [{ from: "a", to: "b", type: "friend" }],
       trigger: { atTick: 3, announcement: "NEWS", addRules: [join(dir, "new.json")] },
     }, { baseURL: "http://unused.test", apiKey: "test", model: "m" }, { adapterFactory });

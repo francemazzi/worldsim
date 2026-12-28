@@ -132,6 +132,7 @@ export class WorldBootstrapper {
         toolRunner,
         logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
         responseRepairAttempts: this.runtime.config.responseRepairAttempts,
+        initiativeInterval: this.runtime.config.initiativeInterval,
         ...(perceptionEnabled
           ? {
               stimulusBus: this.runtime.stimulusBus,

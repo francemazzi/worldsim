@@ -15,6 +15,7 @@ async function run(mode: "legacy" | "perception", afterTool: string) {
     return { content: "", toolCalls: [{ id: "1", name: "read_diary", arguments: {} }] };
   };
   const engine = new WorldEngine({
+    initiativeInterval: 1,
     worldId: "observable",
     maxTicks: 2,
     maxConcurrentAgents: 1,
