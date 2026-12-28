@@ -1,5 +1,7 @@
 import type { WorldEngine } from "../engine/WorldEngine.js";
 import type { StoreRefs } from "./StoreDetector.js";
+import type { ScenarioPlan } from "../types/ScenarioTypes.js";
+import type { LLMConfig } from "../types/WorldTypes.js";
 import type {
   LiveReportResponse,
   NarrativeReport,
@@ -33,6 +35,25 @@ export interface StudioRun {
   topicsUpdatedAt?: string | undefined;
   narrative?: NarrativeReport | undefined;
   narrativeUpdatedAt?: string | undefined;
+  /** Why it did not reach its end. */
+  error?: string | undefined;
+  /** Set when it shares its first ticks with another run. */
+  branch?: BranchOrigin | undefined;
+  /** What it was made from, when Studio started it. Holds a key: never send it. */
+  recipe?: { plan: ScenarioPlan; llm: LLMConfig } | undefined;
+  withoutSecrets(text: string): string;
+}
+
+export interface BranchOrigin {
+  runId: string;
+  afterTick: number;
+  /** Shared by its replicas. */
+  name: string;
+}
+
+export interface RunOrigin {
+  recipe?: StudioRun["recipe"];
+  branch?: BranchOrigin | undefined;
 }
 
 export class MultiWorldRegistry {
@@ -42,6 +63,7 @@ export class MultiWorldRegistry {
     engine: WorldEngine,
     stores: StoreRefs = {},
     reportGetter?: (() => SimulationReport | null) | undefined,
+    { recipe, branch }: RunOrigin = {},
   ): StudioRun {
     const { worldId, tickCount } = engine.getContext();
     const run: StudioRun = {
@@ -54,13 +76,17 @@ export class MultiWorldRegistry {
       tick: tickCount,
       eventCount: engine.getEventLog().length,
       reportGetter,
+      recipe,
+      branch,
+      withoutSecrets: (text) => (recipe?.llm.apiKey ? text.replaceAll(recipe.llm.apiKey, "[removed]") : text),
     };
     this.runsById.set(run.runId, run);
     return run;
   }
 
-  stopRun(run: StudioRun): void {
+  stopRun(run: StudioRun, error?: string): void {
     run.status = "stopped";
+    run.error = error === undefined ? undefined : run.withoutSecrets(error);
     run.stoppedAt = new Date().toISOString();
     run.tick = run.engine.getContext().tickCount;
     run.finalReport = run.reportGetter?.() ?? undefined;
@@ -103,6 +129,9 @@ export class MultiWorldRegistry {
         tick: w.tick,
         totalActions: report?.summary.totalActions ?? 0,
         totalAgents: report?.summary.agentCount ?? 0,
+        error: w.error,
+        branch: w.branch,
+        canBranch: w.recipe !== undefined && w.engine.getConfig().journal !== undefined,
       };
     });
   }

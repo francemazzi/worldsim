@@ -397,3 +397,11 @@ body {
 .muted { color: var(--text-muted); }
 .need-bar { font-family: var(--font); }
 .why-button { margin-left: auto; flex-shrink: 0; }
+
+/* Branches and comparisons */
+.form-grid { display: grid; grid-template-columns: max-content minmax(0, 420px); gap: 10px 16px; align-items: center; }
+.compare-table { border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; }
+.compare-table th, .compare-table td { padding: 4px 14px; border-bottom: 1px solid var(--border); text-align: right; }
+.compare-table .diverges { background: #5c3d0f; font-weight: 600; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+#compare-results .event-payload, [data-run] .event-payload { white-space: normal; overflow-wrap: anywhere; }

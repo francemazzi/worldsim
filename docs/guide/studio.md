@@ -36,6 +36,25 @@ npx worldsim studio --record ./runs
 
 When Studio has a `token`, this view hides the text of private messages, of thoughts and of what tools were given and answered. `--diagnostics`, or `diagnostics: true` in the options, shows them. The setting is about this view only: the event log shows the payload of actions to whoever can open Studio.
 
+## Trying another future
+
+From **World Runs** you can go back to a tick of a run, change something, and compare what happens. Start Studio with a folder for the journals, and start the scenario from the page:
+
+```bash
+npx worldsim studio --record ./runs
+```
+
+1. **Branch**, next to a run, asks for the last tick in common and for what changes in the next one: something everyone is told, a message for some agents, new values for an entity, or nothing. With replicas you get several equal branches.
+2. The branch [repeats the recorded ticks](./run-journal.md#trying-another-future) without calling the model, then goes on for real, with the provider and the key of the run it comes from. That part costs money.
+3. **Compare** puts the selected runs side by side, tick by tick, and marks the first difference from the first one. It gives the same answer as [`compareRuns`](./run-journal.md#comparing-runs).
+4. **Download** saves the comparison as JSON, with the version, the settings, the tokens, the cost and the errors of each run. Credentials are left out. The settings include the profiles of the agents.
+
+A run that failed is shown with its reason and left out of the comparison, because it would cut the others to its length. A model can answer differently to the same question: branches with nothing changed, and more than one replica, tell how much of a difference is chance.
+
+Studio can branch the scenarios that were started from its page since it was opened. For other runs, use [the library](./run-journal.md#trying-another-future). Rules cannot be changed from the page.
+
+With a `token`, the comparison leaves out the text of the first difference unless `diagnostics` is on.
+
 ## Programmatic setup
 
 ```typescript
