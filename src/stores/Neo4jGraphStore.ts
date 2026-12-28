@@ -1,4 +1,4 @@
-import type { Driver } from "neo4j-driver";
+import type { Driver, Record as Neo4jRecord } from "neo4j-driver";
 import { loadOptionalDriver } from "./optionalDriver.js";
 import type {
   GraphStore,
@@ -6,6 +6,25 @@ import type {
   GraphQuery,
   RelationshipUpsert,
 } from "../types/GraphTypes.js";
+
+/** The driver returns integers as objects, unless it is configured not to. */
+function toNumber(value: number | { toNumber(): number }): number {
+  return typeof value === "object" ? value.toNumber() : value;
+}
+
+function toRelationship(record: Neo4jRecord): Relationship {
+  const r = record.get("r").properties;
+  return {
+    from: record.get("fromId"),
+    to: record.get("toId"),
+    type: r.type,
+    strength: toNumber(r.strength),
+    since: toNumber(r.since),
+    ...(r.lastInteraction != null ? { lastInteraction: toNumber(r.lastInteraction) } : {}),
+    ...(r.lastDecay != null ? { lastDecay: toNumber(r.lastDecay) } : {}),
+    ...(r.metadata ? { metadata: JSON.parse(r.metadata) } : {}),
+  };
+}
 
 export class Neo4jGraphStore implements GraphStore {
   private readonly neo4j: typeof import("neo4j-driver");
@@ -27,7 +46,7 @@ export class Neo4jGraphStore implements GraphStore {
         `
         MERGE (a:Agent {id: $from})
         MERGE (b:Agent {id: $to})
-        CREATE (a)-[r:RELATES {type: $type, strength: $strength, since: $since, lastInteraction: $lastInteraction, metadata: $metadata}]->(b)
+        CREATE (a)-[r:RELATES {type: $type, strength: $strength, since: $since, lastInteraction: $lastInteraction, lastDecay: $lastDecay, metadata: $metadata}]->(b)
         `,
         {
           from: rel.from,
@@ -38,6 +57,7 @@ export class Neo4jGraphStore implements GraphStore {
           lastInteraction: rel.lastInteraction != null
             ? this.neo4j.int(rel.lastInteraction)
             : null,
+          lastDecay: rel.lastDecay != null ? this.neo4j.int(rel.lastDecay) : null,
           metadata: JSON.stringify(rel.metadata ?? {}),
         },
       );
@@ -64,6 +84,10 @@ export class Neo4jGraphStore implements GraphStore {
       if (updates.lastInteraction != null) {
         setClauses.push("r.lastInteraction = $lastInteraction");
         params.lastInteraction = this.neo4j.int(updates.lastInteraction);
+      }
+      if (updates.lastDecay != null) {
+        setClauses.push("r.lastDecay = $lastDecay");
+        params.lastDecay = this.neo4j.int(updates.lastDecay);
       }
       if (updates.metadata) {
         setClauses.push("r.metadata = $metadata");
@@ -98,25 +122,7 @@ export class Neo4jGraphStore implements GraphStore {
         { agentId: query.agentId },
       );
 
-      let rels = result.records.map((record) => {
-        const r = record.get("r").properties;
-        return {
-          from: record.get("fromId") as string,
-          to: record.get("toId") as string,
-          type: r.type as string,
-          strength: r.strength as number,
-          since: typeof r.since === "object" && "toNumber" in r.since
-            ? (r.since as { toNumber(): number }).toNumber()
-            : (r.since as number),
-          lastInteraction:
-            r.lastInteraction != null
-              ? typeof r.lastInteraction === "object" && "toNumber" in r.lastInteraction
-                ? (r.lastInteraction as { toNumber(): number }).toNumber()
-                : (r.lastInteraction as number)
-              : undefined,
-          metadata: r.metadata ? JSON.parse(r.metadata as string) : undefined,
-        } as Relationship;
-      });
+      let rels = result.records.map(toRelationship);
 
       if (query.relationshipTypes && query.relationshipTypes.length > 0) {
         rels = rels.filter((r) =>
@@ -156,24 +162,7 @@ export class Neo4jGraphStore implements GraphStore {
 
       if (result.records.length === 0) return null;
 
-      const record = result.records[0]!;
-      const r = record.get("r").properties;
-      return {
-        from: record.get("fromId") as string,
-        to: record.get("toId") as string,
-        type: r.type as string,
-        strength: r.strength as number,
-        since: typeof r.since === "object" && "toNumber" in r.since
-          ? (r.since as { toNumber(): number }).toNumber()
-          : (r.since as number),
-        lastInteraction:
-          r.lastInteraction != null
-            ? typeof r.lastInteraction === "object" && "toNumber" in r.lastInteraction
-              ? (r.lastInteraction as { toNumber(): number }).toNumber()
-              : (r.lastInteraction as number)
-            : undefined,
-        metadata: r.metadata ? JSON.parse(r.metadata as string) : undefined,
-      } as Relationship;
+      return toRelationship(result.records[0]!);
     } finally {
       await session.close();
     }

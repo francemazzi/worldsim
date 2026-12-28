@@ -17,6 +17,8 @@ export interface Relationship {
   metadata?: Record<string, unknown>;
   since: number;
   lastInteraction?: number;
+  /** Tick up to which decay is already in `strength`. Stores must persist it. */
+  lastDecay?: number;
   decayRate?: number;
   group?: string;
 }

@@ -23,6 +23,13 @@ function getDecayMultiplier(rel: Relationship): number {
   return 1.0;
 }
 
+/** Ten small steps and one big one must cross `minStrength` at the same tick. */
+const ROUNDING_TOLERANCE = 1e-9;
+
+function relationshipKey(rel: Relationship): string {
+  return JSON.stringify([rel.from, rel.to, rel.type]);
+}
+
 const DEFAULT_CONFIG: NeighborhoodConfig = {
   maxContacts: 20,
   decayRate: 0.01,
@@ -90,33 +97,70 @@ export class NeighborhoodManager {
   }
 
   /**
-   * Decays all relationships for an agent based on time since last interaction.
-   * Removes relationships that fall below minimum strength.
+   * Decays an agent's relationships by the time passed since they were last
+   * updated. Removes those that fall below the minimum strength.
    */
   async decayRelationships(
     agentId: string,
     currentTick: number,
     graphStore: GraphStore,
   ): Promise<void> {
-    const config = this.getConfig(agentId);
     const relationships = await graphStore.getRelationships({ agentId });
+    const { decayed, expired } = this.decay(relationships, currentTick);
+    await this.applyChanges(graphStore, decayed, expired);
+  }
 
+  /**
+   * How much each relationship is worth at `currentTick`. Decay counts from the
+   * last interaction or the last decay, whichever is later, and follows the
+   * settings of the agent the relationship starts from. The result therefore
+   * does not depend on how often this runs or on which agents were active.
+   */
+  private decay(
+    relationships: Relationship[],
+    currentTick: number,
+  ): { kept: Relationship[]; decayed: Relationship[]; expired: Relationship[] } {
+    const kept: Relationship[] = [];
+    const decayed: Relationship[] = [];
+    const expired: Relationship[] = [];
     for (const rel of relationships) {
-      const lastInteraction = rel.lastInteraction ?? rel.since;
-      const ticksSinceInteraction = currentTick - lastInteraction;
-
-      if (ticksSinceInteraction <= 0) continue;
-
-      const decayMultiplier = getDecayMultiplier(rel);
-      const newStrength = Math.max(0, rel.strength - config.decayRate * ticksSinceInteraction * decayMultiplier);
-
-      if (newStrength < config.minStrength) {
-        await graphStore.removeRelationship(rel.from, rel.to, rel.type);
-      } else if (newStrength !== rel.strength) {
-        await graphStore.updateRelationship(rel.from, rel.to, rel.type, {
-          strength: newStrength,
-        });
+      const { decayRate, minStrength } = this.getConfig(rel.from);
+      const updatedAt = Math.max(rel.lastInteraction ?? rel.since, rel.lastDecay ?? -Infinity);
+      const elapsed = currentTick - updatedAt;
+      if (elapsed <= 0) {
+        kept.push(rel);
+        continue;
       }
+      const strength = Math.max(0, rel.strength - decayRate * elapsed * getDecayMultiplier(rel));
+      if (strength < minStrength - ROUNDING_TOLERANCE) {
+        expired.push(rel);
+        continue;
+      }
+      const current = strength === rel.strength ? rel : { ...rel, strength, lastDecay: currentTick };
+      if (current !== rel) decayed.push(current);
+      kept.push(current);
+    }
+    return { kept, decayed, expired };
+  }
+
+  private async applyChanges(
+    graphStore: GraphStore,
+    decayed: Relationship[],
+    removed: Relationship[],
+  ): Promise<void> {
+    await Promise.all(
+      decayed.map(({ from, to, type, strength, lastDecay }) =>
+        graphStore.updateRelationship(from, to, type, { strength, lastDecay: lastDecay! }),
+      ),
+    );
+    if (removed.length === 0) return;
+    const entries = removed.map(({ from, to, type }) => ({ from, to, type }));
+    if (graphStore.removeRelationshipBatch) {
+      await graphStore.removeRelationshipBatch(entries);
+    } else {
+      await Promise.all(
+        entries.map((r) => graphStore.removeRelationship(r.from, r.to, r.type)),
+      );
     }
   }
 
@@ -141,77 +185,35 @@ export class NeighborhoodManager {
   }
 
   /**
-   * Batch decay and prune for multiple agents in a single pass.
-   * Fetches all relationships once per agent, applies decay, then prunes.
-   * Collects all mutations and applies removals in batch when the store supports it.
-   * Agents are processed in parallel.
+   * Decays the relationships of several agents, each one once, then keeps the
+   * strongest `maxContacts` of every agent.
    */
   async decayAndPruneBatch(
     agentIds: string[],
     currentTick: number,
     graphStore: GraphStore,
   ): Promise<void> {
-    const processAgent = async (agentId: string): Promise<void> => {
-      const config = this.getConfig(agentId);
-      const relationships = await graphStore.getRelationships({ agentId });
-      if (relationships.length === 0) return;
+    const byAgent = await Promise.all(
+      agentIds.map((agentId) => graphStore.getRelationships({ agentId })),
+    );
+    const unique = new Map(byAgent.flat().map((rel) => [relationshipKey(rel), rel]));
+    const { kept, decayed, expired } = this.decay([...unique.values()], currentTick);
+    const current = new Map(kept.map((rel) => [relationshipKey(rel), rel]));
 
-      // Pure computation: classify relationships
-      const toRemove: Array<{ from: string; to: string; type: string }> = [];
-      const toUpdate: Array<{ rel: Relationship; newStrength: number }> = [];
-      const survivors: Array<{ rel: Relationship; newStrength: number }> = [];
+    const pruned = new Map<string, Relationship>();
+    agentIds.forEach((agentId, i) => {
+      const { maxContacts } = this.getConfig(agentId);
+      const relationships = byAgent[i]!.flatMap((rel) => current.get(relationshipKey(rel)) ?? []);
+      if (relationships.length <= maxContacts) return;
+      relationships.sort((a, b) => b.strength - a.strength);
+      for (const rel of relationships.slice(maxContacts)) pruned.set(relationshipKey(rel), rel);
+    });
 
-      for (const rel of relationships) {
-        const lastInteraction = rel.lastInteraction ?? rel.since;
-        const ticksSinceInteraction = currentTick - lastInteraction;
-
-        if (ticksSinceInteraction <= 0) {
-          survivors.push({ rel, newStrength: rel.strength });
-          continue;
-        }
-
-        const decayMultiplier = getDecayMultiplier(rel);
-        const newStrength = Math.max(0, rel.strength - config.decayRate * ticksSinceInteraction * decayMultiplier);
-
-        if (newStrength < config.minStrength) {
-          toRemove.push({ from: rel.from, to: rel.to, type: rel.type });
-        } else {
-          survivors.push({ rel, newStrength });
-          if (newStrength !== rel.strength) {
-            toUpdate.push({ rel, newStrength });
-          }
-        }
-      }
-
-      // Prune excess contacts
-      if (survivors.length > config.maxContacts) {
-        survivors.sort((a, b) => b.newStrength - a.newStrength);
-        for (const { rel } of survivors.slice(config.maxContacts)) {
-          toRemove.push({ from: rel.from, to: rel.to, type: rel.type });
-        }
-      }
-
-      // Apply mutations
-      await Promise.all(
-        toUpdate.map(({ rel, newStrength }) =>
-          graphStore.updateRelationship(rel.from, rel.to, rel.type, {
-            strength: newStrength,
-          }),
-        ),
-      );
-
-      if (toRemove.length > 0) {
-        if (graphStore.removeRelationshipBatch) {
-          await graphStore.removeRelationshipBatch(toRemove);
-        } else {
-          await Promise.all(
-            toRemove.map((r) => graphStore.removeRelationship(r.from, r.to, r.type)),
-          );
-        }
-      }
-    };
-
-    await Promise.all(agentIds.map(processAgent));
+    await this.applyChanges(
+      graphStore,
+      decayed.filter((rel) => !pruned.has(relationshipKey(rel))),
+      [...expired, ...pruned.values()],
+    );
   }
 
   /**
