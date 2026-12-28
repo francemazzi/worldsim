@@ -1,3 +1,4 @@
+import { averageLatencyMs } from "../../llm/usage.js";
 import type { StudioRouter } from "../StudioRouter.js";
 import { json } from "../StudioRouter.js";
 import type { WorldEngine } from "../../engine/WorldEngine.js";
@@ -81,9 +82,7 @@ export function registerEventsApi(
     const alerts = engine.getConfig().observability?.alerts;
     const agents = Object.keys(engine.getAgentStatuses()).map((agentId) => {
       const usage = engine.getTokenUsage(agentId);
-      const avgLatencyMs = usage && usage.lifetimeRequests > 0
-        ? usage.totalLatencyMs / usage.lifetimeRequests
-        : 0;
+      const avgLatencyMs = averageLatencyMs(usage);
       const warnings: string[] = [];
       if (alerts?.maxAvgLatencyMs != null && avgLatencyMs > alerts.maxAvgLatencyMs) {
         warnings.push("latency_outlier");
@@ -94,7 +93,7 @@ export function registerEventsApi(
       return {
         agentId,
         usage: usage ?? null,
-        avgLatencyMs: Math.round(avgLatencyMs * 10) / 10,
+        avgLatencyMs,
         warnings,
         recommendations: [
           "consider_light_llm_tier",

@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Prices for each model in `observability.pricing.models`, and `metrics.llmUsage` with input
+  and output tokens, requests that reached the provider, cache hits and requests of unknown
+  usage ([#31](https://github.com/francemazzi/worldsim/issues/31)).
 - `ProviderQueue`, set as `llm.queue`, limits concurrent requests and tokens per minute for
   one provider, shared by persons, control agents, summaries and embeddings
   ([#33](https://github.com/francemazzi/worldsim/issues/33)).
@@ -35,6 +38,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Token counts, budgets and costs no longer include answers from the response cache. Costs
+  price output as output, include the calls of the world itself, and say when they are
+  incomplete ([#31](https://github.com/francemazzi/worldsim/issues/31)).
 - `maxConcurrentAgents` must be a whole number from 1, or `Infinity`. With 0 the world
   waited forever ([#33](https://github.com/francemazzi/worldsim/issues/33)).
 - A world has one tick loop. Pausing and resuming during a tick started a second one.

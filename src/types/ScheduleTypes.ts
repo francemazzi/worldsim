@@ -26,6 +26,19 @@ export interface TokenBudget {
   policy?: "pause" | "degrade" | "stop" | undefined;
 }
 
+/** What the provider answered with one model, without the response cache. */
+export interface ModelUsage {
+  inputTokens: number;
+  outputTokens: number;
+  requests: number;
+  /** Requests whose tokens the provider did not report. They are not in the totals. */
+  unknownUsageRequests: number;
+}
+
+/**
+ * Tokens are the ones used at the provider. Requests are the ones the agent
+ * made: `cacheHits` of them were answered by the response cache at no cost.
+ */
 export interface TokenUsage {
   tickTokens: number;
   hourTokens: number;
@@ -33,6 +46,8 @@ export interface TokenUsage {
   tickRequests: number;
   hourRequests: number;
   lifetimeRequests: number;
+  cacheHits: number;
+  byModel: Record<string, ModelUsage>;
   totalLatencyMs: number;
   lastLatencyMs: number;
   maxLatencyMs: number;

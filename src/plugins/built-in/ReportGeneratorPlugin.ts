@@ -12,10 +12,13 @@ import type {
   TimelineEntry,
   RelationshipEvolution,
   RelationshipSnapshot,
+  LlmUsageTotals,
   SimulationMetrics,
   AgentNode,
 } from "../../types/ReportTypes.js";
 import type { TokenPriceConfig } from "../../types/PrivacyTypes.js";
+import type { TokenUsage } from "../../types/ScheduleTypes.js";
+import { averageLatencyMs, costOf, WORLD_USAGE_ID } from "../../llm/usage.js";
 import type { GraphStore, Relationship } from "../../types/GraphTypes.js";
 import { analyzeNetwork } from "../../analysis/NetworkAnalyzer.js";
 import { analyzeDialogue } from "../../analysis/DialogueAnalyzer.js";
@@ -153,23 +156,10 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
 
     const pricing: TokenPriceConfig | undefined = options.engine.getConfig().observability?.pricing;
     const agentReports: AgentReport[] = [];
-    let aggregateLatencyMs = 0;
-    let aggregateRequests = 0;
-    let aggregateCost = 0;
-    let aggregateTokens = 0;
+    const currency = pricing?.currency ?? "USD";
     for (const c of collectors.values()) {
       const usage = options.engine.getTokenUsage(c.agentId);
-      const inputTokens = usage?.lifetimeTokens ?? 0;
-      const outputTokens = 0;
-      const estimatedCost = estimateCost(inputTokens, outputTokens, pricing);
-      const avgLatencyMs =
-        usage && usage.lifetimeRequests > 0
-          ? Math.round((usage.totalLatencyMs / usage.lifetimeRequests) * 10) / 10
-          : 0;
-      aggregateLatencyMs += usage?.totalLatencyMs ?? 0;
-      aggregateRequests += usage?.lifetimeRequests ?? 0;
-      aggregateCost += estimatedCost;
-      aggregateTokens += usage?.lifetimeTokens ?? 0;
+      const cost = costOf(usage?.byModel ?? {}, pricing);
       agentReports.push({
         agentId: c.agentId,
         name: c.name,
@@ -188,15 +178,17 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
             tickRequests: usage?.tickRequests ?? 0,
             hourRequests: usage?.hourRequests ?? 0,
             lifetimeRequests: usage?.lifetimeRequests ?? 0,
+            ...sumUsage(usage ? [usage] : []),
           },
           latency: {
-            avgMs: avgLatencyMs,
+            avgMs: averageLatencyMs(usage),
             lastMs: usage?.lastLatencyMs ?? 0,
             maxMs: usage?.maxLatencyMs ?? 0,
           },
           cost: {
-            estimated: Math.round(estimatedCost * 10000) / 10000,
-            currency: pricing?.currency ?? "USD",
+            estimated: roundCost(cost.amount),
+            currency,
+            incomplete: cost.incomplete,
           },
         },
       });
@@ -240,6 +232,13 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       averageEnergyByTick.push({ tick, avgEnergy: Math.round(avgEnergy * 10) / 10 });
     }
 
+    const usages = [...collectors.keys(), WORLD_USAGE_ID]
+      .map((id) => options.engine.getTokenUsage(id))
+      .filter((usage) => usage !== undefined);
+    const llmUsage = sumUsage(usages);
+    const totalLatencyMs = usages.reduce((sum, usage) => sum + usage.totalLatencyMs, 0);
+    const costs = usages.map((usage) => costOf(usage.byModel, pricing));
+
     const metrics: SimulationMetrics = {
       totalInteractions,
       totalSpeaks,
@@ -247,14 +246,15 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       totalToolCalls,
       ruleViolations,
       statusChanges,
-      totalTokens: aggregateTokens,
-      avgLatencyMs:
-        aggregateRequests > 0
-          ? Math.round((aggregateLatencyMs / aggregateRequests) * 10) / 10
-          : 0,
+      totalTokens: llmUsage.inputTokens + llmUsage.outputTokens,
+      llmUsage,
+      avgLatencyMs: llmUsage.physicalRequests > 0
+        ? Math.round((totalLatencyMs / llmUsage.physicalRequests) * 10) / 10
+        : 0,
       estimatedCost: {
-        amount: Math.round(aggregateCost * 10000) / 10000,
-        currency: pricing?.currency ?? "USD",
+        amount: roundCost(costs.reduce((sum, cost) => sum + cost.amount, 0)),
+        currency,
+        incomplete: costs.some((cost) => cost.incomplete),
       },
       averageMoodByTick,
       averageEnergyByTick,
@@ -462,15 +462,24 @@ function compareTimelineEntries(a: TimelineEntry, b: TimelineEntry): number {
   return a.description.localeCompare(b.description);
 }
 
-function estimateCost(
-  inputTokens: number,
-  outputTokens: number,
-  pricing?: TokenPriceConfig,
-): number {
-  if (!pricing) return 0;
-  const inputCost = ((pricing.inputPer1k ?? 0) * inputTokens) / 1000;
-  const outputCost = ((pricing.outputPer1k ?? 0) * outputTokens) / 1000;
-  return inputCost + outputCost;
+function roundCost(amount: number): number {
+  return Math.round(amount * 10000) / 10000;
+}
+
+function sumUsage(usages: readonly TokenUsage[]): LlmUsageTotals {
+  const totals: LlmUsageTotals = {
+    inputTokens: 0, outputTokens: 0, physicalRequests: 0, cacheHits: 0, unknownUsageRequests: 0,
+  };
+  for (const usage of usages) {
+    totals.cacheHits += usage.cacheHits;
+    for (const model of Object.values(usage.byModel)) {
+      totals.inputTokens += model.inputTokens;
+      totals.outputTokens += model.outputTokens;
+      totals.physicalRequests += model.requests;
+      totals.unknownUsageRequests += model.unknownUsageRequests;
+    }
+  }
+  return totals;
 }
 
 function isViolationEvent(type: string): boolean {

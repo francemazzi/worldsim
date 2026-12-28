@@ -5,6 +5,7 @@ import type { AgentStoreOptions } from "../../agents/BaseAgent.js";
 import type { NeighborhoodConfig } from "../../graph/NeighborhoodManager.js";
 import { BrainMemory } from "../../memory/BrainMemory.js";
 import { TrackingLLMAdapter } from "../../llm/TrackingLLMAdapter.js";
+import { WORLD_USAGE_ID } from "../../llm/usage.js";
 import { RulesLoader, buildRulesContext } from "../../rules/RulesLoader.js";
 import { isConfigurablePlugin } from "../../plugins/capabilities/ConfigurablePlugin.js";
 import type { InterventionScheduler } from "./InterventionScheduler.js";
@@ -38,7 +39,13 @@ export class WorldBootstrapper {
     );
     this.wireVenueLineOfSight();
 
-    const rulesLoader = new RulesLoader(this.runtime.llmPool.getWorldAdapter());
+    const worldLlm = new TrackingLLMAdapter(
+      this.runtime.llmPool.getWorldAdapter(),
+      WORLD_USAGE_ID,
+      this.runtime.tokenBudgetTracker,
+      this.runtime.config.llm.model,
+    );
+    const rulesLoader = new RulesLoader(worldLlm);
     this.runtime.rulesContext = this.runtime.config.rulesPath
       ? await rulesLoader.load(this.runtime.config.rulesPath)
       : buildRulesContext([]);
@@ -70,7 +77,7 @@ export class WorldBootstrapper {
         persistenceStore: this.runtime.config.persistenceStore,
         embeddingAdapter: this.runtime.config.embeddingAdapter,
         graphStore: this.runtime.config.graphStore,
-        llm: this.runtime.llmPool.getWorldAdapter(),
+        llm: worldLlm,
         consolidation: this.runtime.config.consolidation,
       });
     }
@@ -89,6 +96,7 @@ export class WorldBootstrapper {
         rawLlm,
         agentConfig.id,
         this.runtime.tokenBudgetTracker,
+        this.runtime.llmPool.getModel(agentConfig),
       );
 
       const interaction = this.runtime.config.interaction;

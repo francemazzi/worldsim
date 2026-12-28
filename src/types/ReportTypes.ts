@@ -42,6 +42,17 @@ export interface ActionDistribution {
   perceive: number;
 }
 
+/** What was used at the provider. Reports written before 1.8 do not have it. */
+export interface LlmUsageTotals {
+  inputTokens: number;
+  outputTokens: number;
+  /** Requests that reached the provider. */
+  physicalRequests: number;
+  cacheHits: number;
+  /** Requests whose tokens the provider did not report. They are not in the token totals. */
+  unknownUsageRequests: number;
+}
+
 export interface AgentObservabilityMetrics {
   tokenUsage: {
     tickTokens: number;
@@ -49,8 +60,9 @@ export interface AgentObservabilityMetrics {
     lifetimeTokens: number;
     tickRequests: number;
     hourRequests: number;
+    /** Requests the agent made, with the ones answered by the cache. */
     lifetimeRequests: number;
-  };
+  } & Partial<LlmUsageTotals>;
   latency: {
     avgMs: number;
     lastMs: number;
@@ -59,6 +71,8 @@ export interface AgentObservabilityMetrics {
   cost: {
     estimated: number;
     currency: string;
+    /** Some tokens or prices are unknown: the real cost is higher than `estimated`. */
+    incomplete?: boolean | undefined;
   };
   storage?: {
     memoryEntries: number;
@@ -115,9 +129,12 @@ export interface SimulationMetrics {
   totalToolCalls: number;
   ruleViolations: number;
   statusChanges: number;
+  /** Tokens used at the provider, by agents and by the calls of the world itself. */
   totalTokens: number;
+  llmUsage?: LlmUsageTotals | undefined;
   avgLatencyMs: number;
-  estimatedCost: { amount: number; currency: string };
+  /** With `incomplete`, some tokens or prices are unknown and the real cost is higher. */
+  estimatedCost: { amount: number; currency: string; incomplete?: boolean | undefined };
   averageMoodByTick: { tick: number; avgMood: string }[];
   averageEnergyByTick: { tick: number; avgEnergy: number }[];
   /**

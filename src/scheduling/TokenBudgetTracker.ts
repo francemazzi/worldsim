@@ -6,46 +6,71 @@ export interface TokenBudgetResult {
   reason?: string | undefined;
 }
 
+export interface RequestOrigin {
+  model?: string | undefined;
+  cached?: boolean | undefined;
+}
+
+function createUsage(): TokenUsage {
+  return {
+    tickTokens: 0,
+    hourTokens: 0,
+    lifetimeTokens: 0,
+    tickRequests: 0,
+    hourRequests: 0,
+    lifetimeRequests: 0,
+    cacheHits: 0,
+    byModel: {},
+    totalLatencyMs: 0,
+    lastLatencyMs: 0,
+    maxLatencyMs: 0,
+    lastResetTick: 0,
+    lastHourResetTick: 0,
+  };
+}
+
 export class TokenBudgetTracker {
   private usage: Map<string, TokenUsage> = new Map();
 
   /**
-   * Records token consumption for an agent.
+   * Records one request of an agent. A cached answer uses no tokens. Without
+   * `tokens` the usage is counted as unknown.
    */
   record(
     agentId: string,
-    tokens: { inputTokens: number; outputTokens: number },
+    tokens: { inputTokens: number; outputTokens: number } | undefined,
     latencyMs: number = 0,
+    { model = "unknown", cached = false }: RequestOrigin = {},
   ): void {
-    const total = tokens.inputTokens + tokens.outputTokens;
-    const existing = this.usage.get(agentId);
+    const usage = this.usage.get(agentId) ?? createUsage();
+    this.usage.set(agentId, usage);
 
-    if (!existing) {
-      this.usage.set(agentId, {
-        tickTokens: total,
-        hourTokens: total,
-        lifetimeTokens: total,
-        tickRequests: 1,
-        hourRequests: 1,
-        lifetimeRequests: 1,
-        totalLatencyMs: latencyMs,
-        lastLatencyMs: latencyMs,
-        maxLatencyMs: latencyMs,
-        lastResetTick: 0,
-        lastHourResetTick: 0,
-      });
+    usage.tickRequests += 1;
+    usage.hourRequests += 1;
+    usage.lifetimeRequests += 1;
+    if (cached) {
+      usage.cacheHits += 1;
       return;
     }
 
-    existing.tickTokens += total;
-    existing.hourTokens += total;
-    existing.lifetimeTokens += total;
-    existing.tickRequests += 1;
-    existing.hourRequests += 1;
-    existing.lifetimeRequests += 1;
-    existing.totalLatencyMs += latencyMs;
-    existing.lastLatencyMs = latencyMs;
-    existing.maxLatencyMs = Math.max(existing.maxLatencyMs, latencyMs);
+    const total = tokens ? tokens.inputTokens + tokens.outputTokens : 0;
+    usage.tickTokens += total;
+    usage.hourTokens += total;
+    usage.lifetimeTokens += total;
+    usage.totalLatencyMs += latencyMs;
+    usage.lastLatencyMs = latencyMs;
+    usage.maxLatencyMs = Math.max(usage.maxLatencyMs, latencyMs);
+
+    const ofModel = (usage.byModel[model] ??= {
+      inputTokens: 0, outputTokens: 0, requests: 0, unknownUsageRequests: 0,
+    });
+    ofModel.requests += 1;
+    if (tokens) {
+      ofModel.inputTokens += tokens.inputTokens;
+      ofModel.outputTokens += tokens.outputTokens;
+    } else {
+      ofModel.unknownUsageRequests += 1;
+    }
   }
 
   /**

@@ -117,6 +117,11 @@ export class LLMAdapterPool {
     return rawAdapter;
   }
 
+  /** The model an agent uses when a call does not choose another. */
+  getModel(agentConfig: AgentConfig): string {
+    return this.resolveConfig(agentConfig).model;
+  }
+
   /**
    * Returns the world-level adapter (used for non-agent operations).
    */

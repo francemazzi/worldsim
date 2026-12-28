@@ -74,6 +74,12 @@
     render();
   }
 
+  /** A provider may not report what it used: the total is then a minimum, or unknown. */
+  function formatTokens(total, usage) {
+    if (!usage?.unknownUsageRequests) return total ?? 0;
+    return usage.unknownUsageRequests === usage.physicalRequests ? "unknown" : `≥ ${total}`;
+  }
+
   function renderTokenForm() {
     return `
       <div style="max-width:360px;margin:15vh auto;padding:0 16px">
@@ -1365,9 +1371,9 @@
         <div class="stat-card"><div class="stat-value">${s.totalActions}</div><div class="stat-label">Actions</div></div>
         <div class="stat-card"><div class="stat-value">${r.metrics.totalSpeaks}</div><div class="stat-label">Speaks</div></div>
         <div class="stat-card"><div class="stat-value">${r.metrics.ruleViolations}</div><div class="stat-label">Violations</div></div>
-        <div class="stat-card"><div class="stat-value">${r.metrics.totalTokens}</div><div class="stat-label">Tokens</div></div>
+        <div class="stat-card"><div class="stat-value">${formatTokens(r.metrics.totalTokens, r.metrics.llmUsage)}</div><div class="stat-label">Tokens</div></div>
         <div class="stat-card"><div class="stat-value">${r.metrics.avgLatencyMs.toFixed(1)}ms</div><div class="stat-label">Avg Latency</div></div>
-        <div class="stat-card"><div class="stat-value">${r.metrics.estimatedCost.amount.toFixed(4)} ${esc(r.metrics.estimatedCost.currency)}</div><div class="stat-label">Estimated Cost</div></div>
+        <div class="stat-card"><div class="stat-value">${r.metrics.estimatedCost.incomplete ? "≥ " : ""}${r.metrics.estimatedCost.amount.toFixed(4)} ${esc(r.metrics.estimatedCost.currency)}</div><div class="stat-label">Estimated Cost</div></div>
       </div>
 
       <div class="card">
@@ -1467,9 +1473,9 @@
                   <div class="agent-state-item"><span class="agent-state-label">Speaks:</span> ${a.actions.speak}</div>
                   <div class="agent-state-item"><span class="agent-state-label">Observes:</span> ${a.actions.observe}</div>
                   <div class="agent-state-item"><span class="agent-state-label">Tools:</span> ${a.actions.tool_call}</div>
-                  <div class="agent-state-item"><span class="agent-state-label">Tokens:</span> ${a.observability?.tokenUsage?.lifetimeTokens ?? 0}</div>
+                  <div class="agent-state-item"><span class="agent-state-label">Tokens:</span> ${formatTokens(a.observability?.tokenUsage?.lifetimeTokens, a.observability?.tokenUsage)}</div>
                   <div class="agent-state-item"><span class="agent-state-label">Latency:</span> ${Number(a.observability?.latency?.avgMs ?? 0).toFixed(1)}ms</div>
-                  <div class="agent-state-item"><span class="agent-state-label">Cost:</span> ${Number(a.observability?.cost?.estimated ?? 0).toFixed(4)} ${esc(a.observability?.cost?.currency ?? "USD")}</div>
+                  <div class="agent-state-item"><span class="agent-state-label">Cost:</span> ${a.observability?.cost?.incomplete ? "≥ " : ""}${Number(a.observability?.cost?.estimated ?? 0).toFixed(4)} ${esc(a.observability?.cost?.currency ?? "USD")}</div>
                 </div>
               </div>
             `;
