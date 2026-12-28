@@ -42,6 +42,8 @@ export interface AgentTurn {
   maxIterations: number;
   worldContext: WorldContext;
   messages: AgentMessage[];
+  /** Runs a tool. Default: just executes it. */
+  runTool?: ((tool: AgentTool, input: unknown, ctx: WorldContext) => Promise<unknown>) | undefined;
   /** Asked before the tool calls of a round run. One decision per call, in the same order. */
   reviewToolCalls?: ((
     calls: { tool: AgentTool; input: unknown }[],
@@ -130,7 +132,9 @@ async function executeTool(
   state: AgentGraphState,
   config: LangGraphRunnableConfig,
 ): Promise<Partial<AgentGraphState>> {
-  const { tools, worldContext, reviewToolCalls } = turnOf(config);
+  const {
+    tools, worldContext, reviewToolCalls, runTool = (tool, input, ctx) => tool.execute(input, ctx),
+  } = turnOf(config);
   const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
   const results: unknown[] = [];
   const newMessages: AgentMessage[] = [];
@@ -177,7 +181,7 @@ async function executeTool(
     }
 
     try {
-      const result = await tool.execute(decision ? decision.input : tc.arguments, worldContext);
+      const result = await runTool(tool, decision ? decision.input : tc.arguments, worldContext);
       results.push(result);
       newMessages.push({
         role: "tool",

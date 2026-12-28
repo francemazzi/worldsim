@@ -1,3 +1,6 @@
+import type { AgentTool } from "../../types/PluginTypes.js";
+import { checkToolEffects } from "../../tools/toolEffects.js";
+import { ToolRunner } from "../../tools/ToolRunner.js";
 import { GovernanceGate } from "./GovernanceGate.js";
 import { ControlAgent } from "../../agents/ControlAgent.js";
 import { PersonAgent } from "../../agents/PersonAgent.js";
@@ -90,6 +93,9 @@ export class WorldBootstrapper {
         )
       : undefined;
 
+    const toolRunner = new ToolRunner(this.runtime.config.tools, this.logEvent);
+    const tools: AgentTool[] = [];
+
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
       const rawLlm = this.runtime.llmPool.getAdapter(agentConfig);
       const agentLlm = new TrackingLLMAdapter(
@@ -122,6 +128,7 @@ export class WorldBootstrapper {
         timeline: this.runtime.timeline,
         controlChannel: this.runtime.controlChannel,
         actionGate,
+        toolRunner,
         logDiagnostic: (type, payload) => this.logEvent(type, agentConfig.id, payload),
         responseRepairAttempts: this.runtime.config.responseRepairAttempts,
         ...(perceptionEnabled
@@ -157,14 +164,16 @@ export class WorldBootstrapper {
           ? this.runtime.pluginRegistry.getToolsByNames(agentConfig.toolNames)
           : this.runtime.pluginRegistry.getAllTools();
 
-        let mcpTools: import("../../types/PluginTypes.js").AgentTool[] = [];
+        let mcpTools: AgentTool[] = [];
         if (agentConfig.mcp?.length) {
           mcpTools = await this.runtime.mcpClientManager.connectAgent(
             agentConfig.id,
             agentConfig.mcp,
+            (server, connect) => toolRunner.mcpTools(this.runtime.context.worldId, agentConfig.id, server, connect),
           );
         }
         agent.setTools([...pluginTools, ...mcpTools]);
+        tools.push(...pluginTools, ...mcpTools, ...agentConfig.tools ?? []);
         this.runtime.personAgents.push(agent);
         this.runtime.agentRegistry.add(agent);
 
@@ -211,6 +220,8 @@ export class WorldBootstrapper {
         }
       }
     }
+
+    checkToolEffects(tools, this.runtime.config.tools?.undeclared ?? (toolRunner.replaying ? "reject" : "warn"));
 
     const cellSizeKm = perceptionCellSize(this.runtime);
     if (cellSizeKm) this.runtime.locationIndex.setCellSize(cellSizeKm);

@@ -211,6 +211,11 @@ export type {
 // ─── Stores (zero-dependency) — Social ──────────────────────────────
 export { InMemoryGroupStore, InMemoryGatheringStore } from "./stores/InMemorySocialStores.js";
 
+// ─── Tools ──────────────────────────────────────────────────────────
+export { FileToolLedger, InMemoryToolLedger } from "./tools/ToolLedger.js";
+export { declareToolEffect } from "./tools/toolEffects.js";
+export type { ToolCallRecord, ToolEffect, ToolLedger, ToolsConfig } from "./types/ToolTypes.js";
+
 // ─── Store Interfaces ───────────────────────────────────────────────
 export type { ScopedStore, StoreScope, UnscopedData } from "./types/StoreScope.js";
 export type {

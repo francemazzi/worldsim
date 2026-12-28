@@ -93,7 +93,7 @@ The convention across the existing scenarios is two files: a **base** rulebook l
 `observe` is monitoring: it shows how often agents break the rules, and stops nothing. In `enforce` mode:
 
 - `observe` and `finish` affect nobody else and are allowed without asking. So is everything in a world without `hard` rules.
-- Each tool call is judged before it runs, except tools declared [`readOnly`](/plugins#agenttool-interface). MCP tools always count as writes.
+- Each tool call is judged before it runs, except tools that [only read](/plugins#tools-that-reach-outside). MCP tools always count as writes.
 - If every governance agent is paused or stopped, the actions they would have judged are rejected.
 - Agents take longer per tick, because each turn waits for its verdict, and the governance agent makes more model calls: one per turn that needs a verdict instead of one per tick.
 - A verdict comes from a model and can be wrong. Write what must always hold as a check in code.

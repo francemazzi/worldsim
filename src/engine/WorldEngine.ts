@@ -91,6 +91,13 @@ export class WorldEngine {
     }
     const worldId = config.worldId ?? randomUUID();
     checkStoreScopes(config, worldId);
+    const { external, ledger } = config.tools ?? {};
+    if (external !== undefined && external !== "live" && external !== "replay") {
+      throw new Error(`WorldConfig.tools.external is "${String(external)}": use "live" or "replay".`);
+    }
+    if (external === "replay" && !(ledger && config.worldId)) {
+      throw new Error('WorldConfig.tools.external "replay" needs the tools.ledger and the worldId of the recorded run.');
+    }
     this.runtime = {
       status: "idle",
       pluginsStarted: false,

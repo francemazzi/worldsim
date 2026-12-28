@@ -35,6 +35,7 @@ export function createSendCrossWorldMessageTool(
 ): AgentTool {
   return {
     name: "send_cross_world_message",
+    effect: "external",
     description:
       "Invia un messaggio (SMS o email) a un agente che vive in un altro world della federazione. Il destinatario deve essere indicato come \"worldId:agentId\" (es. \"roma:luca\"). Il messaggio sarà consegnato al primo tick utile dell'altro world.",
     inputSchema: {

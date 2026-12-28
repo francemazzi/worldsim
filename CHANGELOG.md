@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Tools declare an `effect`. External calls go through a ledger (`tools.ledger`), so a repeated
+  run does not send twice, and `tools.external: "replay"` makes none
+  ([#41](https://github.com/francemazzi/worldsim/issues/41)).
 - Plugin hooks `validate`, `afterCommit` and `onRejected`, which get a copy of the action that
   they cannot change. `plugin:error` events and `engine.getPluginStats()` give the errors and the
   duration of each plugin ([#42](https://github.com/francemazzi/worldsim/issues/42)).
@@ -33,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- An external call that fails or times out, MCP included, is reported to the agent as
+  uncertain and is not made again ([#41](https://github.com/francemazzi/worldsim/issues/41)).
 - The built-in plugins that react to actions implement `afterCommit` instead of
   `onAgentAction`. Parallel plugins get their own copy of the actions in `onAgentActionsBatch`
   ([#42](https://github.com/francemazzi/worldsim/issues/42)).

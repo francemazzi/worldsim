@@ -19,7 +19,7 @@ function buildTools(store: AssetStore): AgentTool[] {
   return [
     {
       name: "check_my_assets",
-      readOnly: true,
+      effect: "read",
       description:
         "Controlla le tue proprietà, risorse, veicoli e oggetti. Include anche i beni della tua famiglia e le risorse della comunità.",
       inputSchema: {
@@ -91,7 +91,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "check_venues",
-      readOnly: true,
+      effect: "read",
       description:
         "Vedi i luoghi disponibili nella zona: bar, negozi, uffici, parchi, chiese, palestre. Puoi filtrare per tipo.",
       inputSchema: {
@@ -127,6 +127,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "go_to_venue",
+      effect: "simulated-write",
       description:
         "Vai in un luogo (bar, negozio, ufficio, parco, etc.). Vedrai chi è già presente e potrai interagire con loro.",
       inputSchema: {
@@ -173,6 +174,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "leave_venue",
+      effect: "simulated-write",
       description: "Esci dal luogo in cui ti trovi attualmente.",
       inputSchema: {
         type: "object",
@@ -194,7 +196,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "who_is_here",
-      readOnly: true,
+      effect: "read",
       description:
         "Guarda chi è presente nel luogo in cui ti trovi. Utile per sapere con chi puoi interagire.",
       inputSchema: {
@@ -224,6 +226,7 @@ function buildTools(store: AssetStore): AgentTool[] {
 
     {
       name: "use_resource",
+      effect: "simulated-write",
       description:
         "Usa/consuma una risorsa che possiedi (es. acqua dal pozzo, soldi, carburante). Specifica la quantità.",
       inputSchema: {

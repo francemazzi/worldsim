@@ -66,6 +66,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
   return [
     {
       name: "send_sms",
+      effect: "simulated-write",
       description:
         "Invia un messaggio di testo (SMS) a un altro agente, usando il suo numero di telefono. Richiede che tu abbia un telefono.",
       inputSchema: {
@@ -143,6 +144,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
 
     {
       name: "start_call",
+      effect: "simulated-write",
       description:
         "Avvia una chiamata telefonica verso un altro agente. Il destinatario riceverà una notifica e potrà rispondere con 'speak_in_call' o rifiutare con 'hang_up'.",
       inputSchema: {
@@ -232,6 +234,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
 
     {
       name: "speak_in_call",
+      effect: "simulated-write",
       description:
         "Pronuncia una frase nella chiamata telefonica in corso. La frase verrà trascritta e inviata all'altro partecipante.",
       inputSchema: {
@@ -301,6 +304,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
 
     {
       name: "hang_up",
+      effect: "simulated-write",
       description:
         "Chiudi la chiamata telefonica in corso (funziona anche come rifiuto di una chiamata in arrivo).",
       inputSchema: {

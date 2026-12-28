@@ -26,6 +26,7 @@ import type { Topic } from "../perception/TopicTracker.js";
 import type { TopicTracker } from "../perception/TopicTracker.js";
 import type { StimulusBus } from "../perception/StimulusBus.js";
 import type { PerceptionEngine } from "../perception/PerceptionEngine.js";
+import type { ToolRunner } from "../tools/ToolRunner.js";
 import { recordRelationshipEvidence } from "../graph/relationshipEvidence.js";
 import { withoutUnintelligibleContent } from "../perception/intelligibility.js";
 import type { Percept } from "../types/PerceptionTypes.js";
@@ -65,6 +66,7 @@ export class PersonAgent extends BaseAgent {
   private spokenIds: string[] = [];
   private readonly topicParticipants: Map<string, Set<string>> = new Map();
   private actionGate?: ActionGate | undefined;
+  private toolRunner?: ToolRunner | undefined;
   /** Rejected actions the agent has not been told about for a whole tick yet. */
   private rejections: { tick: number; text: string }[] = [];
 
@@ -102,6 +104,7 @@ export class PersonAgent extends BaseAgent {
     this.logDiagnostic = options?.logDiagnostic;
     this.responseRepairAttempts = options?.responseRepairAttempts ?? 0;
     this.actionGate = options?.actionGate;
+    this.toolRunner = options?.toolRunner;
 
     if (this.perceptionEngine && this.stimulusBus) {
       this.attentionPolicy = new AttentionPolicy();
@@ -648,6 +651,7 @@ REGOLE DI RISPOSTA:
       tools: this.externalTools,
       maxIterations: 3,
       worldContext: agentCtx,
+      runTool: this.toolRunner && ((tool, input, toolCtx) => this.toolRunner!.run(tool, input, toolCtx)),
       reviewToolCalls: this.actionGate && this.reviewToolCalls(
         this.actionGate,
         this.proposalBase(ctx.tickCount, iterationIndex, incomingMessages, perceivedIds),
