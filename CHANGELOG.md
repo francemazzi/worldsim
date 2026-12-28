@@ -15,6 +15,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Speech carries the language stated by the action, else the first one the speaker
+  declares, so the `language` sense filters it. Words, tags and topic of speech an agent
+  does not understand no longer raise its attention. A regional tag matches its language
+  (`en` and `en-GB`), and a topic lists only the participants the agent has perceived
+  ([#25](https://github.com/francemazzi/worldsim/issues/25)).
 - Perception uses the shorter of the stimulus range and the sense radius. `senses: []`
   perceives nothing instead of getting the default senses. Prompts show the position after
   a move and correct centimetres (0.0005 km read as `500cm`). `requirePerception` also

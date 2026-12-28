@@ -147,4 +147,22 @@ describe("AttentionPolicy", () => {
     });
     expect(ranked[0]!.percept).toBe(interesting);
   });
+
+  it("ranks speech in an unknown language by volume, never by meaning", () => {
+    const understood = { ...makePercept({ intensity: 0.3, payload: { text: "die Ernte" }, tags: ["harvest"] }), intelligibility: 1 };
+    const quiet = { ...understood, intelligibility: 0 };
+    const loud = { ...quiet, perceivedIntensity: 1 };
+    const rank = (percept: Percept) => policy.rank([percept], {
+      agentId: "bob",
+      agentState: { ...defaultState(), goals: ["ernte"] },
+      needs: { needs: [{ id: "food", value: 0.9, tags: ["harvest"] }] } as NeedsState,
+      config: { interests: ["harvest"] },
+      currentTick: 1,
+    })[0]!;
+
+    expect(rank(understood).breakdown).toMatchObject({ goalRelevance: 1, interestMatch: 1 });
+    expect(rank(quiet).breakdown).toMatchObject({ goalRelevance: 0, interestMatch: 0, needRelevance: 0 });
+    expect(rank(loud).score).toBeGreaterThan(rank(quiet).score);
+    expect(JSON.stringify(rank(quiet).percept)).not.toMatch(/Ernte|harvest/);
+  });
 });

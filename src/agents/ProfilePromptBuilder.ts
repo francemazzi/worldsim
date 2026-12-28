@@ -405,21 +405,21 @@ export function buildPerceptsPrompt(
 
 /**
  * Renders a single open topic as conversational context. Used when an agent
- * is "in" a topic and we want to remind them of the thread.
+ * is "in" a topic and we want to remind them of the thread. Pass only the
+ * participants the agent has perceived.
  */
 export function buildTopicContextPrompt(
   topic: Topic,
-  selfId: string,
+  perceivedParticipants: string[],
 ): string {
-  const others = [...topic.participants].filter((id) => id !== selfId);
   const lines: string[] = [];
   if (topic.label) {
     lines.push(`Filo attivo: "${topic.label}" (id: ${topic.id})`);
   } else {
     lines.push(`Filo attivo: ${topic.id}`);
   }
-  if (others.length > 0) {
-    lines.push(`Partecipanti: ${others.join(", ")}`);
+  if (perceivedParticipants.length > 0) {
+    lines.push(`Partecipanti: ${perceivedParticipants.join(", ")}`);
   }
   lines.push(`Iniziato al tick ${topic.startTick}, ultima attivita al tick ${topic.lastTick}.`);
   return `--- FILO DISCORSIVO ---\n${lines.join("\n")}`;

@@ -10,6 +10,7 @@ import type {
   StimulusSource,
 } from "../types/StimulusTypes.js";
 import type { LocationIndex } from "../location/LocationIndex.js";
+import { understands } from "./intelligibility.js";
 import type { StimulusBus } from "./StimulusBus.js";
 
 /**
@@ -120,6 +121,12 @@ export class PerceptionEngine {
 
   hasPerceiver(id: string): boolean {
     return this.perceivers.has(id);
+  }
+
+  /** The languages the agent understands, its own first. Empty when it declares none. */
+  getLanguages(id: string): string[] {
+    const sense = this.perceivers.get(id)?.senses.find((s) => s.channel === "language");
+    return sense?.languages ?? [];
   }
 
   getPerceiverIds(): string[] {
@@ -327,7 +334,7 @@ function computeIntelligibility(
   const langs = languageSense.languages;
   if (!langs || langs.length === 0) return 1;
   if (typeof speechLang !== "string") return 1;
-  return langs.includes(speechLang) ? 1 : 0;
+  return understands(langs, speechLang) ? 1 : 0;
 }
 
 function resolveSourcePosition(

@@ -26,6 +26,8 @@ import type { Topic } from "../perception/TopicTracker.js";
 import type { TopicTracker } from "../perception/TopicTracker.js";
 import type { StimulusBus } from "../perception/StimulusBus.js";
 import type { PerceptionEngine } from "../perception/PerceptionEngine.js";
+import { withoutUnintelligibleContent } from "../perception/intelligibility.js";
+import type { Percept } from "../types/PerceptionTypes.js";
 import type { NeedsTracker } from "../needs/NeedsTracker.js";
 import type { AffordanceResolver } from "../entities/AffordanceResolver.js";
 import type { PluginRegistry } from "../plugins/PluginRegistry.js";
@@ -57,6 +59,7 @@ export class PersonAgent extends BaseAgent {
   private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
   private responseRepairAttempts: number;
   private recentPerceivedStimulusIds: string[] = [];
+  private readonly topicParticipants: Map<string, Set<string>> = new Map();
   private actionGate?: ActionGate | undefined;
   /** Rejected actions the agent has not been told about for a whole tick yet. */
   private rejections: { tick: number; text: string }[] = [];
@@ -643,12 +646,14 @@ export class PersonAgent extends BaseAgent {
       ? `\n6. Se nessun percetto merita una reazione, scegli "perceive" o "observe" invece di parlare a vuoto.`
       : "";
 
+    const languages = this.perceptionEngine?.getLanguages(this.id) ?? [];
     const metadataSchema = perceptionActive
       ? `,
   "metadata": {
     "topicId": "id del filo se stai rispondendo a un percetto",
     "inResponseTo": "id dello stimolo a cui rispondi",
-    "intensity": numero 0-1 opzionale per quanto forte/parlato e udibile sei
+    "intensity": numero 0-1 opzionale per quanto forte/parlato e udibile sei${languages.length > 0 ? `,
+    "language": "lingua in cui parli, tra: ${languages.join(", ")}"` : ""}
   }`
       : "";
 
@@ -807,6 +812,7 @@ REGOLE DI RISPOSTA:
       );
     }
     if (raw.length === 0) return [];
+    this.rememberTopicParticipants(raw);
 
     const ranked = this.attentionPolicy.process(raw, {
       agentId: this.id,
@@ -831,12 +837,24 @@ REGOLE DI RISPOSTA:
     return ranked;
   }
 
-  private perceiveRetained(tick: number): import("../types/PerceptionTypes.js").Percept[] {
+  /** An agent knows who takes part in a topic only from what it heard and understood. */
+  private rememberTopicParticipants(percepts: Percept[]): void {
+    for (const topicId of this.topicParticipants.keys()) {
+      if (!this.topicTracker?.getTopic(topicId)) this.topicParticipants.delete(topicId);
+    }
+    for (const { stimulus } of percepts.map(withoutUnintelligibleContent)) {
+      if (!stimulus.topicId || !this.topicTracker?.getTopic(stimulus.topicId)) continue;
+      const known = this.topicParticipants.get(stimulus.topicId) ?? new Set();
+      this.topicParticipants.set(stimulus.topicId, known.add(stimulus.source.id));
+    }
+  }
+
+  private perceiveRetained(tick: number): Percept[] {
     if (!this.perceptionEngine || !this.stimulusBus) return [];
     const retainedTicks = this.stimulusBus
       .getRetainedTicks()
       .filter((retainedTick) => retainedTick <= tick);
-    const out: import("../types/PerceptionTypes.js").Percept[] = [];
+    const out: Percept[] = [];
     for (const retainedTick of retainedTicks) {
       out.push(...this.perceptionEngine.perceiveFor(
         this.id,
@@ -911,7 +929,10 @@ REGOLE DI RISPOSTA:
     }
 
     if (dominantTopic) {
-      extra.push(buildTopicContextPrompt(dominantTopic, this.id));
+      extra.push(buildTopicContextPrompt(
+        dominantTopic,
+        [...this.topicParticipants.get(dominantTopic.id) ?? []],
+      ));
     }
 
     if (this.affordanceResolver && rankedPercepts.length > 0) {
