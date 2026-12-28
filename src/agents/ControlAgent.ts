@@ -1,6 +1,6 @@
 import { BaseAgent } from "./BaseAgent.js";
 import type { AgentStoreOptions } from "./BaseAgent.js";
-import { buildControlGraph } from "../graph/ControlGraph.js";
+import { runAgentTurn } from "../graph/AgentGraph.js";
 import { z } from "zod";
 import type { MessageBus } from "../messaging/MessageBus.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
@@ -193,8 +193,11 @@ export class ControlAgent extends BaseAgent {
       .join("\n");
 
     try {
-      const graph = buildControlGraph({ llm: this.llm, tools: [this.buildControlAgentTool()], worldContext: ctx });
-      const result = await graph.invoke({
+      const result = await runAgentTurn({
+        llm: this.llm,
+        tools: [this.buildControlAgentTool()],
+        maxIterations: 5,
+        worldContext: ctx,
         messages: [
           {
             role: "system" as const,

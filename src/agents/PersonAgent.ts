@@ -11,8 +11,8 @@ import { cloneValue } from "./internal/cloneState.js";
 import type { ActionGate } from "./internal/ActionGate.js";
 import { MessageRouter } from "./internal/MessageRouter.js";
 import { TickContextLoader } from "./internal/TickContextLoader.js";
-import type { AgentGraphConfig } from "../graph/AgentGraph.js";
-import { buildPersonGraph } from "../graph/PersonGraph.js";
+import type { AgentTurn } from "../graph/AgentGraph.js";
+import { runAgentTurn } from "../graph/AgentGraph.js";
 import {
   buildPerceptsPrompt,
   buildTopicContextPrompt,
@@ -282,7 +282,7 @@ export class PersonAgent extends BaseAgent {
     gate: ActionGate,
     base: Omit<ActionProposal, "actionId" | "intent">,
     warnings: NonNullable<AgentAction["governance"]>[],
-  ): NonNullable<AgentGraphConfig["reviewToolCalls"]> {
+  ): NonNullable<AgentTurn["reviewToolCalls"]> {
     return async (calls) => {
       const decisions = await gate.review(calls.map(({ tool, input }) => ({
         tool,
@@ -693,7 +693,8 @@ REGOLE DI RISPOSTA:
 
     const perceivedIds = rankedPercepts.map((r) => r.percept.stimulus.id);
     const warnings: NonNullable<AgentAction["governance"]>[] = [];
-    const graph = buildPersonGraph({
+    const result = await runAgentTurn({
+      messages,
       llm: this.llm,
       tools: this.externalTools,
       maxIterations: 3,
@@ -704,8 +705,6 @@ REGOLE DI RISPOSTA:
         warnings,
       ),
     });
-
-    const result = await graph.invoke({ messages });
 
     const toolResults = result.toolResults;
     for (const reason of result.invalidToolCalls) {

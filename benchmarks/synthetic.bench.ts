@@ -2,6 +2,7 @@ import { bench, describe } from "vitest";
 import { avg, createBenchEngine, formatMs, formatMB, measureOfflineRun } from "./helpers.js";
 import { MessageRouter } from "../src/agents/internal/MessageRouter.js";
 import { MessageBus } from "../src/messaging/MessageBus.js";
+import { runAgentTurn } from "../src/graph/AgentGraph.js";
 import { LocationIndex } from "../src/location/LocationIndex.js";
 import { PerceptionEngine } from "../src/perception/PerceptionEngine.js";
 import { StimulusBus } from "../src/perception/StimulusBus.js";
@@ -242,6 +243,21 @@ function createSquare(agents: number, sideKm: number): { publish: (sounds: numbe
   };
   return { publish, moveAll };
 }
+
+describe("One turn of an agent, without the model", () => {
+  const answer = async () => ({ content: "{}" });
+  const worldContext = { worldId: "w", tickCount: 1, startedAt: new Date(0), metadata: {} };
+  for (const count of [0, 5, 15]) {
+    const tools = Array.from({ length: count }, (_, i) => ({
+      name: `tool-${i}`, description: "", inputSchema: {}, execute: async () => "",
+    }));
+    bench(`${count} tools`, async () => {
+      await runAgentTurn({
+        llm: { chat: answer, chatWithTools: answer }, tools, maxIterations: 3, worldContext, messages: [],
+      });
+    });
+  }
+});
 
 describe("Relationship lookup", async () => {
   const store = new InMemoryGraphStore();
