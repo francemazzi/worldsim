@@ -1,3 +1,4 @@
+import type { PerceptionDropReason } from "../perception/PerceptionEngine.js";
 import type { AgentAction } from "./AgentTypes.js";
 import type { TimelineMetadata } from "./TimelineTypes.js";
 
@@ -150,6 +151,18 @@ export interface PerceptionMetrics {
   retainedStimulusTicks: number;
   /** True when stimulus counts may omit older ticks evicted by retention. */
   stimulusMetricsLimitedByRetention: boolean;
+  /** Stimuli received, over all perceivers and the whole run. */
+  received?: number | undefined;
+  /**
+   * Stimuli not received, over all perceivers and the whole run, by reason.
+   * Only the reasons that occurred are listed.
+   */
+  dropsByReason?: Partial<Record<PerceptionDropReason, number>> | undefined;
+  /**
+   * The part of `dropsByReason` caused by an agent or a source without a
+   * position. Anything above 0 is missing configuration, not silence.
+   */
+  missingPositionDrops?: number | undefined;
   /** Number of distinct topics opened over the run. */
   totalTopics: number;
   /** Average number of stimuli per topic. */

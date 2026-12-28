@@ -637,6 +637,7 @@ function computePerceptionMetrics(
     if (topic.stimulusIds.length > 1) speechWithReply += 1;
   }
 
+  const { received, drops } = engine.getPerceptionEngine().getReceptionStats();
   const totalTopics = topicSnapshots.length;
   const totalStimsInTopics = topicSnapshots.reduce(
     (sum, t) => sum + t.stimulusIds.length,
@@ -651,6 +652,9 @@ function computePerceptionMetrics(
     retainedStimulusTicks: retainedTicks.length,
     stimulusMetricsLimitedByRetention:
       engine.getContext().tickCount + 1 > stimulusBus.retentionWindowTicks,
+    received,
+    dropsByReason: drops,
+    missingPositionDrops: (drops.no_location ?? 0) + (drops.no_source_location ?? 0),
     totalTopics,
     avgStimuliPerTopic:
       totalTopics > 0 ? Math.round((totalStimsInTopics / totalTopics) * 100) / 100 : 0,

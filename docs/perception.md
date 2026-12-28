@@ -151,8 +151,9 @@ engine.addAgent({
 Knobs:
 
 - `radiusKm` — maximum distance the agent can pick up the stimulus on
-  this channel. Ignored for `signal`, `event`, and `language`, which
-  bypass physics.
+  this channel. If the stimulus has a `rangeKm` too, the shorter one
+  applies. Ignored for `signal`, `event`, and `language`, which bypass
+  physics.
 - `sensitivity` — multiplier on incoming intensity (`0.6` for
   hard-of-hearing, `1.5` for a guard dog).
 - `perceptionFloor` — stimuli arriving below this perceived intensity
@@ -160,8 +161,40 @@ Knobs:
 - `languages` (BCP-47) on the `language` channel — controls
   intelligibility of `speech` payloads. Without a matching language the
   agent perceives a generic "voice" (`intelligibility: 0`).
-- `occlusionAware` — when true the engine consults a registered
-  `LineOfSightProvider` to enforce walls/obstacles.
+- `occlusionAware` — a flag for your own `PerceptionFilter`s. The engine
+  does not read it.
+
+Omitting `senses` applies `defaultSenses`. `senses: []` is a choice: the
+agent perceives nothing.
+
+### Positions and walls
+
+`sound`, `sight`, `smell` and `touch` need a position for both the source and
+the perceiver (`profile.location.current`, else `home`). An agent without one
+perceives nothing on those channels: the engine warns at start, and refuses
+to start with `requirePerception: true`.
+
+Setting `interaction.sharedVenueLabels` puts walls between venues: agents with
+different `location.label`s neither hear nor see each other, however close,
+unless one of the labels is listed as shared. `officeInteractionPreset` sets
+it. `GET /api/perception/status` in the Studio shows whether walls are active.
+
+### Why nobody heard it
+
+The report counts every perceiver that missed a stimulus, by reason, in
+`metrics.perception.dropsByReason`:
+
+| Reason | Meaning |
+|---|---|
+| `no_matching_sense` | The perceiver has no sense for that channel |
+| `no_location`, `no_source_location` | The perceiver or the source has no position |
+| `out_of_range` | Too far for the stimulus or for the sense |
+| `below_floor` | Weaker than `perceptionFloor` |
+| `filtered` | Removed by a wall or by your `PerceptionFilter` |
+
+`missingPositionDrops` sums the two position reasons. If it is above 0 the
+silence comes from missing configuration, not from the simulation. The counts
+cover the whole run.
 
 ## Authoring `PerceptionFilter`s
 

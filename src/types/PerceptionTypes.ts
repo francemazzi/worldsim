@@ -17,8 +17,8 @@ export interface SenseConfig {
   channel: PerceptionChannel;
   /**
    * Maximum range at which the agent can pick up a stimulus on this channel
-   * (km). Ignored for channels that bypass physics (`signal`, `event`,
-   * `language`).
+   * (km). When the stimulus also has a `rangeKm`, the shorter one applies.
+   * Ignored for channels that bypass physics (`signal`, `event`, `language`).
    */
   radiusKm?: number | undefined;
   /**
@@ -28,9 +28,8 @@ export interface SenseConfig {
    */
   sensitivity?: number | undefined;
   /**
-   * If true, line-of-sight / line-of-smell rules apply (delegated to a
-   * `LineOfSightProvider` plugin). Off by default to keep the engine
-   * dependency-free.
+   * Free for your own `PerceptionFilter`s: the engine does not read it. Walls
+   * between venues come from `interaction.sharedVenueLabels`.
    */
   occlusionAware?: boolean | undefined;
   /**

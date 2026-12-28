@@ -13,6 +13,12 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Control requests work.** A `control_agent` request made at tick N is in force from tick N+1, so agents that a control agent asked to stop will now stop. For `pauseAgent()`, `resumeAgent()` and `stopAgent()` the log has one event (`agent:paused`, `agent:resumed`, `agent:stopped`) and the hook runs once; before, a second `agent:pause` could follow.
 - **Blocking is available, not automatic.** With `governance: { mode: "enforce" }` a blocked action has no effect. Without it nothing changes: verdicts are recorded after the action, as before. See [the two modes](/guide/creating-scenarios#governance-watch-or-decide).
 
+## Unreleased
+
+- **The shorter range wins.** When both the stimulus (`rangeKm`) and the sense (`radiusKm`) have a limit, a stimulus reaches the shorter one. The stimulus limit used to replace the sense limit, so a loud source was heard beyond the hearing of the agent. Raise `radiusKm` if agents should hear it from farther away.
+- **`senses: []` perceives nothing.** It used to apply `interaction.defaultSenses`. Omit `senses` to get the defaults.
+- **Agents without a position are reported.** In perception mode the engine warns at start about agents that cannot hear or see because they have no `profile.location`. The report counts what they missed in `metrics.perception.missingPositionDrops`.
+
 ## Planned for 2.0
 
 - **`enforce` becomes the default in worlds with a control agent.** Blocked actions, and actions without a usable verdict, stop taking effect. To prepare, run with `mode: "enforce"` now and look at the `action:blocked` events: many with the verdict `undecided` mean that the governance model does not answer in the required format. To keep the current behaviour, set `mode: "observe"`.

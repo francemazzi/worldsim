@@ -30,7 +30,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-004 | Agents reliably hear each other | AUD-001, AUD-023 | ADR 006 (ships in 2.0; private messages in 1.7) | M | doing | Each message is delivered exactly once at any concurrency or latency |
 | RM-005 | Interventions reach agents, in every runner | AUD-002, AUD-008 | ADR 008 (resources, prices, adding or removing agents and entities still to do) | M | doing | The announcement and rule appear in the prompts of the right agents, at the right tick; the demo shows it |
 | RM-006 | Governance that enforces | AUD-003 | ADR 007 (`enforce` available in 1.7, default in 2.0), RM-004 | L | doing | A blocked action is absent from prompts, memory and state; a stop request works |
-| RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014 | ADR 011 | S | doing | One test per action type and one for `senses: []` |
+| RM-007 | Silent actions stay silent, empty senses perceive nothing | AUD-011, AUD-014, [issue 24](https://github.com/francemazzi/worldsim/issues/24) | ADR 011 | S | done | One test per action type and one for `senses: []` |
 | RM-008 | Correct public claims | AUD-005, AUD-007, AUD-008, AUD-047 | ADR 010, OQ-005 | S | todo | Scale, enforcement, determinism and chart statements match the evidence |
 | RM-009 | Safe pause, resume and failure | AUD-021, AUD-022 | — | S | todo | Only one tick loop can exist; a failed run ends in a clear state and still runs its cleanup |
 | RM-023 | Needs change once per event | [issue 28](https://github.com/francemazzi/worldsim/issues/28) | — | S | done | One action satisfies a need once, and ten ticks of sleep leave the base rates unchanged |
@@ -38,6 +38,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 | RM-025 | Strongest relationships first, in every store | [issue 35](https://github.com/francemazzi/worldsim/issues/35) | — | S | done | One contract test passes in memory and on Neo4j, and a limit always keeps the strongest contacts |
 | RM-026 | Stored knowledge reaches the prompt | [issue 38](https://github.com/francemazzi/worldsim/issues/38) | — | S | done | A mock model sees the knowledge of its own world, and failed writes are logged |
 | RM-027 | LLM settings that belong to each agent | [issue 30](https://github.com/francemazzi/worldsim/issues/30) | — | S | done | Requests carry the settings of their agent in any creation order, over one client per endpoint and credential |
+| RM-028 | Every missed stimulus has a reported reason | [issue 24](https://github.com/francemazzi/worldsim/issues/24) | — | S | done | Reports count drops by reason, with missing positions apart from distance |
 
 **Version 2.0** contains, as decided so far:
 

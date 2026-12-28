@@ -98,8 +98,9 @@ export interface Stimulus {
   position?: GeoLocation | undefined;
   /**
    * Audible/visible/olfactory radius in kilometers at full intensity. When
-   * absent the engine uses the receiver's `SenseConfig.radiusKm`. Must be set
-   * for stimuli emitted by `world` kind sources.
+   * absent the engine uses the receiver's `SenseConfig.radiusKm`; when both
+   * exist, the shorter one. Must be set for stimuli emitted by `world` kind
+   * sources.
    */
   rangeKm?: number | undefined;
   /**

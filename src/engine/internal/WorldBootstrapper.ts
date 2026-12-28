@@ -10,6 +10,7 @@ import { isConfigurablePlugin } from "../../plugins/capabilities/ConfigurablePlu
 import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 import type { AgentConfig } from "../../types/AgentTypes.js";
+import type { GeoLocation } from "../../types/LocationTypes.js";
 import type { SenseConfig } from "../../types/PerceptionTypes.js";
 import {
   autoRegisterNeedsSatisfierIfNeeded,
@@ -271,7 +272,9 @@ export class WorldBootstrapper {
 
   private validatePerceptionRequirements(): void {
     const interaction = this.runtime.config.interaction;
-    if (!interaction?.requirePerception || !this.runtime.perceptionEnabled) {
+    if (!interaction || !this.runtime.perceptionEnabled) return;
+    if (!interaction.requirePerception) {
+      this.warnAboutMissingPositions(interaction.defaultSenses);
       return;
     }
 
@@ -279,12 +282,20 @@ export class WorldBootstrapper {
     for (const agent of this.runtime.pendingAgentConfigs) {
       if (agent.role !== "person") continue;
       const senses = effectiveSenses(agent, interaction.defaultSenses);
+      // An explicit empty list is a choice: this agent perceives nothing.
+      if (agent.senses?.length === 0) continue;
       if (!hasUsefulPerceptionSense(senses)) {
         invalidAgents.push(`${agent.id}: no usable senses`);
         continue;
       }
-      if (requiresPosition(senses) && !hasProfileLocation(agent)) {
+      if (!requiresPosition(senses)) continue;
+      const position = this.startingPosition(agent);
+      if (!position) {
         invalidAgents.push(`${agent.id}: missing profile.location`);
+      } else if (!isValidPosition(position)) {
+        invalidAgents.push(
+          `${agent.id}: invalid coordinates ${position.latitude}, ${position.longitude}`,
+        );
       }
     }
 
@@ -294,6 +305,25 @@ export class WorldBootstrapper {
           invalidAgents.join("; "),
       );
     }
+  }
+
+  private warnAboutMissingPositions(defaultSenses: SenseConfig[] | undefined): void {
+    const ids = this.runtime.pendingAgentConfigs
+      .filter((agent) =>
+        agent.role === "person"
+        && requiresPosition(effectiveSenses(agent, defaultSenses))
+        && !this.startingPosition(agent))
+      .map((agent) => agent.id);
+    if (ids.length === 0) return;
+    console.warn(
+      `[WorldEngine] Without a position these agents hear, see, smell and touch nothing: ${ids.join(", ")}. ` +
+        "Set profile.location.current, or interaction.requirePerception to refuse to start.",
+    );
+  }
+
+  private startingPosition(agent: AgentConfig): GeoLocation | undefined {
+    const location = agent.profile?.location;
+    return location?.current ?? location?.home ?? this.runtime.locationIndex.getLocation(agent.id);
   }
 }
 
@@ -317,7 +347,6 @@ function requiresPosition(senses: SenseConfig[]): boolean {
   );
 }
 
-function hasProfileLocation(agent: AgentConfig): boolean {
-  const loc = agent.profile?.location;
-  return loc?.current != null || loc?.home != null;
+function isValidPosition({ latitude, longitude }: GeoLocation): boolean {
+  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 }
