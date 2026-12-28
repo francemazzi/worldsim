@@ -13,6 +13,7 @@ function fakeEngine(keep = 10_000) {
   const statuses: Record<string, string> = { ada: "running", bob: "running" };
   const engine = {
     on: (event: string, handler: (value: any) => void) => { handlers[event]!.push(handler); },
+    getRunId: () => "run-1",
     getContext: () => ({ worldId: "w", tickCount: tick }),
     getEventLog: () => log,
     getAgentStatuses: () => ({ ...statuses }),

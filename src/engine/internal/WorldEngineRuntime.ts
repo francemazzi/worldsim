@@ -1,3 +1,4 @@
+import type { RunJournal } from "../../journal/RunJournal.js";
 import { WorldClock } from "../WorldClock.js";
 import { AgentRegistry } from "../../agents/AgentRegistry.js";
 import { ControlAgent } from "../../agents/ControlAgent.js";
@@ -40,6 +41,8 @@ export interface WorldEngineRuntime {
   /** `onBootstrap` has been called, so `onWorldStop` has to be. */
   pluginsStarted: boolean;
   config: WorldConfig;
+  runId: string;
+  journal?: RunJournal | undefined;
   context: WorldContext;
   agentRegistry: AgentRegistry;
   messageBus: MessageBus;

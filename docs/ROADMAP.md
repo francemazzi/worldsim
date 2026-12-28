@@ -76,7 +76,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 
 | ID | Item | Why | Needs | Size | Status | Done when |
 |---|---|---|---|---|---|---|
-| RM-010 | Seeds, stable IDs, record and replay, run manifest | AUD-010 | ADR 009, RM-004 | L | todo | Replaying a recording gives the same event log with no model calls |
+| RM-010 | Seeds, stable IDs, record and replay, run manifest. The [run journal](./guide/run-journal.md) and its manifest are done | AUD-010 | ADR 009, RM-004 | L | doing | Replaying a recording gives the same event log with no model calls |
 | RM-011 | Evaluation harness with repeated runs, controls, baselines and assertions | AUD-009, AUD-005, [issue #10](https://github.com/francemazzi/worldsim/issues/10) | ADR 010, RM-005 | L | todo | Reports show intervals; the cross-vendor study balances models across roles; perception has an ablation |
 | RM-012 | Metrics that mean what they say | AUD-006, [issue 52](https://github.com/francemazzi/worldsim/issues/52) | ADR 010, RM-007 | M | done | Links stated by the model and links inferred by the engine are counted apart; a chain of unrelated messages scores low; totals do not depend on what the engine keeps |
 | RM-013 | Working benchmarks with published numbers | AUD-007, [issue 20](https://github.com/francemazzi/worldsim/issues/20), [issue 47](https://github.com/francemazzi/worldsim/issues/47) | ADR 010 | M | done | A tiered table lists agents, ticks, latency, tokens and cost, with mock and real models separate |

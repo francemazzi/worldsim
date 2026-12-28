@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { WorldEngine } from "../engine/WorldEngine.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import type {
@@ -46,7 +45,7 @@ export class MultiWorldRegistry {
   ): StudioRun {
     const { worldId, tickCount } = engine.getContext();
     const run: StudioRun = {
-      runId: randomUUID(),
+      runId: engine.getRunId(),
       worldId,
       engine,
       stores,

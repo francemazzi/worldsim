@@ -1,0 +1,70 @@
+import type { AgentRole } from "./AgentTypes.js";
+
+export interface JournalConfig {
+  /** Each run writes a folder of its own here, named after its `runId`. */
+  directory: string;
+  /**
+   * What goes into the files.
+   * - `"full"`: prompts, answers, messages, tool results and states, as they are. They can hold personal data.
+   * - `"none"`: who did what and when, without any of the texts and values. Each entry lists what it leaves out.
+   *
+   * Default: `"full"`, or `"none"` in a world with `privacy`.
+   */
+  content?: "full" | "none" | undefined;
+}
+
+/**
+ * - `run:start`, `run:end`: the limits of the run. Without the second it was interrupted.
+ * - `tick:start`, `tick:end`
+ * - `rules`: the rules in force, at the start and after every change
+ * - `model:call`: a request to a model and its answer or error, also when it comes from the cache
+ * - `tool:definition`: what models are told about a tool, before its first use
+ * - `tool:call`: a tool with its input and its result or error
+ * - `message`: a message for one recipient, or `*`
+ * - `stimulus`: something that could be perceived, and who perceived it
+ * - `event`: an entry of the event log: actions, verdicts, interventions, changes of status
+ * - `agent:state`, `entity:state`: the parts that changed since the last entry of the same subject
+ * - `relationships`: those that changed or ended during the tick
+ */
+export type JournalEntryType =
+  | "run:start" | "run:end" | "tick:start" | "tick:end" | "rules" | "model:call"
+  | "tool:definition" | "tool:call"
+  | "message" | "stimulus" | "event" | "agent:state" | "entity:state" | "relationships";
+
+export interface JournalEntry {
+  /** 1, 2, 3… without gaps: the order in which things happened. */
+  seq: number;
+  /** `tick/subject/type/n`. Unlike `seq` it does not depend on which agent was faster. */
+  id: string;
+  type: JournalEntryType;
+  tick: number;
+  /** The agent or entity it is about. */
+  subject?: string | undefined;
+  /** The clock of the computer. Nothing in the order depends on it. */
+  at: string;
+  /** What is recorded with any `content` setting. */
+  facts: Record<string, unknown>;
+  /** Texts and values. */
+  content?: Record<string, unknown> | undefined;
+  /** The parts of `content` that were left out. */
+  omitted?: string[] | undefined;
+}
+
+export interface JournalManifest {
+  /** Changes when files of an earlier format can no longer be read in the same way. */
+  formatVersion: number;
+  runId: string;
+  worldId: string;
+  /** Also the version of the built-in prompts and plugins. */
+  engineVersion: string;
+  nodeVersion: string;
+  startedAt: string;
+  content: "full" | "none";
+  /** The settings of the world. Credentials are removed, objects with code are replaced by their name. */
+  config: Record<string, unknown>;
+  /** With `content: "none"` only the ID, role and model of each agent. */
+  agents: Array<{ id: string; role: AgentRole } & Record<string, unknown>>;
+  plugins: Array<{ name: string; version: string }>;
+  /** What this journal cannot tell. */
+  notRecorded: string[];
+}

@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- `journal: { directory }` writes everything that happens in a run to files: prompts and answers, tool
+  results, messages and who perceived what, decisions, rules and changes of state, with a manifest of
+  versions and settings. Credentials are removed. `content: "none"` leaves out texts and values.
+  `JournalReader` reads it and detects a cut or missing entry. See
+  [Recording a run](https://github.com/francemazzi/worldsim/blob/main/docs/guide/run-journal.md)
+  ([#51](https://github.com/francemazzi/worldsim/issues/51)).
+- Every run has a `runId`, given by `WorldConfig.runId` or by the engine: `engine.getRunId()` and
+  `runId` in the world context. Studio uses the same one.
 - `tickMinutes`, in the world or in a scenario, says how much time passes in the world during a tick.
   Hourly limits, needs, sleep, cooldowns, relationship decay, waiting messages and the age of memories
   follow it. The default is one minute, as before

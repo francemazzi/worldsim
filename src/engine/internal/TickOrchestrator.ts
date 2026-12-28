@@ -7,6 +7,7 @@ import {
 } from "../../agents/internal/verdicts.js";
 import { askControlAgents } from "./askControlAgents.js";
 import { ControlEventApplier } from "./ControlEventApplier.js";
+import { recordWorldState } from "./journalWorld.js";
 import type { InterventionScheduler } from "./InterventionScheduler.js";
 import type { TimelineMetadata } from "../../types/TimelineTypes.js";
 import { createStimulusId } from "../../perception/StimulusBus.js";
@@ -23,6 +24,8 @@ export class TickOrchestrator {
   async executeTick(): Promise<void> {
     await this.settleStatusHooks();
     const tick = this.runtime.clock.increment();
+    const { journal } = this.runtime;
+    journal?.record("tick:start");
     this.runtime.messageBus.newTick(tick);
     this.runtime.stimulusBus.newTick(tick);
     this.runtime.context.tickCount = tick;
@@ -228,6 +231,11 @@ export class TickOrchestrator {
     await this.controlEventApplier.apply(tick);
     await this.settleStatusHooks();
     await this.runtime.pluginRegistry.runHook("afterTick", tick, this.runtime.context);
+    if (journal) {
+      await recordWorldState(this.runtime, journal);
+      journal.record("tick:end");
+      await journal.flush();
+    }
   }
 
   async settleStatusHooks(): Promise<void> {

@@ -41,6 +41,7 @@ export default defineConfig({
         items: [
           { text: "Simulation Time (Ticks)", link: "/guide/ticks" },
           { text: "Studio Dashboard", link: "/guide/studio" },
+          { text: "Recording a Run", link: "/guide/run-journal" },
           { text: "Creating Scenarios", link: "/guide/creating-scenarios" },
           { text: "Example Scenarios", link: "/guide/example-scenarios" },
           { text: "Phones & Movement", link: "/guide/phones-and-movement" },
