@@ -12,6 +12,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   not (`dropsByReason`). `missingPositionDrops` separates missing configuration from
   silence, and in perception mode the engine warns at start about agents without a position
   ([#24](https://github.com/francemazzi/worldsim/issues/24)).
+- Plugin hook `onPerceptsGathered`, which gets all the percepts of an agent's turn, and
+  `gatherPercepts(plugin)` to run an existing `onPerceptDelivered` that way
+  ([#21](https://github.com/francemazzi/worldsim/issues/21)).
+
+### Changed
+
+- Publishing an utterance evaluates only that stimulus, not the whole tick again.
+  `onPerceptDelivered` runs once for each agent and stimulus, with that percept alone
+  ([#21](https://github.com/francemazzi/worldsim/issues/21)).
 
 ### Fixed
 

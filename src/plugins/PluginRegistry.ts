@@ -167,13 +167,31 @@ export class PluginRegistry {
     percepts: Percept[],
     ctx: WorldContext,
   ): Promise<Percept[]> {
+    return this.runPerceptHooks("onPerceptDelivered", agentId, percepts, ctx);
+  }
+
+  /** Same contract as {@link runPerceptDeliveredHooks}, on all the percepts of a turn. */
+  async runPerceptsGatheredHooks(
+    agentId: string,
+    percepts: Percept[],
+    ctx: WorldContext,
+  ): Promise<Percept[]> {
+    return this.runPerceptHooks("onPerceptsGathered", agentId, percepts, ctx);
+  }
+
+  private async runPerceptHooks(
+    hook: "onPerceptDelivered" | "onPerceptsGathered",
+    agentId: string,
+    percepts: Percept[],
+    ctx: WorldContext,
+  ): Promise<Percept[]> {
     let current = percepts;
     for (const plugin of this.plugins) {
-      if (typeof plugin.onPerceptDelivered !== "function") continue;
+      if (typeof plugin[hook] !== "function") continue;
       try {
-        current = await plugin.onPerceptDelivered(agentId, current, ctx);
+        current = await plugin[hook](agentId, current, ctx);
       } catch (err) {
-        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in onPerceptDelivered:`, err);
+        console.warn(`[PluginRegistry] Plugin "${plugin.name}" threw in ${hook}:`, err);
       }
     }
     return current;

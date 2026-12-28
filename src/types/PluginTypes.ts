@@ -90,11 +90,23 @@ export interface WorldSimPlugin {
   /**
    * Realistic Simulation hook (Phase 1+).
    *
-   * Fires after the PerceptionEngine has resolved which percepts an agent
-   * receives in a tick, but before attention scoring. Plugins can inspect
-   * or filter the percept array (e.g. occlusion, language modulation).
+   * Fires once for each stimulus an agent receives, with that percept alone
+   * in the array. What it returns is what the agent gets: an empty array
+   * means it never received the stimulus. Use it to change or drop a percept
+   * on its own merits (e.g. occlusion, language modulation). To compare
+   * percepts with each other use `onPerceptsGathered`.
    */
   onPerceptDelivered?: ((
+    agentId: string,
+    percepts: Percept[],
+    ctx: WorldContext,
+  ) => Promise<Percept[]>) | undefined;
+  /**
+   * Fires at each turn of an agent, with everything it noticed since the
+   * oldest retained tick, before attention scoring. It decides what reaches
+   * the attention of this turn, not who received a stimulus.
+   */
+  onPerceptsGathered?: ((
     agentId: string,
     percepts: Percept[],
     ctx: WorldContext,

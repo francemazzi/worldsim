@@ -70,6 +70,7 @@ export interface AgentPerceptionDeps {
     PluginRegistry,
     | "runStimulusEmitHooks"
     | "runPerceptDeliveredHooks"
+    | "runPerceptsGatheredHooks"
     | "runMessageRoutedHooks"
   > | undefined;
   getWorldContext?: (() => WorldContext) | undefined;

@@ -30,7 +30,6 @@ import { withoutUnintelligibleContent } from "../perception/intelligibility.js";
 import type { Percept } from "../types/PerceptionTypes.js";
 import type { NeedsTracker } from "../needs/NeedsTracker.js";
 import type { AffordanceResolver } from "../entities/AffordanceResolver.js";
-import type { PluginRegistry } from "../plugins/PluginRegistry.js";
 import type { MessageBus } from "../messaging/MessageBus.js";
 import { isPrivateMessage, type Message } from "../messaging/Message.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
@@ -54,7 +53,7 @@ export class PersonAgent extends BaseAgent {
   private needsTracker?: NeedsTracker | undefined;
   private affordanceResolver?: AffordanceResolver | undefined;
   private attentionPolicy?: AttentionPolicy | undefined;
-  private pluginRegistry?: Pick<PluginRegistry, "runPerceptDeliveredHooks"> | undefined;
+  private pluginRegistry?: AgentStoreOptions["pluginRegistry"];
   private getWorldContext?: (() => WorldContext) | undefined;
   private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
   private responseRepairAttempts: number;
@@ -804,12 +803,12 @@ REGOLE DI RISPOSTA:
 
     let raw = this.perceiveRetained(tick);
     const worldCtx = this.getWorldContext?.();
-    if (this.pluginRegistry && worldCtx) {
-      raw = await this.pluginRegistry.runPerceptDeliveredHooks(
-        this.id,
-        raw,
-        worldCtx,
-      );
+    const { perceptionEngine, pluginRegistry } = this;
+    if (pluginRegistry && worldCtx) {
+      const delivered = await Promise.all(raw.map((percept) =>
+        perceptionEngine.deliverOnce(this.id, percept, (percepts) =>
+          pluginRegistry.runPerceptDeliveredHooks(this.id, percepts, worldCtx))));
+      raw = await pluginRegistry.runPerceptsGatheredHooks(this.id, delivered.flat(), worldCtx);
     }
     if (raw.length === 0) return [];
     this.rememberTopicParticipants(raw);
