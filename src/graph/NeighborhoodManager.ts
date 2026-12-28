@@ -62,6 +62,9 @@ export class NeighborhoodManager {
   private neighborCache: Map<string, string[]> = new Map();
   private cacheTick = -1;
 
+  /** @param tickMinutes How many minutes pass in the world during a tick. */
+  constructor(private readonly tickMinutes = 1) {}
+
   /**
    * Registers an agent with its neighborhood configuration.
    */
@@ -138,7 +141,7 @@ export class NeighborhoodManager {
     for (const rel of relationships) {
       const { decayRate, minStrength } = this.getConfig(rel.from);
       const updatedAt = Math.max(rel.lastInteraction ?? rel.since, rel.lastDecay ?? -Infinity);
-      const elapsed = currentTick - updatedAt;
+      const elapsed = (currentTick - updatedAt) * this.tickMinutes;
       if (elapsed <= 0) {
         kept.push(rel);
         continue;

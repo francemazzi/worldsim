@@ -23,6 +23,7 @@ A declarative file with timing, the interventions, and the cast:
 | `name`, `description` | Human-readable identity of the run |
 | `maxTicks` | How long the simulation runs (e.g. `30`) |
 | `tickIntervalMs` | Wall-clock pause between ticks (`2000` for live demo, `0` for tests) |
+| `tickMinutes` | Minutes that pass in the world during a tick (default `1`). See [How long a tick lasts](/guide/ticks#how-long-a-tick-lasts-in-the-world) |
 | `interventions[]` | What happens to the world during the run: news, private tips, new rules ([below](#interventions-what-happens-to-the-world)) |
 | `agents[]` | The list of actors |
 | `rules` | Rule files in force from tick 1: `{ "json": ["./rules/base-rules.json"] }` |

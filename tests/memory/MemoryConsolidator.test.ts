@@ -36,6 +36,32 @@ describe("MemoryConsolidator", () => {
     };
   }
 
+  describe("age in the time of the world", () => {
+    const at = (id: string, tick: number) => ({ ...makeOldEntry(id, "action", 0), tick });
+    const deletedAt = async (tick: number, tickMinutes: number) => {
+      await persistenceStore.saveMemoryEntries([at("first", 1), at("fifth", 5)]);
+      consolidator = new MemoryConsolidator({
+        memoryStore, persistenceStore,
+        config: { scoringStrategy: "heuristic", retentionDays: 2, generateSummaries: false },
+      });
+      return (await consolidator.consolidate("agent-a", "world-1", { tick, tickMinutes })).processed;
+    };
+
+    it("counts days of the world, whatever the computer's clock says", async () => {
+      expect(await deletedAt(3, 1440)).toBe(0);
+      expect(await deletedAt(4, 1440)).toBe(1);
+      expect(await deletedAt(7, 1440)).toBe(1);
+      expect(await deletedAt(8, 1440)).toBe(2);
+      expect(await deletedAt(8, 1)).toBe(0);
+    });
+
+    it("works with a store that does not know beforeTick", async () => {
+      const get = persistenceStore.getMemoryEntries.bind(persistenceStore);
+      persistenceStore.getMemoryEntries = (agentId, worldId) => get(agentId, worldId);
+      expect(await deletedAt(4, 1440)).toBe(1);
+    });
+  });
+
   describe("heuristic scoring", () => {
     it("scores knowledge entries highest", async () => {
       consolidator = new MemoryConsolidator({

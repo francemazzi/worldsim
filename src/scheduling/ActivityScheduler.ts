@@ -14,6 +14,9 @@ function inSameHour(state: AgentScheduleState, tick: number, period = state.hour
 export class ActivityScheduler {
   private state: Map<string, AgentScheduleState> = new Map();
 
+  /** @param tickMinutes How many minutes pass in the world during a tick. */
+  constructor(readonly tickMinutes = 1) {}
+
   /**
    * Determines whether an agent should be active on the given tick.
    * Uses deterministic hashing so the same agent+tick always produces the same result.
@@ -41,7 +44,7 @@ export class ActivityScheduler {
     // Cooldown check
     if (schedule.cooldownTicks != null && schedule.cooldownTicks > 0 && agentState) {
       const ticksSinceLast = currentTick - agentState.lastActiveTick;
-      if (ticksSinceLast < schedule.cooldownTicks) {
+      if (ticksSinceLast * this.tickMinutes < schedule.cooldownTicks) {
         return false;
       }
     }
@@ -64,7 +67,7 @@ export class ActivityScheduler {
   isAsleep(currentTick: number, schedule: ActivitySchedule | undefined): boolean {
     if (!schedule?.sleepCycle) return false;
     const { activeFrom, activeTo, period } = schedule.sleepCycle;
-    const positionInCycle = currentTick % period;
+    const positionInCycle = (currentTick * this.tickMinutes) % period;
     if (activeFrom <= activeTo) return positionInCycle < activeFrom || positionInCycle >= activeTo;
     // Wrapping cycle (e.g., activeFrom=20, activeTo=8, period=24)
     return positionInCycle < activeFrom && positionInCycle >= activeTo;
@@ -73,7 +76,7 @@ export class ActivityScheduler {
   /**
    * Records that an agent has performed an action on the given tick.
    */
-  recordAction(agentId: string, currentTick: number, hourPeriod: number = 60): void {
+  recordAction(agentId: string, currentTick: number, hourPeriod: number = 60 / this.tickMinutes): void {
     const existing = this.state.get(agentId);
 
     if (!existing || !inSameHour(existing, currentTick, hourPeriod)) {

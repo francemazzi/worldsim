@@ -16,6 +16,8 @@ export interface ScenarioConfig {
   description?: string;
   maxTicks?: number;
   tickIntervalMs?: number;
+  /** Minutes that pass in the world during a tick. Default: 1. */
+  tickMinutes?: number;
   agents: ScenarioAgentConfig[];
   /** Rule files. Relative paths start from the folder of the scenario. */
   rules?: { json?: string[]; pdf?: string[] };
@@ -94,6 +96,7 @@ export interface ScenarioPlan {
   description?: string | undefined;
   maxTicks: number;
   tickIntervalMs: number;
+  tickMinutes?: number | undefined;
   rules: { json: string[]; pdf: string[] };
   agents: AgentConfig[];
   entities: Entity[];

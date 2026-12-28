@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `tickMinutes`, in the world or in a scenario, says how much time passes in the world during a tick.
+  Hourly limits, needs, sleep, cooldowns, relationship decay, waiting messages and the age of memories
+  follow it. The default is one minute, as before
+  ([#29](https://github.com/francemazzi/worldsim/issues/29)).
+
 ### Fixed
 
 - An agent that has used its `actionsPerHour` acts again when the next hour begins. It used to stay

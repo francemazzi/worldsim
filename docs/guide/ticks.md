@@ -10,14 +10,38 @@ Once you call `world.start()`, the engine enters a loop that keeps running until
 2. Runs one full tick (see pipeline below).
 3. Optionally sleeps for `tickIntervalMs` before starting the next one.
 
-Two knobs in `WorldConfig` control the rhythm:
+Three knobs in `WorldConfig` control the rhythm:
 
 | Option | Meaning | Typical use |
 | --- | --- | --- |
 | `maxTicks` | How long the simulation runs (default `Infinity`) | `30` for the Sun Village demo |
 | `tickIntervalMs` | Real-time pause between ticks (default `0`) | `2000` in the demo to let a human follow along in the dashboard; `0` in tests/benchmarks to run as fast as possible |
+| `tickMinutes` | How much time passes in the world during a tick (default `1`) | `60` when a tick is an hour, `1440` when it is a day |
 
 `tickIntervalMs` is **only** wall-clock pacing — it doesn't change what happens inside the simulation. Setting it to `0` just makes the same 30-tick scenario finish faster.
+
+### How long a tick lasts in the world
+
+`tickMinutes` is the time of the world. These follow it: hourly limits on actions and tokens, needs and sleep, cooldowns, relationship decay, how long a private message waits, and how old a memory is. Their settings describe a tick of one minute, and stay in minutes when a tick is longer. So `decayPerTick: 0.01` is always 0.01 a minute, and with `tickMinutes: 10` a tick adds 0.1.
+
+```ts
+const world = new WorldEngine({
+  worldId: "farm",
+  maxTicks: 48,
+  tickMinutes: 60, // a tick is an hour, the run lasts two days
+  llm: { baseURL: "https://api.openai.com/v1", apiKey: process.env.OPENAI_API_KEY!, model: "gpt-4o-mini" },
+});
+world.addAgent({
+  id: "ada", role: "person", name: "Ada",
+  // In minutes: awake from 6 to 22, every day.
+  schedule: { sleepCycle: { activeFrom: 360, activeTo: 1320, period: 1440 } },
+  needs: { needs: [{ id: "hunger", value: 0.2, decayPerTick: 0.002 }] },
+});
+```
+
+- `maxTicks`, `atTick`, `initiativeInterval` and the retention of stimuli count ticks, whatever their length.
+- Long ticks move needs in large steps. The default needs are made for minutes: at `tickMinutes: 60` they fill up in two or three ticks, so give your own rates.
+- When `tickMinutes` is set, `retentionDays` counts days of the world. Without it, it counts days on the computer's clock, as before.
 
 ## What happens inside a single tick
 

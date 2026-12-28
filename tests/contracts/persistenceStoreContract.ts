@@ -39,6 +39,9 @@ export function describePersistenceStoreContract(name: string, create: () => Pro
       expect(await memories()).toEqual(["m4", "m3", "m2", "m1"]);
       expect(await memories({ types: ["reflection"] })).toEqual(["m2"]);
       expect(await memories({ since: at(2), before: at(4) })).toEqual(["m3", "m2"]);
+      expect(await memories({ beforeTick: 3 })).toEqual(["m2", "m1"]);
+      expect(await memories({ beforeTick: 2.5 })).toEqual(["m2", "m1"]);
+      expect(await memories({ beforeTick: -1 })).toEqual([]);
       expect(await memories({ limit: 2 })).toEqual(["m4", "m3"]);
       expect(await memories({ limit: 2, offset: 1 })).toEqual(["m3", "m2"]);
       expect(await memories({ offset: 3 })).toEqual(["m1"]);

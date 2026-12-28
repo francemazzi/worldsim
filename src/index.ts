@@ -284,6 +284,7 @@ export { EmbeddingManager } from "./memory/EmbeddingManager.js";
 export type {
   ConsolidationConfig,
   ConsolidationResult,
+  SimulatedNow,
   ImportanceScore,
 } from "./types/ConsolidationTypes.js";
 

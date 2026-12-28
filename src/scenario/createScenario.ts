@@ -46,6 +46,7 @@ export function createScenario(
     worldId: plan.name,
     maxTicks: plan.maxTicks,
     tickIntervalMs: plan.tickIntervalMs,
+    tickMinutes: plan.tickMinutes,
     llm,
     adapterFactory: options.adapterFactory,
     rulesPath: plan.rules,
