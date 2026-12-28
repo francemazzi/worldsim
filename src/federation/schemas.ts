@@ -33,10 +33,11 @@ export const crossWorldChannelSchema = z.enum([
   "call_request",
   "call_turn",
   "system",
+  "resume",
 ]);
 
 export const crossWorldEnvelopeSchema = z.object({
-  id: z.string().min(1).max(256),
+  id: z.string().min(1).max(1024),
   fromWorldId: idSchema,
   toWorldId: idSchema,
   fromAgentId: idSchema,

@@ -119,6 +119,8 @@ export class RunReplay {
       if (!entry || entry.tick > tick) return;
       this.ahead = undefined;
       this.take(entry);
+      // What follows the last tick is the closing of the recorded run, such as stopping its agents.
+      if (tick === this.until && entry.type === "tick:end") return;
     }
   }
 
@@ -128,6 +130,7 @@ export class RunReplay {
       if (type === "event" && String(facts["event"]).startsWith("tool:")) {
         this.keep(["tool-event", (content["payload"] as { key?: unknown } | undefined)?.key], entry);
       }
+      if (type === "departure") this.keep(["departure", facts["messageId"]], entry);
       return this.count(entry, 1);
     }
     if (type === "run:start" || type === "tick:start") {
@@ -213,6 +216,11 @@ export class RunReplay {
 
   embedding(text: string): number[] {
     return this.vectors.get(this.clean(text)) ?? this.fail(undefined, `the embedding of a new text is needed: "${text.slice(0, 80)}".`);
+  }
+
+  /** The past of a resumed run has the IDs of the run in which it was lived. */
+  envelopeId(messageId: string): string | undefined {
+    return (this.use("departure", messageId)?.content?.["envelope"] as CrossWorldEnvelope | undefined)?.id;
   }
 
   arrivals(): CrossWorldEnvelope[] {

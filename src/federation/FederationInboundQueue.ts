@@ -9,7 +9,8 @@ import type { CrossWorldEnvelope } from "./types.js";
  * drains the queue at the *start* of each tick so the contents are visible
  * during that tick's agent activations.
  *
- * The queue is intentionally simple: FIFO, in-process, no persistence.
+ * The queue is intentionally simple: FIFO, in-process, no persistence. What it
+ * holds when a world stops is found again in the journal of the sender.
  * Phase 4 idempotency (de-duplication by `envelope.id`) lives in the
  * `AgentMigrationService`, not here.
  */
@@ -19,8 +20,8 @@ export class FederationInboundQueue {
   constructor(private readonly limit = Infinity) {}
 
   /** Returns false, without queueing the envelope, when the queue is full. */
-  push(envelope: CrossWorldEnvelope): boolean {
-    if (this.buffer.length >= this.limit) return false;
+  push(envelope: CrossWorldEnvelope, limit = this.limit): boolean {
+    if (this.buffer.length >= limit) return false;
     this.buffer.push(envelope);
     return true;
   }

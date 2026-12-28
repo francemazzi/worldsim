@@ -4,6 +4,7 @@
 - **Date**: 2026-04-23
 - **Phase**: 0 (foundations)
 - **Supersedes**: —
+- **Changed by**: [ADR 019](./019-resuming-connected-worlds.md), for replay and resume
 
 ## Context
 

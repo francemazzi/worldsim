@@ -22,7 +22,9 @@ export type CrossWorldChannel =
   | "email"
   | "call_request"
   | "call_turn"
-  | "system";
+  | "system"
+  /** Between the buses of worlds that resume together. No agent sends or reads it. */
+  | "resume";
 
 export interface CrossWorldEnvelope<T = unknown> {
   id: string;
@@ -95,6 +97,16 @@ export interface TravelEdge {
 export interface TravelMap {
   addEdge(edge: TravelEdge): void;
   getModes(fromWorldId: string, toWorldId: string): TravelOption[];
+}
+
+/** Where connected worlds go on from. All of them need the same one: see `planFederationResume()`. */
+export interface FederationBoundary {
+  /** The run and the last tick of each world, by `worldId`. */
+  worlds: Record<string, { runId: string; tick: number }>;
+  /** Sent to this world up to there, and not received yet. */
+  inTransit: CrossWorldEnvelope[];
+  /** How long to wait for the other worlds before giving up. Default: 60,000. */
+  waitMs?: number | undefined;
 }
 
 export interface FederationConfig {

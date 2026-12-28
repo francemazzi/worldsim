@@ -4,6 +4,9 @@ import { PluginRegistry } from "../../../src/plugins/PluginRegistry.js";
 import { FederationBus } from "../../../src/federation/FederationBus.js";
 import { RedisFederationTransport } from "../../../src/federation/RedisFederationTransport.js";
 import type { WorldNode } from "../../../src/federation/types.js";
+import { planFederationResume } from "../../../src/index.js";
+import { letterWorlds } from "../../federation/letterWorlds.js";
+import { useDirectory } from "../../replay/helpers.js";
 import { emptyRedis, REDIS_URL } from "./testDatabases.js";
 
 
@@ -129,3 +132,26 @@ async function waitFor(
     await new Promise((r) => setTimeout(r, 25));
   }
 }
+
+describe("worlds that resume together over Redis", () => {
+  const { runOf, world, run, letters, textOf, from } = letterWorlds(useDirectory());
+
+  it("receive each letter once", async () => {
+    await emptyRedis();
+    const both = async (suffix: string, ticks: [number, number], replay: Awaited<ReturnType<typeof planFederationResume>>["replay"] = {}) => {
+      const transports = [new RedisFederationTransport({ redisUrl: REDIS_URL }), new RedisFederationTransport({ redisUrl: REDIS_URL })] as const;
+      await run(
+        [world("roma", `r${suffix}`, transports[0], { replay: replay["roma"] }), ticks[0]],
+        [world("firenze", `f${suffix}`, transports[1], { replay: replay["firenze"] }), ticks[1]],
+      );
+      await Promise.all(transports.map((transport) => transport.close()));
+      return planFederationResume([runOf(`r${suffix}`), runOf(`f${suffix}`)]);
+    };
+    const { replay } = await both("1", [2, 4]);
+    const after = await both("2", [6, 5], replay);
+    // How many are still on their way depends on the speed of Redis. None is lost or repeated.
+    const waiting = (worldId: string) => after.replay[worldId]!.federation!.inTransit.map(textOf);
+    expect([...await letters("r2", "arrival"), ...waiting("roma")]).toEqual(from("firenze", 5));
+    expect([...await letters("f2", "arrival"), ...waiting("firenze")]).toEqual(from("roma", 6));
+  });
+});

@@ -25,6 +25,7 @@ export interface JournalConfig {
  * - `mcp:tools`: the tools that an MCP server offered to an agent
  * - `embedding`: a text and its vector, as base64 of numbers of 4 bytes
  * - `arrival`: a message from another world, in the tick in which it came in
+ * - `departure`: a message to another world. It leaves when the tick is over and written
  * - `intervention`: an intervention when it is applied, with its rules read from their files
  * - `world:order`: who changed the world first, each time that several agents were about to
  * - `message`: a message for one recipient, or `*`
@@ -35,7 +36,7 @@ export interface JournalConfig {
  */
 export type JournalEntryType =
   | "run:start" | "run:end" | "tick:start" | "tick:end" | "rules" | "turn" | "model:call"
-  | "tool:definition" | "tool:call" | "mcp:tools" | "embedding" | "arrival" | "intervention" | "world:order"
+  | "tool:definition" | "tool:call" | "mcp:tools" | "embedding" | "arrival" | "departure" | "intervention" | "world:order"
   | "message" | "stimulus" | "event" | "agent:state" | "entity:state" | "relationships";
 
 export interface JournalEntry {

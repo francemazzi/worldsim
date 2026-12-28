@@ -103,6 +103,31 @@ An incoming envelope is dropped, and counted in one warning per tick, when:
 
 A message from a peer is only ever a message. Pausing, resuming and stopping agents happens through the engine and its control agents, on a channel that peers, agents and tools cannot reach.
 
+## Going on after an interruption
+
+Worlds that stopped, or crashed, at different ticks go on together. Each one needs a [journal](./guide/run-journal.md):
+
+```ts no-check
+import { planFederationResume } from "worldsim/federation";
+
+const { replay, ticks, inTransit } = await planFederationResume(["runs/roma-1", "runs/firenze-1"]);
+
+const roma = new WorldEngine({ ...romaSettings, journal: { directory: "runs" }, replay: replay["roma"] });
+const firenze = new WorldEngine({ ...firenzeSettings, journal: { directory: "runs" }, replay: replay["firenze"] });
+addTheSameAgentsAndPlugins(roma, firenze);
+await Promise.all([roma.start(), firenze.start()]);
+```
+
+Each world goes on from its last complete tick, as [a single world does](./guide/run-journal.md#going-on-after-an-interruption). Messages that had been sent and not received (`inTransit`) arrive in the first new tick, once.
+
+- Nobody has to stop at the same moment. Messages leave when their tick is over and written, so no world has received something that its sender does not remember.
+- Worlds in different processes can each call `planFederationResume` on the same runs: the result is the same.
+- The worlds wait for each other, 60 seconds unless `waitMs` says otherwise. A world with another plan, or with none, is refused before anything new happens.
+- All the worlds that exchanged messages are needed. If one is missing, or if the runs did not go on together, the plan fails and says why.
+- `replay` holds the texts of the messages in transit. Treat it like a journal.
+
+The guarantees and their limits are in [ADR 019](./adr/019-resuming-connected-worlds.md).
+
 ## Type surface (Phase 0)
 
 The full type vocabulary lives under [`src/federation/`](https://github.com/francemazzi/worldsim/tree/main/src/federation)
