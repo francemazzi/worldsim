@@ -26,6 +26,7 @@ import type { Topic } from "../perception/TopicTracker.js";
 import type { TopicTracker } from "../perception/TopicTracker.js";
 import type { StimulusBus } from "../perception/StimulusBus.js";
 import type { PerceptionEngine } from "../perception/PerceptionEngine.js";
+import { recordRelationshipEvidence } from "../graph/relationshipEvidence.js";
 import { withoutUnintelligibleContent } from "../perception/intelligibility.js";
 import type { Percept } from "../types/PerceptionTypes.js";
 import type { NeedsTracker } from "../needs/NeedsTracker.js";
@@ -39,7 +40,6 @@ import type { WorldContext } from "../types/WorldTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { ActionProposal } from "../types/GovernanceTypes.js";
-import type { RelationshipUpsert } from "../types/GraphTypes.js";
 import type { TimelineMetadata } from "../types/TimelineTypes.js";
 
 export class PersonAgent extends BaseAgent {
@@ -59,6 +59,10 @@ export class PersonAgent extends BaseAgent {
   private logDiagnostic: AgentDiagnosticsDeps["logDiagnostic"];
   private responseRepairAttempts: number;
   private recentPerceivedStimulusIds: string[] = [];
+  /** Speech this agent attended to and understood, not yet counted in its relationships. */
+  private heardPercepts: Percept[] = [];
+  /** Messages and stimuli of what it said last, to recognise the answers. */
+  private spokenIds: string[] = [];
   private readonly topicParticipants: Map<string, Set<string>> = new Map();
   private actionGate?: ActionGate | undefined;
   /** Rejected actions the agent has not been told about for a whole tick yet. */
@@ -307,12 +311,15 @@ export class PersonAgent extends BaseAgent {
    * Hands the action to the MessageRouter, which decides who notices it.
    */
   private async publishAction(action: AgentAction, ctx: WorldContext): Promise<void> {
-    await this.messageRouter.dispatch(
+    const receipt = await this.messageRouter.dispatch(
       this.id,
       action,
       ctx.tickCount,
       this.config.neighborhood != null,
     );
+    if (!receipt) return;
+    const { stimulusId } = receipt.metadata ?? {};
+    this.spokenIds = [...this.spokenIds, receipt.messageId, ...(stimulusId ? [stimulusId] : [])].slice(-50);
   }
 
   private nextActionId(tick: number): string {
@@ -412,101 +419,42 @@ export class PersonAgent extends BaseAgent {
     });
   }
 
+  /**
+   * Familiarity grows with who the agent heard and understood, trust only with who answered it.
+   */
   private async updateRelationships(ctx: WorldContext): Promise<void> {
+    const heard = this.heardPercepts.splice(0);
     if (!this.graphStore) return;
 
-    // Use indexed getMessages (O(1)) instead of getAllMessagesForTick (O(n))
-    const myMessages = this.bus.getMessages(this.id, ctx.tickCount);
-    const senders = new Set<string>();
-    for (const msg of myMessages) {
-      // Filter: not self, not empty, only speak messages
-      if (msg.from && msg.from !== this.id && msg.from !== "" && msg.type === "speak") {
-        senders.add(msg.from);
-      }
+    const answeredBy = new Map<string, boolean>();
+    const add = (speaker: string, answered: boolean) => {
+      if (speaker && speaker !== this.id) answeredBy.set(speaker, answered || (answeredBy.get(speaker) ?? false));
+    };
+    for (const { stimulus } of heard) {
+      add(stimulus.source.id, this.spokenIds.includes(stimulus.causedByStimulusId ?? ""));
     }
-    // Extra safeguard: never create self-referential relationships
-    senders.delete(this.id);
-
-    if (senders.size === 0) return;
-
-    // Prefer batch upsert if available (single DB call)
-    if (this.graphStore.upsertRelationshipBatch) {
-      const upserts: RelationshipUpsert[] = Array.from(senders).flatMap((senderId) => [
-        {
-          from: this.id,
-          to: senderId,
-          type: "knows",
-          strengthIncrement: 0.1,
-          tick: ctx.tickCount,
-        },
-        {
-          from: this.id,
-          to: senderId,
-          type: "trusts",
-          strengthIncrement: 0.05,
-          tick: ctx.tickCount,
-        },
-      ]);
-      await this.graphStore.upsertRelationshipBatch(upserts);
-      return;
+    for (const msg of this.bus.getMessages(this.id, ctx.tickCount)) {
+      // A message with a stimulus is the copy of a percept.
+      if (msg.type !== "speak" || msg.metadata?.stimulusId != null) continue;
+      add(msg.from, this.isAddressedToMe(msg)
+        && (msg.metadata?.observedMessageIds ?? []).some((id) => this.spokenIds.includes(id)));
     }
 
-    // Fallback: sequential (backward-compatible)
-    for (const senderId of senders) {
-      // "knows" relationship
-      const existing = await this.graphStore.getRelationship(
-        this.id,
-        senderId,
-        "knows",
-      );
-      if (existing) {
-        await this.graphStore.updateRelationship(
-          this.id,
-          senderId,
-          "knows",
-          {
-            lastInteraction: ctx.tickCount,
-            strength: Math.min(1, existing.strength + 0.1),
-          },
-        );
-      } else {
-        await this.graphStore.addRelationship({
-          from: this.id,
-          to: senderId,
-          type: "knows",
-          strength: 0.1,
-          since: ctx.tickCount,
-          lastInteraction: ctx.tickCount,
-        });
-      }
+    await recordRelationshipEvidence(this.graphStore, [...answeredBy].flatMap(([to, answered]) =>
+      (answered ? ["heard", "answered"] as const : ["heard"] as const)
+        .map((kind) => ({ from: this.id, to, kind, tick: ctx.tickCount }))));
+  }
 
-      // "trusts" relationship — grows slower than "knows"
-      const existingTrust = await this.graphStore.getRelationship(
-        this.id,
-        senderId,
-        "trusts",
-      );
-      if (existingTrust) {
-        await this.graphStore.updateRelationship(
-          this.id,
-          senderId,
-          "trusts",
-          {
-            lastInteraction: ctx.tickCount,
-            strength: Math.min(1, existingTrust.strength + 0.05),
-          },
-        );
-      } else {
-        await this.graphStore.addRelationship({
-          from: this.id,
-          to: senderId,
-          type: "trusts",
-          strength: 0.3,
-          since: ctx.tickCount,
-          lastInteraction: ctx.tickCount,
-        });
-      }
+  private isAddressedToMe(msg: Message): boolean {
+    let target: unknown;
+    try {
+      target = (JSON.parse(msg.content) as { target?: unknown } | null)?.target;
+    } catch {
+      return false;
     }
+    if (typeof target !== "string") return false;
+    const name = target.trim().toLowerCase();
+    return [this.id, this.config.name, this.config.profile?.name].some((own) => own?.toLowerCase() === name);
   }
 
   /**
@@ -829,6 +777,11 @@ REGOLE DI RISPOSTA:
       currentTick: tick,
       ...(this.config.attention ? { config: this.config.attention } : {}),
     });
+
+    this.heardPercepts.push(...ranked.map((r) => r.percept).filter(({ stimulus, intelligibility }) =>
+      stimulus.kind === "speech" && stimulus.source.kind === "agent" && intelligibility !== 0
+      // A stimulus stays perceivable for some ticks, but it was said once.
+      && !this.recentPerceivedStimulusIds.includes(stimulus.id)));
 
     const seen = ranked.map((r) => r.percept.stimulus.id);
     if (seen.length > 0) {
