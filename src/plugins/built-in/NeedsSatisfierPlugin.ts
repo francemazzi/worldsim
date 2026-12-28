@@ -50,7 +50,11 @@ export interface NeedsSatisfyRule {
 }
 
 export interface NeedsSatisfierPluginOptions {
-  /** Custom rules appended to (or replacing) the defaults. */
+  /**
+   * Custom rules. They come first: a need that a custom rule satisfies is not
+   * satisfied again by a built-in one. Use `satisfy(needId, 0)` to switch the
+   * built-in effect off for the actions the rule matches.
+   */
   rules?: NeedsSatisfyRule[] | undefined;
   /** Include the built-in default rules (eat/drink/rest/talk). Default: `true`. */
   defaultRules?: boolean | undefined;
@@ -117,20 +121,17 @@ export function defaultNeedsSatisfyRules(): NeedsSatisfyRule[] {
   ];
 }
 
+/** Fatigue recovered per tick while asleep, on top of the need's own rates. */
+const SLEEP_RECOVERY_PER_TICK = 0.02;
+
 /** Rules that match structured affordance verbs and tool side-effects. */
 export function structuredNeedsSatisfyRules(): NeedsSatisfyRule[] {
   return [
     {
       id: "affordance-verb",
-      match: (action) => {
-        if (action.actionType !== "interact") return false;
-        const verb = extractAffordanceVerb(action.payload);
-        return verb != null && verb in AFFORDANCE_SATISFY;
-      },
+      match: (action) => affordanceEffects(action).size > 0,
       apply: (action, satisfy) => {
-        const verb = extractAffordanceVerb(action.payload)!;
-        const mapping = AFFORDANCE_SATISFY[verb]!;
-        satisfy(mapping.needId, mapping.amount);
+        for (const [needId, amount] of affordanceEffects(action)) satisfy(needId, amount);
       },
     },
     {
@@ -147,10 +148,9 @@ export function structuredNeedsSatisfyRules(): NeedsSatisfyRule[] {
     {
       id: "tool-harvest-food",
       match: (action) => {
-        const payload = action.payload;
-        if (!payload || typeof payload !== "object") return false;
-        const rec = payload as Record<string, unknown>;
-        return rec["harvested"] != null || rec["cropYield"] != null;
+        return structuredRecords(action.payload).some(
+          (rec) => rec["harvested"] != null || rec["cropYield"] != null,
+        );
       },
       apply: (_action, satisfy) => satisfy("hunger", 0.25),
     },
@@ -171,6 +171,9 @@ export function structuredNeedsSatisfyRules(): NeedsSatisfyRule[] {
  * lowers hunger, drinking lowers thirst, resting lowers fatigue, talking
  * lowers social).
  *
+ * An action satisfies each need at most once. Rules are tried in order, custom,
+ * then structured, then keywords, and the first one that satisfies a need wins.
+ *
  * The engine auto-registers this plugin in perception mode when agents have
  * needs, unless `interaction.autoNeedsSatisfier` is `false`.
  */
@@ -190,10 +193,10 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     const useStructured = options.structuredRules ?? true;
     const base = useDefaults ? defaultNeedsSatisfyRules() : [];
     const structured = useStructured ? structuredNeedsSatisfyRules() : [];
-    this.rules = [...base, ...structured, ...(options.rules ?? [])];
+    this.rules = [...(options.rules ?? []), ...structured, ...base];
   }
 
-  /** Returns the merged rule list (defaults + custom). Mostly useful for tests. */
+  /** Returns every rule in the order it is tried. Mostly useful for tests. */
   getRules(): readonly NeedsSatisfyRule[] {
     return this.rules;
   }
@@ -211,11 +214,20 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     if (!tracker.get(action.agentId)) return action;
 
     const ruleCtx = this.buildContext(action);
-    const satisfy: SatisfyFn = (needId, amount) => tracker.satisfy(action.agentId, needId, amount);
+    const satisfied = new Set<string>();
 
     for (const rule of this.rules) {
-      if (rule.match(action, ruleCtx)) {
-        rule.apply(action, satisfy, ruleCtx);
+      if (!rule.match(action, ruleCtx)) continue;
+      const effects = new Map<string, number>();
+      rule.apply(
+        action,
+        (needId, amount) => effects.set(needId, (effects.get(needId) ?? 0) + amount),
+        ruleCtx,
+      );
+      for (const [needId, amount] of effects) {
+        if (satisfied.has(needId)) continue;
+        satisfied.add(needId);
+        tracker.satisfy(action.agentId, needId, amount);
       }
     }
     return action;
@@ -234,16 +246,14 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     const inSleepWindow = !this.activityScheduler.shouldActivate(agentId, tick, schedule);
     if (!inSleepWindow) return needs;
 
-    const out: NeedsState = {
-      needs: needs.needs.map((n) => {
-        if (n.id !== "fatigue") return { ...n };
-        const regen = (n.regenPerTick ?? 0) + 0.02;
-        const decay = n.decayPerTick ?? 0;
-        const value = Math.max(0, n.value + decay - regen);
-        return { ...n, regenPerTick: regen, value: Math.min(1, value) };
-      }),
+    // The tracker has already applied this tick's decay and regeneration.
+    return {
+      needs: needs.needs.map((n) => (
+        n.id === "fatigue"
+          ? { ...n, value: Math.max(0, n.value - SLEEP_RECOVERY_PER_TICK) }
+          : { ...n }
+      )),
     };
-    return out;
   }
 
   private buildContext(action: AgentAction): NeedsSatisfyRuleContext {
@@ -261,40 +271,53 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
   }
 }
 
-function extractAffordanceVerb(payload: unknown): string | undefined {
-  if (!payload || typeof payload !== "object") return undefined;
-  const rec = payload as Record<string, unknown>;
+/** The objects a payload describes: itself, then the results of the tools it reports. */
+function structuredRecords(payload: unknown): Record<string, unknown>[] {
+  if (!isRecord(payload)) return [];
+  const toolResults = payload["toolResults"];
+  return [
+    payload,
+    payload["result"],
+    payload["toolResult"],
+    ...(Array.isArray(toolResults) ? toolResults : []),
+  ].filter(isRecord);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** What the affordance verbs of an action satisfy: one amount per need. */
+function affordanceEffects(action: AgentAction): Map<string, number> {
+  const effects = new Map<string, number>();
+  if (action.actionType !== "interact" && action.actionType !== "tool_call") return effects;
+  for (const record of structuredRecords(action.payload)) {
+    const verb = extractAffordanceVerb(record);
+    if (verb == null || !Object.hasOwn(AFFORDANCE_SATISFY, verb)) continue;
+    const { needId, amount } = AFFORDANCE_SATISFY[verb]!;
+    if (!effects.has(needId)) effects.set(needId, amount);
+  }
+  return effects;
+}
+
+function extractAffordanceVerb(record: Record<string, unknown>): string | undefined {
   for (const key of ["affordanceVerb", "verb", "action"]) {
-    const v = rec[key];
+    const v = record[key];
     if (typeof v === "string" && v.length > 0) return v.toLowerCase();
   }
   return undefined;
 }
 
 function extractNumericField(payload: unknown, field: string): number | undefined {
-  if (!payload || typeof payload !== "object") return undefined;
-  const rec = payload as Record<string, unknown>;
-  const v = rec[field];
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  const nested = rec["result"] ?? rec["toolResult"];
-  if (nested && typeof nested === "object") {
-    const inner = (nested as Record<string, unknown>)[field];
-    if (typeof inner === "number" && Number.isFinite(inner)) return inner;
-  }
-  return undefined;
+  return structuredRecords(payload)
+    .map((record) => record[field])
+    .find((v): v is number => typeof v === "number" && Number.isFinite(v));
 }
 
 function extractStringField(payload: unknown, field: string): string | undefined {
-  if (!payload || typeof payload !== "object") return undefined;
-  const rec = payload as Record<string, unknown>;
-  const v = rec[field];
-  if (typeof v === "string") return v;
-  const nested = rec["result"] ?? rec["toolResult"];
-  if (nested && typeof nested === "object") {
-    const inner = (nested as Record<string, unknown>)[field];
-    if (typeof inner === "string") return inner;
-  }
-  return undefined;
+  return structuredRecords(payload)
+    .map((record) => record[field])
+    .find((v): v is string => typeof v === "string");
 }
 
 function payloadMatches(payload: unknown, pattern: RegExp): boolean {

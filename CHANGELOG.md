@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- An action satisfies each need once. A `drink` with a structured verb also matched the
+  keyword rule, so it counted twice. Custom rules now come first, then structured rules,
+  then keywords, and `NeedsSatisfierPlugin` reads tool results too. Sleep no longer
+  raises the base recovery rate of fatigue at every tick
+  ([#28](https://github.com/francemazzi/worldsim/issues/28)).
+
 ## [1.7.0] - 2026-12-26
 
 ### Added
