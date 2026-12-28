@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Delivered messages, their metadata and stimulus payloads are immutable, and a message to
+  many recipients is one shared record with one place in the timeline. A plugin that
+  changed them in place gets a `TypeError`: return a copy instead. The message of an
+  agent that does not understand the speech has no words
+  ([#23](https://github.com/francemazzi/worldsim/issues/23)).
 - Perception evaluates only the agents a stimulus may reach, found through a grid sized on
   their senses, with the same results as before
   ([#22](https://github.com/francemazzi/worldsim/issues/22)).

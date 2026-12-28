@@ -10,6 +10,20 @@ export function cloneValue<T>(value: T): T {
   return copy(value, new Map()) as T;
 }
 
+/** A copy whose arrays and plain objects cannot be changed, so many readers can share it. */
+export function frozenCopy<T>(value: T): T {
+  return freeze(cloneValue(value));
+}
+
+function freeze<T>(value: T): T {
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return value;
+  Object.freeze(value);
+  for (const item of Object.values(value)) freeze(item);
+  return value;
+}
+
 export function createInitialState(
   initial: Partial<AgentInternalState> | undefined,
 ): AgentInternalState {

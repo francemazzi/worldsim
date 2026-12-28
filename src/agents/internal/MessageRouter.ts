@@ -13,6 +13,7 @@ import type { ConversationManager } from "../../messaging/ConversationManager.js
 import type { LocationIndex } from "../../location/LocationIndex.js";
 import type { StimulusBus } from "../../perception/StimulusBus.js";
 import { createStimulusId } from "../../perception/StimulusBus.js";
+import { withoutUnintelligibleContent } from "../../perception/intelligibility.js";
 import type { PerceptionEngine } from "../../perception/PerceptionEngine.js";
 import type { Stimulus } from "../../types/StimulusTypes.js";
 import type { TopicTracker } from "../../perception/TopicTracker.js";
@@ -214,6 +215,7 @@ export class MessageRouter {
     recipientIds: string[],
     route: Exclude<MessageRouteKind, "broadcast" | "dropped">,
     routeMetadata: Partial<MessageMetadata> = {},
+    projections?: ReadonlyMap<string, string>,
   ): Promise<MessageDeliveryReceipt> {
     const recipients = [...new Set(recipientIds)];
     const routedMessage: Omit<Message, "to"> = {
@@ -223,7 +225,7 @@ export class MessageRouter {
         ...routeMetadata,
       },
     };
-    this.bus.publishToGroup(routedMessage, recipients);
+    this.bus.publishToGroup(routedMessage, recipients, projections);
     return this.emitReceipt({
       messageId: msg.id,
       from: msg.from,
@@ -321,12 +323,17 @@ export class MessageRouter {
     const { pluginRegistry } = this.deps;
     const worldCtx = this.deps.getWorldContext?.();
     const recipients: string[] = [];
+    const projections = new Map<string, string>();
     for (const [perceiverId, percept] of engine.perceiveStimulus(stim)) {
       const delivered = pluginRegistry && worldCtx
         ? await engine.deliverOnce(perceiverId, percept, (percepts) =>
             pluginRegistry.runPerceptDeliveredHooks(perceiverId, percepts, worldCtx))
         : [percept];
-      if (delivered.some((p) => p.stimulus.id === stim.id)) recipients.push(perceiverId);
+      const admitted = delivered.find((p) => p.stimulus.id === stim.id);
+      if (!admitted) continue;
+      recipients.push(perceiverId);
+      const { payload } = withoutUnintelligibleContent(admitted).stimulus;
+      if (payload !== stim.payload) projections.set(perceiverId, JSON.stringify(payload));
     }
 
     if (recipients.length === 0) {
@@ -337,7 +344,7 @@ export class MessageRouter {
     }
 
     const receipt = await this.deliverToGroup(
-      msg,
+      { ...msg, content: JSON.stringify(stim.payload) },
       recipients,
       "perception",
       {
@@ -351,6 +358,7 @@ export class MessageRouter {
           : `perception:${stim.id}`,
         audienceKey: audienceKey([agentId, ...recipients]),
       },
+      projections,
     );
     return { status: "reached", receipt };
   }

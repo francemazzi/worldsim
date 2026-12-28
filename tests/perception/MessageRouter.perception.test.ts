@@ -4,6 +4,7 @@ import { MessageRouter } from "../../src/agents/internal/MessageRouter.js";
 import { StimulusBus } from "../../src/perception/StimulusBus.js";
 import { PerceptionEngine } from "../../src/perception/PerceptionEngine.js";
 import { LocationIndex } from "../../src/location/LocationIndex.js";
+import { PluginRegistry } from "../../src/plugins/PluginRegistry.js";
 import type { AgentAction } from "../../src/types/AgentTypes.js";
 
 function speakAction(agentId: string, tick: number): AgentAction {
@@ -137,5 +138,35 @@ describe("MessageRouter — perception mode", () => {
     expect(engine.perceiveFor("hears", stimBus, 1).map((p) => p.stimulus.kind)).toEqual(["speech"]);
     expect(engine.perceiveFor("sees", stimBus, 1).map((p) => p.stimulus.kind)).toEqual(["action"]);
     expect(bus.getAllMessagesForTick(1).map((m) => m.to)).toEqual(["hears"]);
+  });
+
+  it("gives each recipient the words it is admitted to", async () => {
+    const bus = new MessageBus();
+    bus.newTick(1);
+    const stimulusBus = new StimulusBus();
+    stimulusBus.newTick(1);
+    const engine = new PerceptionEngine();
+    for (const [id, languages] of [["ada", ["de"]], ["bob", ["de"]], ["italo", ["it"]], ["translated", ["de"]]] as const) {
+      engine.registerAgent(id, [{ channel: "sound" }, { channel: "language", languages: [...languages] }]);
+    }
+    const plugins = new PluginRegistry();
+    plugins.register({
+      name: "translator", version: "1.0.0",
+      async onPerceptDelivered(agentId, percepts) {
+        if (agentId !== "translated") return percepts;
+        return percepts.map((p) => ({ ...p, stimulus: { ...p.stimulus, payload: "hello" } }));
+      },
+    });
+    const router = new MessageRouter(bus, {
+      stimulusBus, perceptionEngine: engine, pluginRegistry: plugins,
+      getWorldContext: () => ({ worldId: "w", tickCount: 1, startedAt: new Date(), metadata: {} }),
+    });
+    await router.publish("ada", { agentId: "ada", actionType: "speak", payload: "hallo", tick: 1 }, 1, false);
+
+    const words = (id: string): string => bus.getMessages(id, 1)[0]!.content;
+    expect(["bob", "italo", "translated"].map(words)).toEqual(['"hallo"', '""', '"hello"']);
+
+    const heard = engine.perceiveFor("bob", stimulusBus, 1)[0]!;
+    expect(Object.isFrozen(heard.stimulus.payload)).toBe(true);
   });
 });
