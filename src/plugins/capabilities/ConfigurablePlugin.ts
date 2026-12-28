@@ -6,6 +6,7 @@ import type { NeedsTracker } from "../../needs/NeedsTracker.js";
 import type { TopicTracker } from "../../perception/TopicTracker.js";
 import type { StimulusBus } from "../../perception/StimulusBus.js";
 import type { LocationIndex } from "../../location/LocationIndex.js";
+import type { EntityRegistry } from "../../types/EntityTypes.js";
 import type { ActivityScheduler } from "../../scheduling/ActivityScheduler.js";
 
 /**
@@ -17,6 +18,7 @@ export interface PluginRuntimeContext {
   agentRegistry: AgentRegistry;
   locationIndex?: LocationIndex | undefined;
   assetStore?: AssetStore | undefined;
+  entityRegistry?: EntityRegistry | undefined;
   config: Readonly<WorldConfig>;
   /**
    * Realistic-simulation handles. Always provided; when the perception

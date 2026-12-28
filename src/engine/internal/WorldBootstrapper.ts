@@ -20,6 +20,7 @@ import {
   autoRegisterNeedsSatisfierIfNeeded,
   validateNeedsLoop,
 } from "./needsLoop.js";
+import { FINITE_RESOURCES_PLUGIN, isLimited } from "../../plugins/built-in/FiniteResourcesPlugin.js";
 import { createVenueLineOfSightFilter } from "../../perception/VenueLineOfSightProvider.js";
 
 export class WorldBootstrapper {
@@ -254,6 +255,10 @@ export class WorldBootstrapper {
    * plugins participate in the same post-bootstrap configuration flow.
    */
   private async configurePlugins(): Promise<void> {
+    const limited = this.runtime.entityRegistry.list().find(isLimited);
+    if (limited && !this.runtime.pluginRegistry.getAll().some(({ name }) => name === FINITE_RESOURCES_PLUGIN)) {
+      throw new Error(`Entity "${limited.id}" has limited uses. Add engine.use(new FiniteResourcesPlugin()).`);
+    }
     const configurables = this.runtime.pluginRegistry.getCapabilities(
       isConfigurablePlugin,
     );
@@ -262,6 +267,7 @@ export class WorldBootstrapper {
         agentRegistry: this.runtime.agentRegistry,
         locationIndex: this.runtime.locationIndex,
         assetStore: this.runtime.config.assetStore,
+        entityRegistry: this.runtime.entityRegistry,
         config: this.runtime.config,
         needsTracker: this.runtime.needsTracker,
         topicTracker: this.runtime.topicTracker,

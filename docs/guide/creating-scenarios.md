@@ -162,6 +162,12 @@ To simulate a price shock, change the price and say separately who knows about i
 ]
 ```
 
+Something that runs out has a `quantity` and an affordance that `consumes` it. Agents then use it with the `use_entity` tool, which fails when nothing is left ([details](/plugins#finiteresourcesplugin)):
+
+```json
+"entities": [{ "id": "well", "kind": "object", "state": { "quantity": 40 }, "affordances": [{ "verb": "drink", "consumes": 1 }] }]
+```
+
 The event log keeps the values before and after. An agent does not see the state of an entity by itself: give it a tool that reads `engine.getEntity(id)`, or a message.
 
 An unknown recipient or entity, a tick after `maxTicks` or a rule file that cannot be loaded makes `start()` fail before the first tick. The event log gets `intervention:applied` with the recipients once the effects have taken place; the text of a private message is not logged. Adding or removing agents is not supported yet.
@@ -219,6 +225,7 @@ Add these only when the scenario needs them:
 | Physical movement across the world | `MovementPlugin` + `LocationIndex` + `MovementPolicy` |
 | Realistic perception (senses, attention, topics, needs) | `interaction: { mode: "perception", defaultSenses: [...] }` on `WorldConfig` (see [Perception Layer](/perception)) |
 | Non-agent entities (animals, objects, signals) | `world.addEntity({ id, kind, position, emitters })` (requires `interaction.mode === "perception"`) |
+| Things that run out, such as water in a well | `FiniteResourcesPlugin` and `consumes` on an affordance ([details](/plugins#finiteresourcesplugin)) |
 | Vital skills (farming, cooking…) | `LifeSkillsPlugin([...])` |
 | Real-world tools (weather, environment) | `RealWorldToolsPlugin({ dataSources })` |
 | Live dashboard in the browser | `studioPlugin({ engine, port: 4400 })` |

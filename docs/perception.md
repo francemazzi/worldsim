@@ -290,6 +290,8 @@ Entities may declare affordances such as `eat`, `sit`, `ride`, `open`.
 When an entity is perceived, `AffordanceResolver` exposes those actions
 to the agent prompt under `--- AZIONI DISPONIBILI ---`. The engine only
 surfaces possibilities; plugins still own side effects and validation.
+For things that run out, see
+[`FiniteResourcesPlugin`](./plugins.md#finiteresourcesplugin).
 
 ## Needs and the satisfier loop
 

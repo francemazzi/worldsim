@@ -77,7 +77,9 @@ export type ScenarioPluginPlan =
   | { name: "relationships"; types: RelationshipTypeDefinition[] }
   | { name: "life-skills"; categories: SkillCategory[] }
   | { name: "real-world-tools"; dataSources: RealWorldDataSources }
-  | { name: "movement" };
+  | { name: "movement" }
+  /** When an entity has an affordance with `consumes`. */
+  | { name: "finite-resources" };
 
 /**
  * A checked scenario, ready to run: every path is absolute and every default is written out. The

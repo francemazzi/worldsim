@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { parseIntervention, scenarioInterventions } from "../engine/interventions.js";
+import { isLimited, resourceProblems } from "../plugins/built-in/FiniteResourcesPlugin.js";
 import type { ScenarioConfig, ScenarioPlan, ScenarioPluginPlan } from "../types/ScenarioTypes.js";
 
 export interface CompileScenarioOptions {
@@ -65,7 +66,10 @@ const ScenarioSchema = z.looseObject({
   initialRelationships: z.array(z.strictObject({ from: id, to: id, type: id })).optional(),
   interaction: z.looseObject({}).optional(),
   governance: z.strictObject({ mode: z.enum(["observe", "enforce"]).optional() }).optional(),
-  entities: z.array(z.looseObject({ id, kind: id, position: point.optional() })).optional(),
+  entities: z.array(z.looseObject({
+    id, kind: id, position: point.optional(),
+    affordances: z.array(z.looseObject({ verb: id })).optional(),
+  })).optional(),
 });
 
 /** Checks a scenario and turns it into the plan that every runner executes. */
@@ -148,6 +152,7 @@ function plugins(scenario: ScenarioConfig, inScenario: (path: string) => string)
         : dataSources,
     }] : []),
     ...(agents.some((agent) => agent.profile?.location) ? [{ name: "movement" as const }] : []),
+    ...((scenario.entities ?? []).some(isLimited) ? [{ name: "finite-resources" as const }] : []),
   ];
 }
 
@@ -158,6 +163,7 @@ function check(plan: ScenarioPlan): string[] {
   const problems = [
     ...duplicates(plan.agents).map((dup) => `Agent id "${dup}" is used more than once.`),
     ...duplicates(plan.entities).map((dup) => `Entity id "${dup}" is used more than once.`),
+    ...resourceProblems(plan.entities),
     ...duplicates(plan.interventions).map((dup) => `Intervention id "${dup}" is used more than once.`),
   ];
   for (const { from, to, type } of plan.relationships) {
