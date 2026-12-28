@@ -118,6 +118,15 @@ export interface WorldConfig {
   /** TTL in ticks for cached LLM responses. Default: 5. */
   responseCacheTtl?: number | undefined;
   /**
+   * After how many quiet ticks an agent thinks on its own initiative. Until then
+   * it acts only on something new: a message, a percept it attends to, its turn in
+   * a conversation, an active need, new rules. With 1 it thinks at every tick.
+   * Default: {@link DEFAULT_INITIATIVE_INTERVAL} in perception mode, else 1. In legacy
+   * mode speech reaches only who acts later in the same tick, so an agent that
+   * skips a turn can miss it.
+   */
+  initiativeInterval?: number | undefined;
+  /**
    * How many times to ask the model again when its response is not a valid
    * action. Every attempt is a model call. Default: 0. An invalid response is
    * never shown to other agents: it is logged as `action:invalid`, or as

@@ -133,6 +133,8 @@ export interface SimulationMetrics {
   /** Tokens used at the provider, by agents and by the calls of the world itself. */
   totalTokens: number;
   llmUsage?: LlmUsageTotals | undefined;
+  /** Turns in which an agent had nothing to decide and did not ask the model. */
+  quietTurns?: number | undefined;
   avgLatencyMs: number;
   /** With `incomplete`, some tokens or prices are unknown and the real cost is higher. */
   estimatedCost: { amount: number; currency: string; incomplete?: boolean | undefined };

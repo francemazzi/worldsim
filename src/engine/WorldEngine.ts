@@ -1,3 +1,4 @@
+import { assertLimit } from "../scheduling/assertLimit.js";
 import { randomUUID } from "node:crypto";
 import { WorldClock } from "./WorldClock.js";
 import { createWorldContext } from "./WorldContext.js";
@@ -62,6 +63,7 @@ export class WorldEngine {
   private tickOrchestrator: TickOrchestrator;
 
   constructor(config: WorldConfig) {
+    if (config.initiativeInterval != null) assertLimit("initiativeInterval", config.initiativeInterval);
     const timeline = new IntraTickTimeline();
     const locationIndex = new LocationIndex();
     const interaction = config.interaction;

@@ -242,6 +242,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       statusChanges,
       totalTokens: llmUsage.inputTokens + llmUsage.outputTokens,
       llmUsage,
+      quietTurns: totals.quietTurns,
       avgLatencyMs: llmUsage.physicalRequests > 0
         ? Math.round((totalLatencyMs / llmUsage.physicalRequests) * 10) / 10
         : 0,

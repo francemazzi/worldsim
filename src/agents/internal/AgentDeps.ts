@@ -69,6 +69,7 @@ export interface AgentPerceptionDeps {
   perceptionEngine?: PerceptionEngine | undefined;
   pluginRegistry?: Pick<
     PluginRegistry,
+    | "hasHook"
     | "runStimulusEmitHooks"
     | "runPerceptDeliveredHooks"
     | "runPerceptsGatheredHooks"
@@ -113,6 +114,8 @@ export interface AgentGovernanceDeps {
 /** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */
 export interface AgentDiagnosticsDeps {
   logDiagnostic?: (<T extends AgentDiagnosticType>(type: T, payload: AgentDiagnostics[T]) => void) | undefined;
+  /** Quiet ticks before the agent thinks on its own initiative. */
+  initiativeInterval?: number | undefined;
   /** How many times to ask the model again after an invalid response. Default 0. */
   responseRepairAttempts?: number | undefined;
 }

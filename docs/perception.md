@@ -262,6 +262,67 @@ Practical tuning:
   When zero is reached the engine emits a passive `perceive` action
   (energy cost `0`, no LLM call).
 
+## Quiet turns
+
+In perception mode an agent asks the model only when it has something to decide. A turn costs no
+model call, and loads no memories or tools, unless one of these is true:
+
+- it attends to a percept it has not attended to before;
+- it has a private message, such as an SMS, or it is its turn in a conversation;
+- one of its needs is active;
+- one of its actions was rejected, or the rules have changed;
+- it has been quiet for `initiativeInterval` ticks. It then acts on its own initiative, so that a
+  silent village can start talking again. An agent always thinks at its first turn;
+- it has `alwaysThink: true`.
+
+In a quiet turn the agent does a passive `perceive` with status `quiet`. The report counts the turns
+without a model call in `metrics.quietTurns`. There are no plans yet, so initiative is the only
+thing that comes due with time.
+
+```ts
+const engine = new WorldEngine({
+  llm,
+  interaction: { mode: "perception" },
+  initiativeInterval: 5, // The default. 1 makes every agent think at every tick.
+});
+engine.addAgent({ id: "guard", role: "person", name: "Guard", initiativeInterval: 1 });
+```
+
+A plugin with `onPerceptsGathered` runs for every agent at every tick, because it may add percepts.
+Without perception mode the default is 1: speech reaches only the agents that act later in the same
+tick, so one that skips its turn could miss it.
+
+### Why 5
+
+| Scenario | Interval | Model calls | Turns that asked the model | Times someone spoke | Repeated speech | Longest silence |
+|---|---|---|---|---|---|---|
+| `village-realistic` | 1 | 87 | 46 of 46 | 23 | 19 | 1 ticks |
+| `village-realistic` | 3 | 58 | 29 of 46 | 16 | 12 | 3 ticks |
+| `village-realistic` | 5 | 24 | 13 of 46 | 6 | 2 | 5 ticks |
+| `village-realistic` | 8 | 27 | 15 of 48 | 6 | 2 | 7 ticks |
+| `enclosure-animals` | 1 | 85 | 47 of 47 | 33 | 29 | 0 ticks |
+| `enclosure-animals` | 3 | 68 | 33 of 43 | 25 | 21 | 0 ticks |
+| `enclosure-animals` | 5 | 76 | 38 of 45 | 29 | 25 | 0 ticks |
+| `enclosure-animals` | 8 | 70 | 36 of 47 | 30 | 27 | 0 ticks |
+| `office-floor` | 1 | 138 | 72 of 72 | 60 | 54 | 0 ticks |
+| `office-floor` | 3 | 105 | 55 of 70 | 46 | 40 | 0 ticks |
+| `office-floor` | 5 | 133 | 70 of 71 | 58 | 52 | 0 ticks |
+| `office-floor` | 8 | 96 | 51 of 72 | 40 | 34 | 0 ticks |
+
+12 ticks, one run per row on 2026-12-28 with `llama3.1:8b` on a local Ollama, not repeated:
+`npx tsx evaluation/measure-initiative.ts --intervals=1,3,5,8 --ticks=12`. "Repeated speech" counts
+sentences an agent had already said word for word.
+
+In the village, where not everybody hears everybody, 5 asked the model for 13 turns of 46 instead of
+all of them. Much of what went missing was repetition, but there was also less talk: 6 times instead
+of 23, though all the agents still spoke. 8 did not save more, and silences were longer.
+
+In the other two scenarios there is nearly always something new to hear, so agents stay awake. The
+numbers do not follow the interval, and with one run per row the effect cannot be told from chance.
+
+The default is therefore backed by one scenario. Lower it if your agents seem too passive, and
+measure your own.
+
 ## Topics & threading
 
 The `TopicTracker` clusters stimuli using four heuristics, in order:

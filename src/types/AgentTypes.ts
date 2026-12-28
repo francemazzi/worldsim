@@ -86,8 +86,10 @@ export interface AgentConfig {
     maxContacts?: number | undefined;
     groups?: string[] | undefined;
   } | undefined;
-  /** If true, agent always makes LLM call even when idle. Default false. */
+  /** If true, the agent asks the model at every tick, also when nothing is new. Default false. */
   alwaysThink?: boolean | undefined;
+  /** Overrides {@link WorldConfig.initiativeInterval} for this agent. */
+  initiativeInterval?: number | undefined;
   /** Simulated time spent thinking before each observable action. */
   thinkingDelayMs?: ThinkingDelayConfig | undefined;
   /**

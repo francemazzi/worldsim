@@ -14,7 +14,7 @@ export class CallerScenarioError extends Error {}
  */
 const AGENT_FIELDS: ReadonlySet<string> = new Set([
   "id", "role", "name", "description", "iterationsPerTick", "systemPrompt", "profile", "initialState",
-  "toolNames", "schedule", "tokenBudget", "neighborhood", "alwaysThink", "thinkingDelayMs", "llmTier",
+  "toolNames", "schedule", "tokenBudget", "neighborhood", "alwaysThink", "initiativeInterval", "thinkingDelayMs", "llmTier",
   "relationships", "senses", "attention", "needs",
 ]);
 

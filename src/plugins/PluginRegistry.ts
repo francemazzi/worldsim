@@ -204,6 +204,10 @@ export class PluginRegistry {
     return this.runPerceptHooks("onPerceptDelivered", agentId, percepts, ctx);
   }
 
+  hasHook(hook: keyof WorldSimPlugin): boolean {
+    return this.plugins.some((plugin) => typeof plugin[hook] === "function");
+  }
+
   /** Same contract as {@link runPerceptDeliveredHooks}, on all the percepts of a turn. */
   async runPerceptsGatheredHooks(
     agentId: string,

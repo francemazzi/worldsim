@@ -70,6 +70,8 @@ export interface ScenarioAgentConfig {
   attention?: AttentionConfig;
   /** Realistic-Simulation: initial drives/needs. */
   needs?: NeedsState;
+  /** After how many quiet ticks the agent thinks on its own initiative. */
+  initiativeInterval?: number;
 }
 
 /** A plugin that the scenario needs, with its settings. */

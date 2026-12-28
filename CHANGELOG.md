@@ -56,6 +56,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- In perception mode an agent with nothing new to decide no longer asks the model, and does not load
+  memories or tools. `initiativeInterval` sets after how many quiet ticks it acts on its own, by
+  default 5, and reports count `quietTurns`
+  ([#26](https://github.com/francemazzi/worldsim/issues/26)).
 - Studio stays usable with hundreds of agents: one socket message per frame, lists of 100 rows with
   older events on demand, and only the parts that changed are drawn. Worlds started from Studio now
   show their events live ([#60](https://github.com/francemazzi/worldsim/issues/60)).
@@ -102,6 +106,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Recall with `semanticTopK: 0` no longer computes an embedding ([#26](https://github.com/francemazzi/worldsim/issues/26)).
 - Studio reads memories, relationships, conversations and reports from the run that was asked
   for. An unknown `worldId` or `runId` is a 404 instead of the data of another world, also when
   deleting ([#59](https://github.com/francemazzi/worldsim/issues/59)).

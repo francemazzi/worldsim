@@ -41,7 +41,7 @@ const AgentSchema = z.looseObject({
   relationships: z.array(z.looseObject({ target: id, type: id })).optional(),
   description: engineField, tools: engineField, initialState: engineField, toolNames: engineField,
   schedule: engineField, tokenBudget: engineField, llm: engineField, neighborhood: engineField,
-  alwaysThink: engineField, thinkingDelayMs: engineField, llmTier: engineField, mcp: engineField,
+  alwaysThink: engineField, initiativeInterval: engineField, thinkingDelayMs: engineField, llmTier: engineField, mcp: engineField,
   senses: engineField, attention: engineField, needs: engineField,
 });
 

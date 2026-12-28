@@ -2,7 +2,7 @@ import type { TickContext } from "../BaseAgent.js";
 import type { AgentInternalState } from "../../types/AgentTypes.js";
 import type { MessageBus } from "../../messaging/MessageBus.js";
 import type { MemoryStore } from "../../types/MemoryTypes.js";
-import type { GraphStore } from "../../types/GraphTypes.js";
+import type { GraphStore, Relationship } from "../../types/GraphTypes.js";
 import type { AssetStore } from "../../types/AssetTypes.js";
 import type { BrainMemory } from "../../memory/BrainMemory.js";
 import type { ConversationManager } from "../../messaging/ConversationManager.js";
@@ -50,10 +50,15 @@ export class TickContextLoader {
    *   and skips semantic recall + knowledge (used during token-budget
    *   degradation or for `llmTier === "light"` agents).
    * @param worldId The world whose knowledge is loaded.
+   * @param known The relationships, when they are already loaded.
    */
-  async load(degraded: boolean, currentSituation: string, worldId?: string): Promise<TickContext> {
+  async load(
+    degraded: boolean,
+    currentSituation: string,
+    worldId?: string,
+    known?: Relationship[],
+  ): Promise<TickContext> {
     const memoryLimit = degraded ? 5 : 20;
-    const relLimit = degraded ? 3 : 10;
 
     if (this.deps.brainMemory) {
       const [recallResult, relationships] = await Promise.all([
@@ -65,12 +70,7 @@ export class TickContextLoader {
           semanticTopK: degraded ? 0 : 5,
           includeKnowledge: !degraded,
         }),
-        this.deps.graphStore
-          ? this.deps.graphStore.getRelationships({
-              agentId: this.agentId,
-              limit: relLimit,
-            })
-          : Promise.resolve([]),
+        known ?? this.loadRelationships(degraded),
       ]);
 
       const tickCtx: TickContext = {
@@ -87,17 +87,30 @@ export class TickContextLoader {
       this.deps.memoryStore
         ? this.deps.memoryStore.getRecent(this.agentId, memoryLimit)
         : Promise.resolve([]),
-      this.deps.graphStore
-        ? this.deps.graphStore.getRelationships({
-            agentId: this.agentId,
-            limit: relLimit,
-          })
-        : Promise.resolve([]),
+      known ?? this.loadRelationships(degraded),
     ]);
 
     const tickCtx: TickContext = { memories, relationships };
     await this.enrichWithAssets(tickCtx);
     return tickCtx;
+  }
+
+  async loadRelationships(degraded: boolean): Promise<Relationship[]> {
+    if (!this.deps.graphStore) return [];
+    return this.deps.graphStore.getRelationships({ agentId: this.agentId, limit: degraded ? 3 : 10 });
+  }
+
+  /**
+   * Is something waiting that the agent must answer to, whatever it perceives?
+   * Speech that reached it as a stimulus does not count: attention decides on it.
+   */
+  isWanted(tick: number): boolean {
+    if (this.deps.needsTracker && this.deps.needsTracker.activeNeeds(this.agentId).length > 0) return true;
+    const { conversationManager, perceptionEngine } = this.deps;
+    const turn = conversationManager?.canSpeak(this.agentId);
+    if (turn?.conversationId && turn.allowed) return true;
+    return this.bus.getMessages(this.agentId, tick)
+      .some((message) => !perceptionEngine || message.metadata?.stimulusId == null);
   }
 
   /**
