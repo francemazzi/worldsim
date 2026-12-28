@@ -47,6 +47,16 @@ export function describeGraphStoreContract(name: string, create: () => Promise<G
       expect(await contacts()).toEqual(expected);
     });
 
+    it("returns what was stored, and null for what was not", async () => {
+      const stored = rel("b", 0.7, { since: 3, lastInteraction: 5, metadata: { met: "at the well" } });
+      await store.addRelationship(stored);
+      await store.addRelationship(rel("a", 0.4, { from: "c", type: "trusts" }));
+      expect(await store.getRelationship("a", "b", "knows")).toEqual(stored);
+      expect(await store.getRelationship("b", "a", "knows")).toBeNull();
+      expect(await store.getRelationship("a", "b", "trusts")).toBeNull();
+      expect((await store.getConnectedAgents("a")).sort()).toEqual(["b", "c"]);
+    });
+
     it("finds a relationship from both ends after updates, and from neither after removal", async () => {
       await store.addRelationship(rel("b", 0.2));
       await store.updateRelationship("a", "b", "knows", { strength: 0.7, lastInteraction: 4, lastDecay: 6 });

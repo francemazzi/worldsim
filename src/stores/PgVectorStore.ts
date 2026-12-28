@@ -128,9 +128,10 @@ export class PgVectorStore implements VectorStore {
        FROM vector_entries
        WHERE agent_id = $2
          AND 1 - (embedding <=> $1::vector) >= $3
+         AND ($5::jsonb IS NULL OR metadata @> $5::jsonb)
        ORDER BY embedding <=> $1::vector
        LIMIT $4`,
-      [embStr, query.agentId, minScore, topK],
+      [embStr, query.agentId, minScore, topK, query.filter ? JSON.stringify(query.filter) : null],
     );
 
     return result.rows.map((row: Record<string, unknown>) => ({

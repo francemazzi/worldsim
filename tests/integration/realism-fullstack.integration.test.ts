@@ -10,6 +10,7 @@ import { LifeSkillsPlugin } from "../../src/plugins/built-in/LifeSkillsPlugin.js
 import { resolveToolNames } from "../../src/plugins/built-in/skillResolver.js";
 import { RedisMemoryStore } from "../../src/stores/RedisMemoryStore.js";
 import { Neo4jGraphStore } from "../../src/stores/Neo4jGraphStore.js";
+import { emptyNeo4j, emptyRedis, NEO4J, REDIS_URL } from "./stores/testDatabases.js";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
@@ -29,14 +30,10 @@ describe.skipIf(!apiKey)("Full-stack realism integration", () => {
   let client: TypedClientSocket | null = null;
 
   beforeAll(async () => {
-    redis = new RedisMemoryStore("redis://localhost:16379");
-    neo4j = new Neo4jGraphStore("bolt://localhost:7687", "neo4j", "testpassword");
+    redis = new RedisMemoryStore(REDIS_URL);
+    neo4j = new Neo4jGraphStore(...NEO4J);
 
-    // Clear previous test data
-    await neo4j.clearAll();
-    for (const id of ["maria", "luca", "don-paolo", "giulia"]) {
-      await redis.clear(id);
-    }
+    await Promise.all([emptyRedis(), emptyNeo4j()]);
   });
 
   afterAll(async () => {

@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import Redis from "ioredis";
 import { MessageBus, createMessageId } from "../../../src/messaging/MessageBus.js";
 import { PluginRegistry } from "../../../src/plugins/PluginRegistry.js";
 import { FederationBus } from "../../../src/federation/FederationBus.js";
 import { RedisFederationTransport } from "../../../src/federation/RedisFederationTransport.js";
 import type { WorldNode } from "../../../src/federation/types.js";
+import { emptyRedis, REDIS_URL } from "./testDatabases.js";
 
-const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:16399";
+
 
 const node = (worldId: string): WorldNode => ({
   worldId,
@@ -44,23 +44,12 @@ async function makeSide(
   return { bus, fed, transport, tick, knownAgents: set };
 }
 
-async function flushRedis(): Promise<void> {
-  const r = new Redis(REDIS_URL);
-  try {
-    await r.flushdb();
-  } finally {
-    await r.quit();
-  }
-}
-
-describe.skipIf(!process.env.REDIS_URL && !process.env.CI)(
-  "RedisFederationTransport integration",
-  () => {
+describe("RedisFederationTransport", () => {
     let firenze: Side;
     let roma: Side;
 
     beforeAll(async () => {
-      await flushRedis();
+      await emptyRedis();
       // Two independent transports → emulate two processes against the same Redis.
       firenze = await makeSide("firenze");
       roma = await makeSide("roma", ["luca"]);

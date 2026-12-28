@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- `PgVectorStore.search` applies `filter`, and `PgPersistenceStore.getMemoryEntries` applies
+  `offset` also without `limit`. The shipped stores are now tested against real databases on
+  every pull request ([#45](https://github.com/francemazzi/worldsim/issues/45)).
 - Token budgets reserve an estimate before each request, also inside a tool loop, so a turn
   cannot exceed them. `policy: "degrade"` reduces the context from 80% of a limit, where it
   used to skip ticks. An agent paused at the hour limit resumes when the hour renews

@@ -1,73 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { NeighborhoodManager } from "../../src/graph/NeighborhoodManager.js";
-import type { GraphStore, Relationship, GraphQuery } from "../../src/types/GraphTypes.js";
-
-class InMemoryGraphStore implements GraphStore {
-  private relationships: Relationship[] = [];
-
-  async addRelationship(rel: Relationship): Promise<void> {
-    this.relationships.push({ ...rel });
-  }
-
-  async updateRelationship(
-    from: string,
-    to: string,
-    type: string,
-    updates: Partial<Relationship>,
-  ): Promise<void> {
-    const rel = this.relationships.find(
-      (r) => r.from === from && r.to === to && r.type === type,
-    );
-    if (rel) Object.assign(rel, updates);
-  }
-
-  async getRelationships(query: GraphQuery): Promise<Relationship[]> {
-    let results = this.relationships.filter(
-      (r) => r.from === query.agentId || r.to === query.agentId,
-    );
-    if (query.minStrength != null) {
-      results = results.filter((r) => r.strength >= query.minStrength!);
-    }
-    if (query.relationshipTypes?.length) {
-      results = results.filter((r) => query.relationshipTypes!.includes(r.type));
-    }
-    if (query.limit != null) {
-      results = results.slice(0, query.limit);
-    }
-    return results;
-  }
-
-  async getRelationship(
-    from: string,
-    to: string,
-    type: string,
-  ): Promise<Relationship | null> {
-    return (
-      this.relationships.find(
-        (r) => r.from === from && r.to === to && r.type === type,
-      ) ?? null
-    );
-  }
-
-  async removeRelationship(from: string, to: string, type: string): Promise<void> {
-    this.relationships = this.relationships.filter(
-      (r) => !(r.from === from && r.to === to && r.type === type),
-    );
-  }
-
-  async getConnectedAgents(agentId: string): Promise<string[]> {
-    const connected = new Set<string>();
-    for (const r of this.relationships) {
-      if (r.from === agentId) connected.add(r.to);
-      if (r.to === agentId) connected.add(r.from);
-    }
-    return Array.from(connected);
-  }
-
-  getAll(): Relationship[] {
-    return [...this.relationships];
-  }
-}
+import { InMemoryGraphStore } from "../../src/stores/InMemoryGraphStore.js";
 
 describe("NeighborhoodManager", () => {
   let manager: NeighborhoodManager;
@@ -143,10 +76,10 @@ describe("NeighborhoodManager", () => {
 
     it("keep all their relationships when the others are pruned", async () => {
       await manager.decayAndPruneBatch(["a"], 1, graphStore);
-      expect(graphStore.getAll().map((r) => `${r.to}:${r.type}`)).toEqual(["b:knows", "b:trusts", "c:knows"]);
+      expect((await graphStore.getRelationships({ agentId: "a" })).map((r) => `${r.to}:${r.type}`)).toEqual(["b:knows", "b:trusts", "c:knows"]);
       manager.configure("a", { maxContacts: 1 });
       await manager.pruneToMax("a", graphStore);
-      expect(graphStore.getAll().map((r) => r.to)).toEqual(["b", "b"]);
+      expect((await graphStore.getRelationships({ agentId: "a" })).map((r) => r.to)).toEqual(["b", "b"]);
     });
   });
 
@@ -200,7 +133,7 @@ describe("NeighborhoodManager", () => {
 
       await manager.pruneToMax("a", graphStore);
 
-      const all = graphStore.getAll().filter((r) => r.from === "a");
+      const all = (await graphStore.getRelationships({ agentId: "a" })).filter((r) => r.from === "a");
       expect(all).toHaveLength(2);
       expect(all.map((r) => r.to).sort()).toEqual(["b", "d"]);
     });
@@ -211,7 +144,7 @@ describe("NeighborhoodManager", () => {
 
       await manager.pruneToMax("a", graphStore);
 
-      const all = graphStore.getAll();
+      const all = (await graphStore.getRelationships({ agentId: "a" }));
       expect(all).toHaveLength(1);
     });
   });
