@@ -71,7 +71,7 @@ async function open({ agents = 3, total = 0 } = {}) {
     logs: async (count: number, { lost = false, over = {} } = {}) => {
       const events = Array.from({ length: count }, (_, i) => event(log.length + i));
       log = [...log, ...events];
-      if (!lost) handlers["world:update"]!({ worldId: "w", runId: "r", status: "running", tick: 2, activeAgents: 1, totalAgents: 1, eventCount: log.length, events, statuses: {}, ...over });
+      if (!lost) handlers["world:update"]!({ worldId: "w", runId: "r", status: "running", tick: 2, activeAgents: 1, totalAgents: all.length, eventCount: log.length, events, statuses: {}, ...over });
       await drawn();
     },
     shown: () => [...document.querySelectorAll("#page .event-agent")].map((el: any) => Number(el.textContent.slice(1))),
@@ -198,6 +198,26 @@ describe("the page of Studio", () => {
     expect(studio.shown()).toEqual([]);
     await studio.logs(0, { over: { eventCount: 9, events: [event(8, "agent:paused")] } });
     expect(studio.shown()).toEqual([8]);
+  });
+
+  it("counts the agents that joined after the snapshot, and asks for them once", async () => {
+    const studio = await open();
+    const answer = page.window.fetch;
+    let asked = 0;
+    page.window.fetch = async (url: string) => {
+      if (url.startsWith("/api/agents?")) asked++;
+      return answer(url);
+    };
+    const total = () => [...studio.document.querySelectorAll(".stat-card")]
+      .find((card: any) => card.textContent.includes("Total Agents"))!.querySelector(".stat-value").textContent;
+    studio.snapshot({ agents: [] });
+    await studio.drawn();
+    expect(total()).toBe("0");
+
+    await studio.logs(1);
+    await studio.logs(1);
+    expect(total()).toBe("3");
+    expect(asked).toBe(1);
   });
 
   it("shows the scenarios and starts the one that is chosen", async () => {
