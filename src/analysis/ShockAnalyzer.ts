@@ -26,17 +26,20 @@ export interface ShockAnalyzerInput {
 const DEFAULT_WINDOW = 5;
 const RECOVERY_TOLERANCE = 0.1;
 
-export function analyzeShock(input: ShockAnalyzerInput): PolicyShockAnalysis {
+/** Null when the trigger is after the last tick: nothing has been measured since. */
+export function analyzeShock(input: ShockAnalyzerInput): PolicyShockAnalysis | null {
   const w = input.windowTicks ?? DEFAULT_WINDOW;
   const preStart = Math.max(1, input.triggerTick - w);
-  const preEnd = Math.max(preStart, input.triggerTick - 1);
-  const postStart = input.triggerTick;
+  const preEnd = input.triggerTick - 1;
+  const postStart = Math.max(1, input.triggerTick);
   const postEnd = Math.min(input.totalTicks, input.triggerTick + w - 1);
 
-  const pre = aggregateWindow(preStart, preEnd, input);
+  if (postEnd < postStart) return null;
+
+  const pre = preEnd >= preStart ? aggregateWindow(preStart, preEnd, input) : null;
   const post = aggregateWindow(postStart, postEnd, input);
 
-  const deltas: ShockDeltas = {
+  const deltas: ShockDeltas | null = pre && {
     avgEnergy: round4(post.avgEnergy - pre.avgEnergy),
     speakRate: round4(post.speakRate - pre.speakRate),
     violationRate: round4(post.violationRate - pre.violationRate),
@@ -44,7 +47,7 @@ export function analyzeShock(input: ShockAnalyzerInput): PolicyShockAnalysis {
     moodChanged: post.avgMood !== pre.avgMood,
   };
 
-  const recoveryTicks = computeRecoveryTicks(
+  const recoveryTicks = pre && computeRecoveryTicks(
     input.agents,
     input.triggerTick,
     w,
@@ -69,7 +72,7 @@ function aggregateWindow(
   end: number,
   input: ShockAnalyzerInput,
 ): ShockWindowStats {
-  const span = Math.max(1, end - start + 1);
+  const span = end - start + 1;
   const actionsInWindow = input.rawActions.filter(
     (a) => a.tick >= start && a.tick <= end,
   );

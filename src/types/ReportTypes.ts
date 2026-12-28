@@ -8,6 +8,7 @@ export interface SimulationSummary {
   totalTicks: number;
   agentCount: number;
   totalEvents: number;
+  /** Actions that were not rejected: applied and failed ones. */
   totalActions: number;
   durationMs: number;
   startedAt: string;
@@ -24,7 +25,7 @@ export interface TimelineEntry {
   metadata?: TimelineMetadata | undefined;
 }
 
-/** Per-tick snapshot of an agent's internal state. */
+/** Internal state of an agent at the end of a tick. Tick 0 is the state before the first one. */
 export interface AgentTickSnapshot {
   tick: number;
   mood: string;
@@ -135,6 +136,10 @@ export interface SimulationMetrics {
   avgLatencyMs: number;
   /** With `incomplete`, some tokens or prices are unknown and the real cost is higher. */
   estimatedCost: { amount: number; currency: string; incomplete?: boolean | undefined };
+  /** The sums of `byTick`. Reports before 1.8 do not have them. */
+  actions?: Pick<TickTotals, "proposed" | "rejected" | "applied" | "failed"> | undefined;
+  byTick?: TickTotals[] | undefined;
+  /** The most common mood at the end of each tick. Tick 0 is the start. */
   averageMoodByTick: { tick: number; avgMood: string }[];
   averageEnergyByTick: { tick: number; avgEnergy: number }[];
   /**
@@ -152,13 +157,26 @@ export interface PerceptionTopicSummary {
   participants: string[];
 }
 
+/** What happened in one tick. The sums over all ticks are the totals of the run. */
+export interface TickTotals {
+  tick: number;
+  /** Actions that agents proposed: rejected, applied and failed. Unusable answers are not actions. */
+  proposed: number;
+  /** Refused before they took effect. Always 0 in `observe` mode, where nothing is refused. */
+  rejected: number;
+  /** Took effect. The tools that ran in one turn count as one. In `observe` mode also the ones that a control agent then blocked. */
+  applied: number;
+  /** Tool calls that were allowed, and whose tools all gave an error. */
+  failed: number;
+  /** Events `action:blocked`, `action:warned` and `rule:violation`. */
+  violations: number;
+  /** Stimuli published, whoever perceived them. */
+  stimuli: number;
+}
+
 /** Aggregate metrics for the perception/attention/topic layer. */
 export interface PerceptionMetrics {
-  /**
-   * Stimuli visible to the report generator. When
-   * `stimulusMetricsLimitedByRetention` is true this is the retained-window
-   * count, not a full-run total.
-   */
+  /** Stimuli published over the whole run, up to the last finished tick. */
   totalStimuli: number;
   /** Stimuli classified by kind. */
   stimuliByKind: Record<string, number>;
@@ -166,7 +184,7 @@ export interface PerceptionMetrics {
   stimuliByChannel: Record<string, number>;
   /** Number of stimulus ticks retained by the StimulusBus. */
   retainedStimulusTicks: number;
-  /** True when stimulus counts may omit older ticks evicted by retention. */
+  /** False since 1.8: every tick is counted before its stimuli are evicted. */
   stimulusMetricsLimitedByRetention: boolean;
   /** Stimuli received, over all perceivers and the whole run. */
   received?: number | undefined;
@@ -184,14 +202,24 @@ export interface PerceptionMetrics {
   totalTopics: number;
   /** Average number of stimuli per topic. */
   avgStimuliPerTopic: number;
-  /**
-   * Fraction of speech stimuli that were causally linked to a parent
-   * (in-thread responses). 1.0 = perfect causal coherence.
-   */
+  /** Messages spoken by agents: the denominator of the shares below. Reports before 1.8 do not have it. */
+  messages?: number | undefined;
+  /** How many messages refer to a stimulus. */
+  links?: {
+    /** The model named the stimulus. */
+    explicit: number;
+    /** The model named none, and the engine put the strongest percept of the turn. Not a reply. */
+    inferred: number;
+    /** The explicit links to a stimulus that the speaker had received. */
+    verified: number;
+  } | undefined;
+  /** Share of messages with a link, explicit or inferred. It does not say that they are coherent. */
+  referenceRate?: number | undefined;
+  /** @deprecated The old name of `referenceRate`. */
   causalCoherence: number;
   /**
-   * Fraction of speech stimuli that received at least one in-thread reply
-   * within the topic window. 1.0 = nobody is talking to a wall.
+   * Share of messages with at least one reply: a message of another agent with a verified link to
+   * it. Whether the reply is relevant is not judged.
    */
   replyRate: number;
   /** Average number of participants per topic. */
@@ -338,9 +366,11 @@ export interface PolicyShockAnalysis {
   triggerTick: number;
   windowTicks: number;
   description?: string | undefined;
-  pre: ShockWindowStats;
+  /** Null when the trigger is at tick 1: there is no tick before it. */
+  pre: ShockWindowStats | null;
   post: ShockWindowStats;
-  deltas: ShockDeltas;
+  /** Null without `pre`. */
+  deltas: ShockDeltas | null;
   recoveryTicks: number | null;
 }
 

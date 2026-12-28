@@ -68,11 +68,11 @@ export function exportDataset(
       const s = report.shock;
       if (!s) return toCsv([]);
       const rows: CsvRow[] = [
-        { metric: "avgMood", pre: s.pre.avgMood, post: s.post.avgMood, delta: s.deltas.moodChanged ? "changed" : "stable" },
-        { metric: "avgEnergy", pre: s.pre.avgEnergy, post: s.post.avgEnergy, delta: s.deltas.avgEnergy },
-        { metric: "speakRate", pre: s.pre.speakRate, post: s.post.speakRate, delta: s.deltas.speakRate },
-        { metric: "violationRate", pre: s.pre.violationRate, post: s.post.violationRate, delta: s.deltas.violationRate },
-        { metric: "toolCallRate", pre: s.pre.toolCallRate, post: s.post.toolCallRate, delta: s.deltas.toolCallRate },
+        { metric: "avgMood", pre: s.pre?.avgMood ?? "", post: s.post.avgMood, delta: s.deltas ? (s.deltas.moodChanged ? "changed" : "stable") : "" },
+        { metric: "avgEnergy", pre: s.pre?.avgEnergy ?? "", post: s.post.avgEnergy, delta: s.deltas?.avgEnergy ?? "" },
+        { metric: "speakRate", pre: s.pre?.speakRate ?? "", post: s.post.speakRate, delta: s.deltas?.speakRate ?? "" },
+        { metric: "violationRate", pre: s.pre?.violationRate ?? "", post: s.post.violationRate, delta: s.deltas?.violationRate ?? "" },
+        { metric: "toolCallRate", pre: s.pre?.toolCallRate ?? "", post: s.post.toolCallRate, delta: s.deltas?.toolCallRate ?? "" },
         { metric: "recoveryTicks", pre: "", post: "", delta: s.recoveryTicks ?? "" },
       ];
       return toCsv(rows, ["metric", "pre", "post", "delta"]);

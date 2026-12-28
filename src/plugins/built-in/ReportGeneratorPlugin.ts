@@ -1,6 +1,6 @@
 import type { WorldSimPlugin } from "../../types/PluginTypes.js";
 import type { AgentAction, AgentControlEvent, AgentStatus } from "../../types/AgentTypes.js";
-import type { WorldContext, WorldEvent } from "../../types/WorldTypes.js";
+import type { WorldContext } from "../../types/WorldTypes.js";
 import type { RulesContext } from "../../types/RulesTypes.js";
 import type { InterventionRecord } from "../../types/InterventionTypes.js";
 import type { WorldEngine } from "../../engine/WorldEngine.js";
@@ -13,6 +13,7 @@ import type {
   RelationshipEvolution,
   RelationshipSnapshot,
   LlmUsageTotals,
+  PerceptionMetrics,
   SimulationMetrics,
   AgentNode,
 } from "../../types/ReportTypes.js";
@@ -24,6 +25,7 @@ import { analyzeNetwork } from "../../analysis/NetworkAnalyzer.js";
 import { analyzeDialogue } from "../../analysis/DialogueAnalyzer.js";
 import { analyzeShock } from "../../analysis/ShockAnalyzer.js";
 import { analyzeArchetypes } from "../../analysis/ArchetypeAnalyzer.js";
+import { RunTotals } from "../../analysis/RunTotals.js";
 import {
   compareAgentActionsByTimeline,
   compareTimelineMetadata,
@@ -33,7 +35,7 @@ export interface ReportGeneratorOptions {
   engine: WorldEngine;
   /** Maximum timeline entries to keep. Default 500. */
   maxTimelineEntries?: number | undefined;
-  /** Interval in ticks between graph snapshots (default 5). */
+  /** Interval in ticks between graph snapshots (default 5). The start and the end always have one. */
   graphSnapshotEveryTicks?: number | undefined;
   /** Window size (in ticks) used by the shock analyzer. Default 5. */
   shockWindowTicks?: number | undefined;
@@ -78,7 +80,8 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
   const collectors = new Map<string, AgentCollector>();
   let totalEvents = 0;
   const graphSnapshots: GraphSnapshot[] = [];
-  const violationsByTick = new Map<number, number>();
+  let totals = new RunTotals();
+  let lastMeasuredTick = -1;
   let policyTrigger: PolicyTrigger | null = null;
 
   function ensureCollector(agentId: string): AgentCollector {
@@ -129,30 +132,32 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     graphSnapshots.push({ tick, relationships: rels });
   }
 
-  function countViolationsFromEvents(events: WorldEvent[]): number {
-    let count = 0;
-    for (const ev of events) {
-      if (!isViolationEvent(ev.type)) continue;
-      count++;
-      violationsByTick.set(ev.tick, (violationsByTick.get(ev.tick) ?? 0) + 1);
-      const payload = ev.payload as { reason?: string; suggestion?: string } | undefined;
-      addTimeline({
-        tick: ev.tick,
-        type: "rule_violation",
-        agentId: ev.agentId,
-        description: `${ev.agentId ?? "unknown"}: ${ev.type} — ${payload?.reason ?? payload?.suggestion ?? ""}`,
-        data: { eventType: ev.type, ...(payload ?? {}) },
-      });
-    }
-    return count;
+  options.engine.on("event", (event) => {
+    totalEvents++;
+    if (!isViolationEvent(event.type)) return;
+    totals.countViolation(event.tick);
+    const payload = event.payload as { reason?: string; suggestion?: string } | undefined;
+    addTimeline({
+      tick: event.tick,
+      type: "rule_violation",
+      agentId: event.agentId,
+      description: `${event.agentId ?? "unknown"}: ${event.type} — ${payload?.reason ?? payload?.suggestion ?? ""}`,
+      data: { eventType: event.type, ...(payload ?? {}) },
+    });
+  });
+
+  /** Measures the world once for each tick, when everything in it has taken effect. */
+  async function measure(tick: number, withGraph: boolean): Promise<void> {
+    const { engine } = options;
+    await totals.countStimuli(engine.getStimulusBus(), engine.getPerceptionEngine(), engine.getTopicTracker());
+    if (tick > lastMeasuredTick) snapshotAgents(tick);
+    lastMeasuredTick = Math.max(lastMeasuredTick, tick);
+    if (withGraph && graphSnapshots.at(-1)?.tick !== tick) await captureGraphSnapshot(tick);
   }
 
-  function buildReport(ctx: WorldContext, events: WorldEvent[]): SimulationReport {
+  function buildReport(ctx: WorldContext): SimulationReport {
     const stopTime = Date.now();
-    totalEvents = events.length;
-
-    violationsByTick.clear();
-    const ruleViolations = countViolationsFromEvents(events);
+    const violationsByTick = totals.violationsByTick();
 
     const pricing: TokenPriceConfig | undefined = options.engine.getConfig().observability?.pricing;
     const agentReports: AgentReport[] = [];
@@ -244,7 +249,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       totalSpeaks,
       totalObservations,
       totalToolCalls,
-      ruleViolations,
+      ruleViolations: totals.sum("violations"),
       statusChanges,
       totalTokens: llmUsage.inputTokens + llmUsage.outputTokens,
       llmUsage,
@@ -256,11 +261,18 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
         currency,
         incomplete: costs.some((cost) => cost.incomplete),
       },
+      actions: {
+        proposed: totals.sum("proposed"),
+        rejected: totals.sum("rejected"),
+        applied: totals.sum("applied"),
+        failed: totals.sum("failed"),
+      },
+      byTick: totals.byTick(),
       averageMoodByTick,
       averageEnergyByTick,
     };
 
-    const perceptionMetrics = computePerceptionMetrics(options.engine);
+    const perceptionMetrics = computePerceptionMetrics(options.engine, totals);
     if (perceptionMetrics) metrics.perception = perceptionMetrics;
 
     const baseReport: SimulationReport = {
@@ -357,9 +369,9 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       timeline.length = 0;
       allActions.length = 0;
       collectors.clear();
-      totalEvents = 0;
       graphSnapshots.length = 0;
-      violationsByTick.clear();
+      totals = new RunTotals();
+      lastMeasuredTick = -1;
       policyTrigger = null;
 
       const statuses = options.engine.getAgentStatuses();
@@ -368,15 +380,21 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       }
     },
 
-    async onWorldTick(tick: number, _ctx: WorldContext): Promise<void> {
-      snapshotAgents(tick);
-      if (tick === 1 || tick % snapshotInterval === 0) {
-        await captureGraphSnapshot(tick);
-      }
+    async onWorldTick(tick: number): Promise<void> {
+      if (lastMeasuredTick < 0) await measure(tick - 1, true);
+    },
+
+    async afterTick(tick: number): Promise<void> {
+      await measure(tick, tick % snapshotInterval === 0);
+    },
+
+    async onRejected(action: AgentAction): Promise<void> {
+      totals.countRejection(action.tick);
     },
 
     async afterCommit(action: AgentAction): Promise<void> {
       allActions.push(action);
+      totals.countAction(action);
       const c = ensureCollector(action.agentId);
       c.totalActions++;
       const aType = action.actionType as keyof ActionDistribution;
@@ -424,9 +442,9 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       );
     },
 
-    async onWorldStop(ctx: WorldContext, events: WorldEvent[]): Promise<void> {
-      await captureGraphSnapshot(ctx.tickCount);
-      report = buildReport(ctx, events);
+    async onWorldStop(ctx: WorldContext): Promise<void> {
+      await measure(ctx.tickCount, true);
+      report = buildReport(ctx);
     },
   };
 
@@ -436,9 +454,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
     getReport(): SimulationReport | null {
       if (report) return report;
       if (startTime === 0 || collectors.size === 0) return null;
-      const ctx = options.engine.getContext();
-      const events = [...options.engine.getEventLog()];
-      return buildReport(ctx, events);
+      return buildReport(options.engine.getContext());
     },
     /**
      * Records a policy trigger event that downstream analyzers can use to
@@ -575,104 +591,16 @@ function buildAgentNodes(
  * even when no topic was opened, so entity-only/ambient simulations still
  * expose stimulus diagnostics.
  */
-function computePerceptionMetrics(
-  engine: WorldEngine,
-): import("../../types/ReportTypes.js").PerceptionMetrics | undefined {
-  const tracker = engine.getTopicTracker();
-  const perceptionMode = engine.getConfig().interaction?.mode === "perception";
-  const stimulusBus = engine.getStimulusBus();
-  const stimuliByKind: Record<string, number> = {};
-  const stimuliByChannel: Record<string, number> = {};
-  let totalStimuli = 0;
-  const retainedTicks = stimulusBus.getRetainedTicks();
-
-  // Walk retained ticks only. Long runs rotate older ticks out; expose that
-  // limitation explicitly in the returned metrics.
-  for (const t of retainedTicks) {
-    const stimuli = stimulusBus.getForTick(t);
-    for (const s of stimuli) {
-      totalStimuli += 1;
-      stimuliByKind[s.kind] = (stimuliByKind[s.kind] ?? 0) + 1;
-      stimuliByChannel[s.channel] = (stimuliByChannel[s.channel] ?? 0) + 1;
-    }
-  }
-
-  if (!perceptionMode && tracker.size === 0 && totalStimuli === 0) {
-    return undefined;
-  }
-
-  // Topic-derived metrics: causal coherence + reply rate.
-  let speechCount = 0;
-  let causalSpeechCount = 0;
-  let speechWithReply = 0;
-  let totalParticipants = 0;
-  const topicSnapshots: Array<{
-    id: string;
-    stimulusIds: string[];
-    participants: number;
-  }> = [];
-
-  for (const t of retainedTicks) {
-    const stimuli = stimulusBus.getForTick(t);
-    for (const s of stimuli) {
-      if (s.kind !== "speech") continue;
-      speechCount += 1;
-      if (s.causedByStimulusId) causalSpeechCount += 1;
-    }
-  }
-
-  const detailedTopics: Array<{
-    id: string;
-    label?: string;
-    stimuliCount: number;
-    participants: string[];
-  }> = [];
-  for (const topic of tracker.listTopics()) {
-    const tid = topic.id;
-    topicSnapshots.push({
-      id: tid,
-      stimulusIds: [...topic.stimulusIds],
-      participants: topic.participants.size,
-    });
-    detailedTopics.push({
-      id: tid,
-      ...(topic.label ? { label: topic.label } : {}),
-      stimuliCount: topic.stimulusIds.length,
-      participants: [...topic.participants],
-    });
-    totalParticipants += topic.participants.size;
-    if (topic.stimulusIds.length > 1) speechWithReply += 1;
-  }
-
+function computePerceptionMetrics(engine: WorldEngine, totals: RunTotals): PerceptionMetrics | undefined {
+  const perceived = totals.perception();
+  if (engine.getConfig().interaction?.mode !== "perception" && perceived.totalStimuli === 0) return undefined;
   const { received, drops } = engine.getPerceptionEngine().getReceptionStats();
-  const totalTopics = topicSnapshots.length;
-  const totalStimsInTopics = topicSnapshots.reduce(
-    (sum, t) => sum + t.stimulusIds.length,
-    0,
-  );
-  detailedTopics.sort((a, b) => b.stimuliCount - a.stimuliCount);
-
   return {
-    totalStimuli,
-    stimuliByKind,
-    stimuliByChannel,
-    retainedStimulusTicks: retainedTicks.length,
-    stimulusMetricsLimitedByRetention:
-      engine.getContext().tickCount + 1 > stimulusBus.retentionWindowTicks,
+    ...perceived,
+    retainedStimulusTicks: engine.getStimulusBus().getRetainedTicks().length,
+    stimulusMetricsLimitedByRetention: false,
     received,
     dropsByReason: drops,
     missingPositionDrops: (drops.no_location ?? 0) + (drops.no_source_location ?? 0),
-    totalTopics,
-    avgStimuliPerTopic:
-      totalTopics > 0 ? Math.round((totalStimsInTopics / totalTopics) * 100) / 100 : 0,
-    causalCoherence: speechCount > 0 ? round3(causalSpeechCount / speechCount) : 0,
-    replyRate: totalTopics > 0 ? round3(speechWithReply / totalTopics) : 0,
-    avgParticipantsPerTopic:
-      totalTopics > 0 ? Math.round((totalParticipants / totalTopics) * 100) / 100 : 0,
-    ...(detailedTopics.length > 0 ? { topics: detailedTopics } : {}),
   };
-}
-
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
 }

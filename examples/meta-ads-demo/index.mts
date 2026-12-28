@@ -157,7 +157,7 @@ function printReportSummary(data: SimulationReport, elapsedSec: string): void {
     }
   }
 
-  if (data.shock) {
+  if (data.shock?.pre && data.shock.deltas) {
     const { pre, post, deltas } = data.shock;
     console.log(`\n  Shock analysis (trigger tick ${data.shock.triggerTick}):`);
     console.log(`    Speak rate:  ${pre.speakRate.toFixed(3)} → ${post.speakRate.toFixed(3)} (Δ ${deltas.speakRate >= 0 ? "+" : ""}${deltas.speakRate.toFixed(3)})`);

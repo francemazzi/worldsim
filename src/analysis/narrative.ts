@@ -224,7 +224,9 @@ function fallbackArc(report: SimulationReport): NarrativeArc[] {
     return [
       {
         phase: "pre",
-        summary: `Pre-trigger (fino a t=${triggerTick - 1}): mood dominante ${report.shock?.pre.avgMood ?? "n/d"}, energia media ${report.shock?.pre.avgEnergy ?? 0}.`,
+        summary: report.shock?.pre
+          ? `Pre-trigger (fino a t=${triggerTick - 1}): mood dominante ${report.shock.pre.avgMood}, energia media ${report.shock.pre.avgEnergy}.`
+          : "Nessuna misura prima del trigger.",
       },
       {
         phase: "trigger",

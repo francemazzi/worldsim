@@ -74,7 +74,8 @@ if (data) {
     console.log(`  Topics opened:           ${perception.totalTopics}`);
     console.log(`  Avg participants/topic:  ${perception.avgParticipantsPerTopic.toFixed(2)}`);
     console.log(`  Reply rate:              ${(perception.replyRate * 100).toFixed(0)}%`);
-    console.log(`  Causal coherence:        ${(perception.causalCoherence * 100).toFixed(0)}%`);
+    const { explicit, inferred, verified } = perception.links!;
+    console.log(`  Links:                   ${explicit} stated by the model (${verified} verified), ${inferred} inferred`);
   }
   console.log("");
   for (const agent of data.agents) {

@@ -33,6 +33,7 @@ import type { RulesContext } from "../../types/RulesTypes.js";
 import type { FederationBus } from "../../federation/FederationBus.js";
 
 export type TickHandler = (tick: number) => void;
+export type EventHandler = (event: WorldEvent) => void;
 
 export interface WorldEngineRuntime {
   status: WorldStatus;
@@ -54,6 +55,7 @@ export interface WorldEngineRuntime {
   eventLog: CircularBuffer<WorldEvent>;
   pendingAgentConfigs: AgentConfig[];
   tickHandlers: TickHandler[];
+  eventHandlers: EventHandler[];
   /** Status hooks started by host commands, which are synchronous. A tick waits for them. */
   statusHooks: Promise<void>[];
   /** Work that must finish before the first tick. */

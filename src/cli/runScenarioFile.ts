@@ -51,9 +51,9 @@ function beforeAndAfter({ triggerTick, windowTicks, description, pre, post }: Po
     `  Tick ${triggerTick}: ${description ?? "the world changed"}`,
     "",
     row(`Up to ${windowTicks} ticks each side`, "before", "after"),
-    row("Mood", pre.avgMood, post.avgMood),
-    row("Energy", pre.avgEnergy.toFixed(1), post.avgEnergy.toFixed(1)),
-    row("Messages per agent and tick", pre.speakRate.toFixed(2), post.speakRate.toFixed(2)),
-    row("Tools per agent and tick", pre.toolCallRate.toFixed(2), post.toolCallRate.toFixed(2)),
+    row("Mood", pre?.avgMood ?? "-", post.avgMood),
+    row("Energy", pre?.avgEnergy.toFixed(1) ?? "-", post.avgEnergy.toFixed(1)),
+    row("Messages per agent and tick", pre?.speakRate.toFixed(2) ?? "-", post.speakRate.toFixed(2)),
+    row("Tools per agent and tick", pre?.toolCallRate.toFixed(2) ?? "-", post.toolCallRate.toFixed(2)),
   ];
 }

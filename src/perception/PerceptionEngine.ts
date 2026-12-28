@@ -232,6 +232,13 @@ export class PerceptionEngine {
     return (await delivered).map((p) => ({ ...p }));
   }
 
+  /** The agent received the stimulus, and no delivery hook took it away. */
+  async wasDelivered(agentId: string, stim: Stimulus): Promise<boolean> {
+    if (!this.receipts.get(stim)?.received.has(agentId)) return false;
+    const delivered = await this.deliveries.get(stim)?.get(agentId);
+    return delivered === undefined || delivered.length > 0;
+  }
+
   private receive(stim: Stimulus): Reception {
     const received = new Map<string, Percept>();
     const reasons = new Set<PerceptionDropReason>();

@@ -13,6 +13,7 @@ import { InterventionScheduler } from "./internal/InterventionScheduler.js";
 import { TickOrchestrator } from "./internal/TickOrchestrator.js";
 import { WorldLifecycle } from "./internal/WorldLifecycle.js";
 import type {
+  EventHandler,
   TickHandler,
   WorldEngineRuntime,
 } from "./internal/WorldEngineRuntime.js";
@@ -127,6 +128,7 @@ export class WorldEngine {
       eventLog: new CircularBuffer(config.eventLogMaxSize ?? 10_000),
       pendingAgentConfigs: [],
       tickHandlers: [],
+      eventHandlers: [],
       startTasks: [],
       statusHooks: [],
       brainMemory: undefined,
@@ -216,10 +218,12 @@ export class WorldEngine {
     return this;
   }
 
-  on(event: "tick", handler: TickHandler): this {
-    if (event === "tick") {
-      this.runtime.tickHandlers.push(handler);
-    }
+  on(event: "tick", handler: TickHandler): this;
+  /** Every event as it is logged. The log itself keeps only the last `eventLogMaxSize`. */
+  on(event: "event", handler: EventHandler): this;
+  on(event: "tick" | "event", handler: TickHandler | EventHandler): this {
+    if (event === "tick") this.runtime.tickHandlers.push(handler as TickHandler);
+    else if (event === "event") this.runtime.eventHandlers.push(handler as EventHandler);
     return this;
   }
 
@@ -556,13 +560,21 @@ export class WorldEngine {
     payload: unknown,
     metadata?: TimelineMetadata,
   ): void {
-    this.runtime.eventLog.push({
+    const event: WorldEvent = {
       type,
       tick: this.runtime.clock.current(),
       agentId,
       payload,
       timestamp: new Date(),
       metadata: metadata ?? this.runtime.timeline.nextEvent(),
-    });
+    };
+    this.runtime.eventLog.push(event);
+    for (const handler of this.runtime.eventHandlers) {
+      try {
+        handler(event);
+      } catch {
+        // A listener must not change the run.
+      }
+    }
   }
 }

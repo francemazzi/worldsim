@@ -128,7 +128,7 @@ async function runScenario(
       console.log(`  Perception layer:`);
       console.log(`    Total stimuli:        ${p.totalStimuli}`);
       console.log(`    Topics opened:        ${p.totalTopics}`);
-      console.log(`    Causal coherence:     ${(p.causalCoherence * 100).toFixed(1)}%`);
+      console.log(`    Links stated:         ${p.links?.explicit} (${p.links?.verified} verified), ${p.links?.inferred} inferred`);
       console.log(`    Reply rate:           ${(p.replyRate * 100).toFixed(1)}%`);
     }
     if (!options.silent) {

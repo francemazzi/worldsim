@@ -280,10 +280,9 @@ When a `speak` action carries `metadata.topicId`, `metadata.inResponseTo`
 or `metadata.intensity`, the `MessageRouter` propagates them through to
 the resulting `Stimulus`. If the LLM omits topic metadata while replying
 to an attended percept, `PersonAgent` infers `topicId` and
-`inResponseTo` from the dominant percept. `causalCoherence` (in
-`PerceptionMetrics`) is the fraction of speech stimuli that have a
-parent — a high value means agents are answering each other instead of
-talking past one another.
+`inResponseTo` from the dominant percept, and sets
+`metadata.inResponseToInferred`. An inferred link says what the agent was
+attending to, not that it answered: the report counts it apart.
 
 ## Affordances
 
@@ -366,12 +365,23 @@ when debugging silence or off-topic replies.
 ## Reports & narrative
 
 The `ReportGeneratorPlugin` extends `SimulationMetrics` with a
-`perception` block (totals by kind/channel, topic count, `replyRate`,
-`causalCoherence`, average participants per topic). The
-stimulus totals are based on the `StimulusBus` retention window; the
-report includes `retainedStimulusTicks` and
-`stimulusMetricsLimitedByRetention` so downstream readers can distinguish
-full-run topic metrics from retained-window stimulus metrics. The
+`perception` block. Its totals cover the whole run, however many ticks the
+`StimulusBus` keeps:
+
+| Metric | What it counts |
+|--------|----------------|
+| `totalStimuli`, `stimuliByKind`, `stimuliByChannel` | Stimuli published, whoever perceived them |
+| `totalTopics`, `avgStimuliPerTopic`, `avgParticipantsPerTopic` | Topics opened during the run. A topic can be a monologue |
+| `messages` | Messages spoken by agents |
+| `links.explicit` | Messages where the model named the stimulus it responds to |
+| `links.inferred` | Messages where it named none and the engine used the dominant percept |
+| `links.verified` | Explicit links to a stimulus that the speaker had received |
+| `referenceRate` | Share of messages with a link, explicit or inferred |
+| `replyRate` | Share of messages that got a reply: a message of another agent with a verified link to it |
+
+A model that never names what it responds to has a `replyRate` of 0, even if
+its answers fit: read it next to `links`. No metric judges if a reply is
+relevant. `causalCoherence` is the old name of `referenceRate`. The
 `NarrativeAnalyzer` (when enabled) builds a `PerceptionInsights` block
 in the `NarrativeReport` summarising dominant topics, silence ratio and
 critical-need moments — see

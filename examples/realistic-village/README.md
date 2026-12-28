@@ -58,9 +58,10 @@ Optional environment variables:
      current need bars.
 
 2. The console summary at the end prints:
-   - `replyRate`: how many speech stimuli got an in-thread reply,
-   - `causalCoherence`: how many speeches were causally linked to a
-     parent (high = real conversations, low = parallel monologues),
+   - `replyRate`: the share of messages that another agent answered, by
+     naming a message it had heard,
+   - `links`: how many messages refer to something, stated by the model or
+     inferred by the engine,
    - per-agent action breakdown including the new `perceive` bucket.
 
 ## Compare with legacy mode
@@ -74,5 +75,5 @@ legacy mode and compare:
 npm run eval:compare-perception
 ```
 
-You should see fewer total speaks but a higher `causalCoherence` in
-perception mode — agents are quieter but on-topic.
+Compare the messages and the stated links of the two runs. One run says
+little: repeat it before drawing conclusions.

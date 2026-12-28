@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- The report counts proposed, rejected, applied and failed actions apart, in total and for each
+  tick (`metrics.actions`, `metrics.byTick`), and splits the links between messages into stated
+  by the model, inferred by the engine and verified (`metrics.perception.links`)
+  ([#52](https://github.com/francemazzi/worldsim/issues/52)).
+- Plugin hook `afterTick`, when everything in a tick has taken effect, and
+  `engine.on("event", ...)` for each logged event
+  ([#52](https://github.com/francemazzi/worldsim/issues/52)).
 - `compileScenario()` and `compileScenarioFile()` check a scenario and return a plan, and
   `createScenario()` runs it. `npx worldsim run <scenario.json>` runs a file, with `--headless`
   and `--live-data` ([#43](https://github.com/francemazzi/worldsim/issues/43)).
@@ -43,6 +50,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- `metrics.perception.replyRate` is the share of messages answered by another agent that had
+  heard them. It used to count topics with two messages, monologues included. `causalCoherence`
+  is deprecated and now called `referenceRate`
+  ([#52](https://github.com/francemazzi/worldsim/issues/52)).
+- Moods and energy in the report are those at the end of each tick, with tick 0 for the start.
+  `shock.pre` and `shock.deltas` are `null` when nothing comes before the trigger
+  ([#52](https://github.com/francemazzi/worldsim/issues/52)).
 - `npx worldsim demo` lasts 6 ticks, announces the rationing at tick 4, uses recorded weather
   and prints a before and after ([#43](https://github.com/francemazzi/worldsim/issues/43)).
 - An external call that fails or times out, MCP included, is reported to the agent as
@@ -74,6 +88,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- The totals of the report no longer lose what the event log and the stimulus window had
+  dropped, and partial reports no longer repeat violations in the timeline
+  ([#52](https://github.com/francemazzi/worldsim/issues/52)).
 - The CLI, Studio, the evaluation and the examples run a scenario file in the same way. Before,
   each handled rules, relationships and plugins differently
   ([#43](https://github.com/francemazzi/worldsim/issues/43)).

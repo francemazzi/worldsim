@@ -227,6 +227,7 @@ export class TickOrchestrator {
 
     await this.controlEventApplier.apply(tick);
     await this.settleStatusHooks();
+    await this.runtime.pluginRegistry.runHook("afterTick", tick, this.runtime.context);
   }
 
   async settleStatusHooks(): Promise<void> {

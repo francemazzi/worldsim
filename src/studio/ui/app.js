@@ -1637,11 +1637,11 @@
       return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">Nessun policy trigger registrato. Chiama recordPolicyTrigger(tick, desc) per attivare questa analisi.</div></div>`;
     }
     const rows = [
-      { label: "Mood dominante", pre: s.pre.avgMood, post: s.post.avgMood, delta: s.deltas.moodChanged ? "cambiato" : "stabile" },
-      { label: "Energia media", pre: s.pre.avgEnergy.toFixed(2), post: s.post.avgEnergy.toFixed(2), delta: formatDelta(s.deltas.avgEnergy) },
-      { label: "Speak rate (/tick/agente)", pre: s.pre.speakRate.toFixed(3), post: s.post.speakRate.toFixed(3), delta: formatDelta(s.deltas.speakRate) },
-      { label: "Violation rate (/tick)", pre: s.pre.violationRate.toFixed(3), post: s.post.violationRate.toFixed(3), delta: formatDelta(s.deltas.violationRate) },
-      { label: "Tool call rate (/tick/agente)", pre: s.pre.toolCallRate.toFixed(3), post: s.post.toolCallRate.toFixed(3), delta: formatDelta(s.deltas.toolCallRate) },
+      { label: "Mood dominante", pre: (s.pre ? s.pre.avgMood : "—"), post: s.post.avgMood, delta: !s.deltas ? "—" : s.deltas.moodChanged ? "cambiato" : "stabile" },
+      { label: "Energia media", pre: s.pre ? s.pre.avgEnergy.toFixed(2) : "—", post: s.post.avgEnergy.toFixed(2), delta: s.deltas ? formatDelta(s.deltas.avgEnergy) : "—" },
+      { label: "Speak rate (/tick/agente)", pre: s.pre ? s.pre.speakRate.toFixed(3) : "—", post: s.post.speakRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.speakRate) : "—" },
+      { label: "Violation rate (/tick)", pre: s.pre ? s.pre.violationRate.toFixed(3) : "—", post: s.post.violationRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.violationRate) : "—" },
+      { label: "Tool call rate (/tick/agente)", pre: s.pre ? s.pre.toolCallRate.toFixed(3) : "—", post: s.post.toolCallRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.toolCallRate) : "—" },
     ];
     return `
       <div class="stats-row">
