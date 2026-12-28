@@ -38,6 +38,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Token budgets reserve an estimate before each request, also inside a tool loop, so a turn
+  cannot exceed them. `policy: "degrade"` reduces the context from 80% of a limit, where it
+  used to skip ticks. An agent paused at the hour limit resumes when the hour renews
+  ([#32](https://github.com/francemazzi/worldsim/issues/32)).
 - Token counts, budgets and costs no longer include answers from the response cache. Costs
   price output as output, include the calls of the world itself, and say when they are
   incomplete ([#31](https://github.com/francemazzi/worldsim/issues/31)).

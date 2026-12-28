@@ -22,8 +22,17 @@ export interface TokenBudget {
   perHour?: number | undefined;
   /** Max tokens over agent lifetime. */
   lifetime?: number | undefined;
-  /** What to do when budget is exceeded. Default "pause". */
+  /**
+   * What happens at the hour and lifetime limits. No request is ever sent beyond a limit.
+   * - `pause` (default): the agent is paused, and resumes when the hour renews.
+   * - `degrade`: from `degradeAt` on it thinks with less context, and at the limit it waits.
+   * - `stop`: the agent leaves the world.
+   *
+   * At the tick limit the agent always just ends its turn.
+   */
   policy?: "pause" | "degrade" | "stop" | undefined;
+  /** Fraction of a limit from which the `degrade` policy applies. Default: 0.8. */
+  degradeAt?: number | undefined;
 }
 
 /** What the provider answered with one model, without the response cache. */

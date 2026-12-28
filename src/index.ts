@@ -268,8 +268,8 @@ export type {
 
 // ─── Advanced: Scheduling & Scalability ─────────────────────────────
 export { ActivityScheduler } from "./scheduling/ActivityScheduler.js";
-export { TokenBudgetTracker } from "./scheduling/TokenBudgetTracker.js";
-export type { TokenBudgetResult } from "./scheduling/TokenBudgetTracker.js";
+export { TokenBudgetTracker, TokenBudgetExceededError } from "./scheduling/TokenBudgetTracker.js";
+export type { TokenBudgetResult, TokenReservation } from "./scheduling/TokenBudgetTracker.js";
 export { BatchExecutor } from "./engine/BatchExecutor.js";
 export { CircularBuffer } from "./engine/CircularBuffer.js";
 export { LocationIndex } from "./location/LocationIndex.js";

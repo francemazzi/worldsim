@@ -117,9 +117,10 @@ export class LLMAdapterPool {
     return rawAdapter;
   }
 
-  /** The model an agent uses when a call does not choose another. */
-  getModel(agentConfig: AgentConfig): string {
-    return this.resolveConfig(agentConfig).model;
+  /** What an agent uses when a call does not choose otherwise. */
+  getDefaults(agentConfig: AgentConfig): Pick<LLMConfig, "model" | "maxTokens"> {
+    const { model, maxTokens } = this.resolveConfig(agentConfig);
+    return { model, maxTokens };
   }
 
   /**

@@ -60,6 +60,7 @@ export class TickOrchestrator {
 
     // Reset per-tick token counters
     this.runtime.tokenBudgetTracker.resetAllTicks(tick);
+    for (const agent of this.runtime.agentRegistry.list()) agent.resumeAfterRenewal(tick);
 
     // Cleanup stale conversations
     this.runtime.conversationManager.tickCleanup(tick);

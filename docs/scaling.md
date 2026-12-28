@@ -118,12 +118,16 @@ engine.addAgent({
 });
 ```
 
-Policies:
-- **`pause`** — pauses the agent; it can be resumed later.
-- **`stop`** — permanently stops the agent.
-- **`degrade`** — keeps the agent running but reduces `maxTokens` in LLM calls.
+No request is sent beyond a limit. Before each one, also inside a tool loop, the engine sets aside an estimate of its tokens and corrects it with the usage the provider reports. If less than a full answer fits, it asks for a shorter one. If nothing fits, the turn ends, the log has `budget:exhausted` and private messages stay unread.
 
-Token tracking is done transparently by `TrackingLLMAdapter`, which wraps each agent's LLM adapter.
+At the tick limit the agent just ends its turn. At the hour and lifetime limits the policy decides:
+- **`pause`** — pauses the agent. It resumes by itself when the hour renews, unless someone else has paused it. After the lifetime limit it stays paused.
+- **`stop`** — permanently stops the agent.
+- **`degrade`** — from `degradeAt` on (80% of a limit by default) the agent acts with fewer memories and no semantic recall. At the limit it makes no request until the limit renews.
+
+**How exact it is.** The estimate counts one token for every 4 characters of the prompt, and `llm.maxTokens` for the answer. One request can exceed the limit when the prompt has more tokens than that, as happens with some languages and with code, or when `maxTokens` is not set and the answer is longer than 4,096 tokens. Set `maxTokens`, and keep a margin. If the provider reports no usage, the estimate counts against the budget.
+
+`TrackingLLMAdapter`, which wraps the adapter of each agent, does all this.
 
 ---
 
@@ -293,7 +297,7 @@ The engine maintains a circular buffer event log (default 10,000 entries, config
 const events = engine.getEventLog();
 ```
 
-Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:undecided` (a control agent gave no usable verdict), `action:executed`, `intervention:applied`, `intervention:failed`, `action:invalid` (the model response was not a valid action, with the reason), `action:repaired` (valid after asking again, see `responseRepairAttempts`), `memory:write-failed` (an action was not saved in the memory or persistence store), `memory:projection-failed` (it was saved, but semantic search cannot find it), `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`) and `world:failed` (an error ended the run).
+Events include: `agent:error`, `agent:paused`, `agent:resumed`, `agent:stopped`, `action:blocked`, `action:warned`, `action:undecided` (a control agent gave no usable verdict), `action:executed`, `intervention:applied`, `intervention:failed`, `action:invalid` (the model response was not a valid action, with the reason), `action:repaired` (valid after asking again, see `responseRepairAttempts`), `memory:write-failed` (an action was not saved in the memory or persistence store), `memory:projection-failed` (it was saved, but semantic search cannot find it), `budget:exhausted` (a request did not fit in the token budget, so it was not sent), `message:expired` (a private message nobody read, see `messageRouting.privateMessageTtlTicks`) and `world:failed` (an error ended the run).
 
 ### Plugin hooks for metrics
 

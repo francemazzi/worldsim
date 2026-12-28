@@ -32,7 +32,8 @@ import type { NeedsTracker } from "../needs/NeedsTracker.js";
 import type { AffordanceResolver } from "../entities/AffordanceResolver.js";
 import type { MessageBus } from "../messaging/MessageBus.js";
 import { isPrivateMessage, type Message } from "../messaging/Message.js";
-import type { LLMAdapter } from "../llm/LLMAdapter.js";
+import type { LLMAdapter, LLMResponse } from "../llm/LLMAdapter.js";
+import { TokenBudgetExceededError } from "../scheduling/TokenBudgetTracker.js";
 import type { AgentConfig, AgentAction, AgentMessage, AgentInternalState } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
 import type { RulesContext } from "../types/RulesTypes.js";
@@ -156,11 +157,6 @@ export class PersonAgent extends BaseAgent {
       return committed;
     }
 
-    // Reset per-tick token counter
-    if (this.tokenBudgetTracker) {
-      this.tokenBudgetTracker.resetTick(this.id, ctx.tickCount);
-    }
-
     const tickContext = await this.gatherTickContext(ctx.worldId);
     const actions: AgentAction[] = [];
     let toldAboutRejections = false;
@@ -184,13 +180,15 @@ export class PersonAgent extends BaseAgent {
       }
 
       const incomingMessages = this.bus.getMessages(this.id, ctx.tickCount);
-      const turn = await this.singleIteration(
-        ctx,
-        rules,
-        incomingMessages,
-        i,
-        tickContext,
-      );
+      let turn: Turn;
+      try {
+        turn = await this.singleIteration(ctx, rules, incomingMessages, i, tickContext);
+      } catch (error) {
+        if (!(error instanceof TokenBudgetExceededError)) throw error;
+        // Private messages stay unread, for when it can think again.
+        this.logDiagnostic?.("budget:exhausted", { reason: error.message });
+        break;
+      }
       toldAboutRejections = true;
       this.bus.markRead(this.id, incomingMessages);
       actions.push(...await this.commit(turn, incomingMessages, i, ctx));
@@ -769,7 +767,15 @@ REGOLE DI RISPOSTA:
         role: "user",
         content: `La tua risposta non e valida: ${reason}. Rispondi di nuovo SOLO con l'oggetto JSON richiesto.`,
       });
-      const retry = await this.llm.chat(messages);
+      let retry: LLMResponse;
+      try {
+        retry = await this.llm.chat(messages);
+      } catch (error) {
+        if (!(error instanceof TokenBudgetExceededError)) throw error;
+        reason = `${reason}. ${error.message}`;
+        repairAttempts--;
+        break;
+      }
       const parsed = parseAgentAction(retry.content);
       if (parsed.valid) {
         this.logDiagnostic?.("action:repaired", {

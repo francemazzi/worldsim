@@ -22,6 +22,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Messages and stimulus payloads are immutable once published.** Changing one in place throws a `TypeError`, because every recipient reads the same record. Return a copy from the plugin hook instead.
 - **`stop()` and `pause()` wait for the current tick**, and a world that has ended cannot start again: `start()` rejects. The end of `maxTicks` and an error now also close MCP and federation connections. Calling `stop()` afterwards does nothing, so `onWorldStop` no longer runs twice.
 - **Tokens are counted once.** An answer from the response cache no longer uses tokens, so with `enableResponseCache` budgets last longer. `metrics.totalTokens` and `metrics.estimatedCost` now include the calls of the world itself, and output tokens use `outputPer1k`: the same run can report a different cost.
+- **Token budgets hold before the request.** A request that does not fit in what is left is not sent. A budget smaller than one prompt of the agent now means that it never thinks: look for `budget:exhausted` in the log. An agent paused at the hour limit resumes when the hour renews, and `policy: "degrade"` starts at 80% of a limit (`degradeAt`) instead of skipping ticks beyond it.
 - **Agents without a position are reported.** In perception mode the engine warns at start about agents that cannot hear or see because they have no `profile.location`. The report counts what they missed in `metrics.perception.missingPositionDrops`.
 
 ## Planned for 2.0

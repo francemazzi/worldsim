@@ -60,7 +60,7 @@ function patchEngine(engine: WorldEngine, llm: TrackingLLMAdapter): void {
   engine.runtime.llmPool = {
     getAdapter: () => llm,
     getWorldAdapter: () => llm,
-    getModel: () => "test",
+    getDefaults: () => ({ model: "test" }),
     clear: () => {},
     setTick: () => {},
   };

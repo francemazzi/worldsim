@@ -88,6 +88,7 @@ export class ResponseCache implements LLMAdapter {
       hash.update(msg.content);
     }
     if (options?.model) hash.update(options.model);
+    if (options?.maxTokens != null) hash.update(`max:${options.maxTokens}`);
     if (options?.temperature != null) hash.update(String(options.temperature));
     return hash.digest("hex");
   }

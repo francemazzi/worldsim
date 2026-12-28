@@ -43,7 +43,7 @@ export class WorldBootstrapper {
       this.runtime.llmPool.getWorldAdapter(),
       WORLD_USAGE_ID,
       this.runtime.tokenBudgetTracker,
-      this.runtime.config.llm.model,
+      { model: this.runtime.config.llm.model },
     );
     const rulesLoader = new RulesLoader(worldLlm);
     this.runtime.rulesContext = this.runtime.config.rulesPath
@@ -96,7 +96,7 @@ export class WorldBootstrapper {
         rawLlm,
         agentConfig.id,
         this.runtime.tokenBudgetTracker,
-        this.runtime.llmPool.getModel(agentConfig),
+        { ...this.runtime.llmPool.getDefaults(agentConfig), budget: agentConfig.tokenBudget },
       );
 
       const interaction = this.runtime.config.interaction;
