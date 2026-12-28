@@ -225,6 +225,8 @@
     for (const agent of state.agents) {
       if (data.statuses[agent.id]) agent.status = data.statuses[agent.id];
     }
+    // The snapshot can come before the agents of a world that is starting.
+    if (data.totalAgents !== state.agents.length) loadAgents();
     addEvents(data.events.filter(matchesFilters));
     if (ticked && state.page === "perception" && !state.perception.loading) loadPerception();
     render();
