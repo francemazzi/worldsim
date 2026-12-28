@@ -136,7 +136,7 @@ engine.addAgent({
     sleepCycle: {
       activeFrom: 6,            // Start of active period within cycle
       activeTo: 22,             // End of active period
-      period: 24,               // Cycle length in ticks
+      period: 24,               // Cycle length, in ticks of one minute
     },
     cooldownTicks: 3,           // Minimum ticks between activations
     actionsPerHour: 10,         // Max actions per simulated hour

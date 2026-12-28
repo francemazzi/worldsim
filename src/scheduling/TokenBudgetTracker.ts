@@ -72,6 +72,9 @@ export class TokenBudgetTracker {
   private usage: Map<string, TokenUsage> = new Map();
   private spending: Map<string, Spending> = new Map();
 
+  /** @param tickMinutes How many minutes pass in the world during a tick. */
+  constructor(private readonly tickMinutes = 1) {}
+
   /**
    * Records one request of an agent. A cached answer uses no tokens. Without
    * `tokens` the usage is counted as unknown.
@@ -215,7 +218,7 @@ export class TokenBudgetTracker {
   /**
    * Resets all counters for all agents at tick boundary.
    */
-  resetAllTicks(currentTick: number, hourPeriod: number = 60): void {
+  resetAllTicks(currentTick: number, hourPeriod: number = 60 / this.tickMinutes): void {
     for (const [agentId, usage] of this.usage) {
       this.resetTick(agentId, currentTick);
       if (currentTick - usage.lastHourResetTick >= hourPeriod) this.resetHour(agentId, currentTick);

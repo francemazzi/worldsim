@@ -95,6 +95,8 @@ export interface PersistenceStore {
     opts?: {
       since?: Date;
       before?: Date;
+      /** Only memories of ticks before this one, which can be fractional. */
+      beforeTick?: number;
       types?: MemoryEntry["type"][];
       limit?: number;
       offset?: number;

@@ -14,6 +14,9 @@ import type {
  * agent eats. The tracker stays neutral about the *world model*.
  */
 export class NeedsTracker {
+  /** @param tickMinutes How many minutes pass in the world during a tick. */
+  constructor(private readonly tickMinutes = 1) {}
+
   private readonly state: Map<string, NeedsState> = new Map();
   /** Accumulated regeneration to apply at the next tick. */
   private readonly pendingRegen: Map<string, Map<string, number>> = new Map();
@@ -97,7 +100,7 @@ export class NeedsTracker {
     for (const need of ns.needs) {
       const decay = need.decayPerTick ?? 0;
       const regenRate = need.regenPerTick ?? 0;
-      need.value = clamp01(need.value + decay - regenRate);
+      need.value = clamp01(need.value + (decay - regenRate) * this.tickMinutes);
     }
 
     return ns;

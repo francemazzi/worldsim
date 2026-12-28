@@ -78,7 +78,7 @@ export class WorldEngine {
     const topicTracker = new TopicTracker({
       windowTicks: interaction?.topicWindowTicks ?? 5,
     });
-    const needsTracker = new NeedsTracker();
+    const needsTracker = new NeedsTracker(config.tickMinutes);
     const affordanceResolver = new AffordanceResolver({ entityRegistry });
     if (interaction?.requirePerception && !perceptionEnabled) {
       throw new Error(
@@ -101,6 +101,11 @@ export class WorldEngine {
     if (external === "replay" && !(ledger && config.worldId)) {
       throw new Error('WorldConfig.tools.external "replay" needs the tools.ledger and the worldId of the recorded run.');
     }
+    const { tickMinutes = 1 } = config;
+    if (!(tickMinutes > 0 && Number.isFinite(tickMinutes))) {
+      throw new Error(`WorldConfig.tickMinutes is ${tickMinutes}: use a number of minutes greater than 0.`);
+    }
+    const messageTtl = config.messageRouting?.privateMessageTtlTicks;
     this.runtime = {
       status: "idle",
       pluginsStarted: false,
@@ -108,7 +113,7 @@ export class WorldEngine {
       context: createWorldContext(worldId),
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline, {
-        privateMessageTtlTicks: config.messageRouting?.privateMessageTtlTicks,
+        privateMessageTtlTicks: messageTtl && Math.max(1, Math.ceil(messageTtl / tickMinutes)),
         // No content: the log is wider than the audience of a private message.
         onPrivateMessageExpired: ({ id, from, to, type }) =>
           this.logEvent("message:expired", to, { messageId: id, from, type }),
@@ -135,9 +140,9 @@ export class WorldEngine {
       statusHooks: [],
       brainMemory: undefined,
       batchExecutor: new BatchExecutor(config.maxConcurrentAgents),
-      activityScheduler: new ActivityScheduler(),
-      tokenBudgetTracker: new TokenBudgetTracker(),
-      neighborhoodManager: new NeighborhoodManager(),
+      activityScheduler: new ActivityScheduler(tickMinutes),
+      tokenBudgetTracker: new TokenBudgetTracker(tickMinutes),
+      neighborhoodManager: new NeighborhoodManager(tickMinutes),
       conversationManager: new ConversationManager(),
       locationIndex,
       mcpClientManager: new McpClientManager(),
@@ -217,6 +222,14 @@ export class WorldEngine {
 
   addAgent(config: AgentConfig): this {
     this.runtime.pendingAgentConfigs.push(config);
+    const { sleepCycle } = config.schedule ?? {};
+    const { tickMinutes } = this.runtime.config;
+    if (sleepCycle && tickMinutes && sleepCycle.period <= tickMinutes) {
+      console.warn(
+        `[WorldEngine] Agent "${config.id}": the sleepCycle of ${sleepCycle.period} minutes is not longer than a tick `
+        + `(${tickMinutes} minutes). With tickMinutes, write it in minutes: a day is 1440.`,
+      );
+    }
     return this;
   }
 
@@ -431,9 +444,12 @@ export class WorldEngine {
   async consolidate(): Promise<ConsolidationResult[]> {
     if (!this.runtime.brainMemory) return [];
     const results: ConsolidationResult[] = [];
-    const worldId = this.runtime.context.worldId;
+    const { worldId, tickCount: tick } = this.runtime.context;
+    const { tickMinutes } = this.runtime.config;
     for (const agent of this.runtime.agentRegistry.list()) {
-      const result = await this.runtime.brainMemory.consolidate(agent.id, worldId);
+      const result = await this.runtime.brainMemory.consolidate(
+        agent.id, worldId, tickMinutes ? { tick, tickMinutes } : undefined,
+      );
       results.push(result);
     }
     return results;

@@ -152,6 +152,7 @@ export class PgPersistenceStore implements PersistenceStore {
     opts?: {
       since?: Date;
       before?: Date;
+      beforeTick?: number;
       types?: MemoryEntry["type"][];
       limit?: number;
       offset?: number;
@@ -167,6 +168,9 @@ export class PgPersistenceStore implements PersistenceStore {
     }
     if (opts?.before) {
       conditions.push(this.orm.lt(this.schema.memoryEntries.timestamp, opts.before));
+    }
+    if (opts?.beforeTick !== undefined) {
+      conditions.push(this.orm.lt(this.schema.memoryEntries.tick, Math.ceil(opts.beforeTick)));
     }
     if (opts?.types && opts.types.length > 0) {
       conditions.push(this.orm.inArray(this.schema.memoryEntries.type, opts.types));

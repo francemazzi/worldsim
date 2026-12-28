@@ -56,6 +56,7 @@ export class InMemoryPersistenceStore implements PersistenceStore {
     opts?: {
       since?: Date;
       before?: Date;
+      beforeTick?: number;
       types?: MemoryEntry["type"][];
       limit?: number;
       offset?: number;
@@ -68,6 +69,7 @@ export class InMemoryPersistenceStore implements PersistenceStore {
     if (opts?.types && opts.types.length > 0) {
       results = results.filter((e) => opts.types!.includes(e.type));
     }
+    if (opts?.beforeTick !== undefined) results = results.filter((e) => e.tick < opts.beforeTick!);
     if (opts?.since) {
       const since = opts.since.getTime();
       results = results.filter((e) => e.timestamp.getTime() >= since);

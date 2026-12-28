@@ -135,8 +135,8 @@ function effectOfVerb(verb: string): { needId: string; amount: number } | undefi
   return Object.hasOwn(AFFORDANCE_SATISFY, known) ? AFFORDANCE_SATISFY[known] : undefined;
 }
 
-/** Fatigue recovered per tick while asleep, on top of the need's own rates. */
-const SLEEP_RECOVERY_PER_TICK = 0.02;
+/** Fatigue recovered in a minute of the world while asleep, on top of the need's own rates. */
+const SLEEP_RECOVERY_PER_MINUTE = 0.02;
 
 /** Rules that match structured affordance verbs and tool side-effects. */
 export function structuredNeedsSatisfyRules(): NeedsSatisfyRule[] {
@@ -268,10 +268,11 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
     if (!this.activityScheduler?.isAsleep(ctx.tickCount, schedule)) return needs;
 
     // The tracker has already applied this tick's decay and regeneration.
+    const recovery = SLEEP_RECOVERY_PER_MINUTE * this.activityScheduler.tickMinutes;
     return {
       needs: needs.needs.map((n) => (
         n.id === "fatigue"
-          ? { ...n, value: Math.max(0, n.value - SLEEP_RECOVERY_PER_TICK) }
+          ? { ...n, value: Math.max(0, n.value - recovery) }
           : { ...n }
       )),
     };

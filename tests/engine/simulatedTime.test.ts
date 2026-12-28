@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
+import { InMemoryGraphStore } from "../../src/stores/InMemoryGraphStore.js";
+import { NeighborhoodManager } from "../../src/graph/NeighborhoodManager.js";
+import type { LLMAdapter } from "../../src/llm/LLMAdapter.js";
+import { TokenBudgetTracker } from "../../src/scheduling/TokenBudgetTracker.js";
 import type { AgentConfig } from "../../src/types/AgentTypes.js";
 import type { ActivitySchedule } from "../../src/types/ScheduleTypes.js";
 import type { WorldConfig } from "../../src/types/WorldTypes.js";
@@ -120,5 +124,94 @@ describe("sleep", () => {
       expect(calls).toEqual({});
       expect(fatigue("a")).toBeCloseTo(tired - TICKS * 0.02);
     }
+  });
+});
+
+describe("tickMinutes", () => {
+  const long = { tickMinutes: 10, maxTicks: 3 };
+  const short = { maxTicks: 30 };
+
+  it("gives the same needs in three ticks of ten minutes and in thirty of one", async () => {
+    const slow = { needs: { needs: [
+      { id: "thirst", value: 0.1, decayPerTick: 0.012 },
+      { id: "fatigue", value: 0.9, decayPerTick: 0.004, regenPerTick: 0.001 },
+    ] } };
+    // Asleep for the first 20 minutes of the day.
+    const schedule = { sleepCycle: { activeFrom: 21, activeTo: 1440, period: 1440 } };
+    const agents = () => [person("awake", slow), person("sleeper", { ...slow, schedule })];
+    const [many, few] = await Promise.all([run(agents(), { world: short }), run(agents(), { world: long })]);
+    for (const id of ["awake", "sleeper"]) {
+      expect(few.thirst(id)).toBeCloseTo(many.thirst(id));
+      expect(few.fatigue(id)).toBeCloseTo(many.fatigue(id));
+    }
+    expect(few.fatigue("sleeper")).toBeLessThan(few.fatigue("awake"));
+  });
+
+  it("renews an hourly quota after six ticks of ten minutes, and at every tick of two hours", async () => {
+    const agent = () => [person("a", { schedule: { actionsPerHour: 1 } })];
+    expect((await run(agent(), { world: { tickMinutes: 10, maxTicks: 13 } })).calls).toEqual({ a: 3 });
+    expect((await run(agent(), { world: { tickMinutes: 120, maxTicks: 4 } })).calls).toEqual({ a: 4 });
+  });
+
+  it("counts a cooldown in minutes", async () => {
+    const agent = () => [person("a", { schedule: { cooldownTicks: 30 } })];
+    expect((await run(agent(), { world: { tickMinutes: 10, maxTicks: 7 } })).calls).toEqual({ a: 3 });
+  });
+
+  it("renews hourly token budgets", () => {
+    const tracker = new TokenBudgetTracker(20);
+    tracker.record("a", { inputTokens: 5, outputTokens: 5 });
+    tracker.resetAllTicks(2);
+    expect(tracker.getUsage("a")!.hourTokens).toBe(10);
+    tracker.resetAllTicks(3);
+    expect(tracker.getUsage("a")!.hourTokens).toBe(0);
+  });
+
+  it("weakens relationships by the minutes that have passed", async () => {
+    const strengthAfter = async (tickMinutes: number, tick: number) => {
+      const store = new InMemoryGraphStore();
+      await store.addRelationship({ from: "a", to: "b", type: "knows", strength: 0.9, since: 0 });
+      await new NeighborhoodManager(tickMinutes).decayRelationships("a", tick, store);
+      return (await store.getRelationships({ agentId: "a" }))[0]!.strength;
+    };
+    expect(await strengthAfter(10, 3)).toBeCloseTo(await strengthAfter(1, 30));
+    expect(await strengthAfter(10, 3)).toBeLessThan(0.9);
+  });
+
+  it("never expires a private message before the recipient could read it", async () => {
+    const read: string[] = [];
+    const engine = new WorldEngine({
+      worldId: "time", maxTicks: 3, tickMinutes: 60, messageRouting: { privateMessageTtlTicks: 5 },
+      llm: { baseURL: "http://unused.test", apiKey: "test", model: "world" },
+      adapterFactory: () => {
+        const chat: LLMAdapter["chat"] = async (messages) => {
+          read.push(messages.map(({ content }) => content).join());
+          return { content: JSON.stringify({ actionType: "observe" }) };
+        };
+        return { chat, chatWithTools: (messages) => chat(messages) };
+      },
+    });
+    engine.addAgent(person("a"));
+    engine.use({
+      name: "sms", version: "1",
+      async onWorldTick(tick) {
+        if (tick !== 1) return;
+        engine.getMessageBus().publish({
+          id: "sms", from: "b", to: "a", type: "speak", content: "Meet me at noon", tick, metadata: { channel: "direct" },
+        });
+      },
+    });
+    await engine.start();
+    expect(read.filter((prompt) => prompt.includes("Meet me at noon"))).toHaveLength(1);
+  });
+
+  it.each([0, -1, Number.NaN, Infinity])("refuses %s", (tickMinutes) => {
+    expect(() => new WorldEngine({ tickMinutes, llm: { baseURL: "http://unused.test", apiKey: "test", model: "m" } }))
+      .toThrow("tickMinutes");
+  });
+
+  it("warns about a day that fits in a tick", async () => {
+    await run([person("a", { schedule: { sleepCycle: { activeFrom: 6, activeTo: 22, period: 24 } } })], { world: { tickMinutes: 60, maxTicks: 1 } });
+    expect(vi.mocked(console.warn).mock.calls.flat().join()).toContain("a day is 1440");
   });
 });

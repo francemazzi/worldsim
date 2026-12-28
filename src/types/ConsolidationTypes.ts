@@ -1,4 +1,11 @@
+/** The present in the world, to measure how old a memory is. */
+export interface SimulatedNow {
+  tick: number;
+  tickMinutes: number;
+}
+
 export interface ConsolidationConfig {
+  /** Days on the computer's clock, or days of the world when `tickMinutes` is set. */
   retentionDays: number;
   importanceThreshold: number;
   batchSize: number;

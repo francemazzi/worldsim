@@ -392,7 +392,7 @@ the first one that satisfies a need wins:
 
 A custom rule that calls `satisfy(needId, 0)` switches the built-in effect off
 for the actions it matches. During the sleep hours of `schedule.sleepCycle`,
-fatigue also drops by 0.02 per tick. An agent that is inactive for another
+fatigue also drops by 0.02 per tick of one minute. An agent that is inactive for another
 reason, such as its quota or a cooldown, is awake and does not recover.
 
 You can replace the defaults with your own:

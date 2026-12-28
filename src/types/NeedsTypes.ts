@@ -9,8 +9,8 @@
  *   - `0` = perfectly satisfied / dormant
  *   - `1` = critical / unbearable
  *
- * Decay/regen is per-tick. Use `tickIntervalMs` on the world to map
- * "ticks" to wall-clock pacing if needed.
+ * Rates are for a tick of one minute, the default. With `tickMinutes` on the
+ * world they stay the change in a minute, and a longer tick applies more of it.
  */
 export interface Need {
   id: string;
@@ -19,7 +19,7 @@ export interface Need {
   /** Current intensity in [0, 1]. */
   value: number;
   /**
-   * Increment per tick when no satisfier is acting. E.g. hunger grows by
+   * Increment per tick of one minute when no satisfier is acting. E.g. hunger grows by
    * `0.02` each tick.
    */
   decayPerTick?: number | undefined;

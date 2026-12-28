@@ -33,8 +33,8 @@ export interface MessageRoutingConfig {
    */
   unroutablePolicy?: UnroutableMessagePolicy | undefined;
   /**
-   * How many ticks an SMS, a call line or a direct message waits for its
-   * recipient. After that it is dropped and logged as `message:expired`.
+   * How many ticks of one minute an SMS, a call line or a direct message waits
+   * for its recipient. With longer ticks (`tickMinutes`) it waits at least one. After that it is dropped and logged as `message:expired`.
    * Default: it waits until it is read.
    */
   privateMessageTtlTicks?: number | undefined;
@@ -43,7 +43,15 @@ export interface MessageRoutingConfig {
 export interface WorldConfig {
   worldId?: string | undefined;
   maxTicks?: number | undefined;
+  /** Real time to wait between two ticks. It changes nothing in the world. */
   tickIntervalMs?: number | undefined;
+  /**
+   * How much time passes in the world during a tick, in minutes. Default: 1.
+   * Hourly limits, needs, sleep hours, cooldowns, relationship decay and the wait of
+   * private messages follow it, so a longer tick does not need other rates. When it is
+   * set, the age of memories follows it too, instead of the clock of the computer.
+   */
+  tickMinutes?: number | undefined;
   /** Agents that think at the same time: a whole number from 1, or `Infinity`. Default: 100. */
   maxConcurrentAgents?: number | undefined;
   /**

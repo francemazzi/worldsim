@@ -6,6 +6,7 @@ import type {
   ConsolidationConfig,
   ConsolidationResult,
   ImportanceScore,
+  SimulatedNow,
 } from "../types/ConsolidationTypes.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
 
@@ -16,6 +17,8 @@ const DEFAULT_CONFIG: ConsolidationConfig = {
   scoringStrategy: "hybrid",
   generateSummaries: true,
 };
+
+const MINUTES_PER_DAY = 24 * 60;
 
 const TYPE_WEIGHTS: Record<MemoryEntry["type"], number> = {
   knowledge: 1.0,
@@ -46,19 +49,31 @@ export class MemoryConsolidator {
     this.config = { ...DEFAULT_CONFIG, ...options.config };
   }
 
+  private cutoffDate(): Date {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - this.config.retentionDays);
+    return cutoff;
+  }
+
+  private async olderThanRetention(
+    agentId: string, worldId: string, { tick, tickMinutes }: SimulatedNow,
+  ): Promise<MemoryEntry[]> {
+    const beforeTick = tick - (this.config.retentionDays * MINUTES_PER_DAY) / tickMinutes;
+    if (beforeTick <= 0) return [];
+    const entries = await this.persistenceStore.getMemoryEntries(agentId, worldId, { beforeTick });
+    // A store written for an earlier version does not know `beforeTick` and returns everything.
+    return entries.filter((entry) => entry.tick < beforeTick);
+  }
+
   async consolidate(
     agentId: string,
     worldId: string,
+    now?: SimulatedNow,
   ): Promise<ConsolidationResult> {
     const start = Date.now();
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - this.config.retentionDays);
-
-    const oldEntries = await this.persistenceStore.getMemoryEntries(
-      agentId,
-      worldId,
-      { before: cutoff },
-    );
+    const oldEntries = now
+      ? await this.olderThanRetention(agentId, worldId, now)
+      : await this.persistenceStore.getMemoryEntries(agentId, worldId, { before: this.cutoffDate() });
 
     if (oldEntries.length === 0) {
       return {

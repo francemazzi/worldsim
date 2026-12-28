@@ -50,6 +50,7 @@ const ScenarioSchema = z.looseObject({
   description: z.string().optional(),
   maxTicks: z.number().int().positive().default(30),
   tickIntervalMs: z.number().nonnegative().default(2000),
+  tickMinutes: z.number().positive().optional(),
   agents: z.array(AgentSchema).min(1),
   rules: z.strictObject({ json: paths, pdf: paths }).optional(),
   dataSources: z.looseObject({
@@ -104,6 +105,7 @@ export function compileScenario(
     ...(scenario.description ? { description: scenario.description } : {}),
     maxTicks: scenario.maxTicks,
     tickIntervalMs: scenario.tickIntervalMs,
+    ...(scenario.tickMinutes ? { tickMinutes: scenario.tickMinutes } : {}),
     rules: {
       json: (scenario.rules?.json ?? []).map(inScenario),
       pdf: (scenario.rules?.pdf ?? []).map(inScenario),

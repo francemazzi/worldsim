@@ -11,6 +11,7 @@ import type { AgentInternalState } from "../types/AgentTypes.js";
 import type {
   ConsolidationConfig,
   ConsolidationResult,
+  SimulatedNow,
 } from "../types/ConsolidationTypes.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
 import { EmbeddingManager } from "./EmbeddingManager.js";
@@ -194,9 +195,11 @@ export class BrainMemory {
     return this.recall(options);
   }
 
+  /** With `now`, memories get old in the time of the world, not of the computer. */
   async consolidate(
     agentId: string,
     worldId: string,
+    now?: SimulatedNow,
   ): Promise<ConsolidationResult> {
     if (!this.consolidator) {
       return {
@@ -208,7 +211,7 @@ export class BrainMemory {
         duration: 0,
       };
     }
-    return this.consolidator.consolidate(agentId, worldId);
+    return this.consolidator.consolidate(agentId, worldId, now);
   }
 
   async getKnowledge(
