@@ -252,6 +252,8 @@ export type { LLMAdapterFactory } from "./llm/LLMAdapterPool.js";
 export { ProviderQueue } from "./llm/ProviderQueue.js";
 export type { ProviderQueueOptions, ReleaseRequest } from "./llm/ProviderQueue.js";
 export { ResponseCache } from "./llm/ResponseCache.js";
+export { costOf, WORLD_USAGE_ID } from "./llm/usage.js";
+export type { UsageCost } from "./llm/usage.js";
 
 // ─── Advanced: Memory & Consolidation ───────────────────────────────
 export { BrainMemory } from "./memory/BrainMemory.js";

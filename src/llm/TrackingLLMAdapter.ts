@@ -3,39 +3,37 @@ import type { AgentMessage } from "../types/AgentTypes.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { TokenBudgetTracker } from "../scheduling/TokenBudgetTracker.js";
 
-/**
- * Decorator that records token usage from LLM responses into the TokenBudgetTracker.
- */
+/** Records what each request of one agent used. It goes outside the cache, to count its hits. */
 export class TrackingLLMAdapter implements LLMAdapter {
   constructor(
     private inner: LLMAdapter,
     private agentId: string,
     private tracker: TokenBudgetTracker,
+    private model?: string,
   ) {}
 
-  async chat(messages: AgentMessage[], options?: ChatOptions): Promise<LLMResponse> {
-    const startedAt = Date.now();
-    const response = await this.inner.chat(messages, options);
-    this.recordUsage(response, Date.now() - startedAt);
-    return response;
+  chat(messages: AgentMessage[], options?: ChatOptions): Promise<LLMResponse> {
+    return this.track(options, () => this.inner.chat(messages, options));
   }
 
-  async chatWithTools(
+  chatWithTools(
     messages: AgentMessage[],
     tools: AgentTool[],
     options?: ChatOptions,
   ): Promise<LLMResponse> {
-    const startedAt = Date.now();
-    const response = await this.inner.chatWithTools(messages, tools, options);
-    this.recordUsage(response, Date.now() - startedAt);
-    return response;
+    return this.track(options, () => this.inner.chatWithTools(messages, tools, options));
   }
 
-  private recordUsage(response: LLMResponse, latencyMs: number): void {
-    this.tracker.record(
-      this.agentId,
-      response.usage ?? { inputTokens: 0, outputTokens: 0 },
-      latencyMs,
-    );
+  private async track(
+    options: ChatOptions | undefined,
+    call: () => Promise<LLMResponse>,
+  ): Promise<LLMResponse> {
+    const startedAt = Date.now();
+    const response = await call();
+    this.tracker.record(this.agentId, response.usage, Date.now() - startedAt, {
+      model: options?.model ?? this.model,
+      cached: response.cached,
+    });
+    return response;
   }
 }

@@ -21,7 +21,10 @@ export interface ToolCall {
 export interface LLMResponse {
   content: string;
   toolCalls?: ToolCall[] | undefined;
+  /** Missing when the provider does not report it. */
   usage?: { inputTokens: number; outputTokens: number } | undefined;
+  /** Answered by the response cache: `usage` is what the original request used. */
+  cached?: boolean | undefined;
 }
 
 export interface LLMAdapter {

@@ -1,3 +1,4 @@
+import { averageLatencyMs } from "../../llm/usage.js";
 import type { StudioRouter } from "../StudioRouter.js";
 import { json } from "../StudioRouter.js";
 import type { WorldEngine } from "../../engine/WorldEngine.js";
@@ -80,9 +81,7 @@ export function registerAgentsApi(
     }
     const worldId = engine.getContext().worldId;
     const tokenUsage = engine.getTokenUsage(agentId) ?? null;
-    const avgLatencyMs = tokenUsage && tokenUsage.lifetimeRequests > 0
-      ? Math.round((tokenUsage.totalLatencyMs / tokenUsage.lifetimeRequests) * 10) / 10
-      : 0;
+    const avgLatencyMs = averageLatencyMs(tokenUsage ?? undefined);
 
     let storage: unknown = null;
     const persistence = getPersistenceStore?.();

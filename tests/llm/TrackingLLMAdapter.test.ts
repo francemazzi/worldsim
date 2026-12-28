@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { TrackingLLMAdapter } from "../../src/llm/TrackingLLMAdapter.js";
+import { LLMAdapterPool } from "../../src/llm/LLMAdapterPool.js";
+import { ResponseCache } from "../../src/llm/ResponseCache.js";
 import { TokenBudgetTracker } from "../../src/scheduling/TokenBudgetTracker.js";
 import type { LLMAdapter, LLMResponse } from "../../src/llm/LLMAdapter.js";
 
@@ -83,5 +85,40 @@ describe("TrackingLLMAdapter", () => {
 
     expect(result.content).toBe("response");
     expect(inner.chat).toHaveBeenCalledOnce();
+  });
+
+  describe("over the real cache", () => {
+    const hello = [{ role: "user" as const, content: "hi" }];
+    const used = { content: "hello", usage: { inputTokens: 80, outputTokens: 20 } };
+
+    it("counts a repeated request once at the provider and twice for the agent", async () => {
+      const tracker = new TokenBudgetTracker();
+      const inner = makeMockLLM(used);
+      const adapter = new TrackingLLMAdapter(new ResponseCache(inner), "a", tracker, "m");
+      await adapter.chat(hello);
+      await adapter.chat(hello);
+      expect(inner.chat).toHaveBeenCalledTimes(1);
+      expect(tracker.getUsage("a")).toMatchObject({
+        lifetimeRequests: 2,
+        cacheHits: 1,
+        lifetimeTokens: 100,
+        byModel: { m: { requests: 1, inputTokens: 80, outputTokens: 20, unknownUsageRequests: 0 } },
+      });
+      expect(tracker.canProceed("a", { lifetime: 150 }).allowed).toBe(true);
+    });
+
+    it("gives each replica its own physical calls", async () => {
+      const inner = makeMockLLM(used);
+      const llm = { baseURL: "http://unused", apiKey: "test", model: "m" };
+      const replica = (cache: boolean) => new LLMAdapterPool(llm, undefined, cache, 5, () => inner)
+        .getAdapter({ id: "a", role: "person", name: "A" });
+      await replica(false).chat(hello);
+      await replica(false).chat(hello);
+      expect(inner.chat).toHaveBeenCalledTimes(2);
+      // A cache belongs to one world, so it does not make replicas alike either.
+      await replica(true).chat(hello);
+      await replica(true).chat(hello);
+      expect(inner.chat).toHaveBeenCalledTimes(4);
+    });
   });
 });

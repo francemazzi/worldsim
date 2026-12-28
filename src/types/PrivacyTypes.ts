@@ -59,6 +59,8 @@ export interface TokenPriceConfig {
   inputPer1k?: number | undefined;
   /** Output token price per 1K tokens. */
   outputPer1k?: number | undefined;
+  /** Prices by model name, as in `llm.model`. Other models use the prices above. */
+  models?: Record<string, { inputPer1k: number; outputPer1k: number }> | undefined;
 }
 
 export interface CostLatencyAlertConfig {

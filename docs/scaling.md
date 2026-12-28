@@ -166,6 +166,33 @@ const engine = new WorldEngine({
 
 The `ResponseCache` (in [`../src/llm/ResponseCache.ts`](../src/llm/ResponseCache.ts)) is an LRU cache keyed by message content hash. It only caches `chat()` calls, never `chatWithTools()` calls (which have side effects). The cache holds up to 500 entries and lazily evicts expired entries when the tick advances.
 
+Each world has a cache of its own, so replicas of an experiment do not share answers. Inside one world the cache makes agents with the same prompt answer alike: leave it off, as it is by default, when their answers should be independent.
+
+---
+
+## Token usage and cost
+
+`engine.getTokenUsage(agentId)` and the report count what was used at the provider. A request answered by the response cache counts as a request (`lifetimeRequests`, `cacheHits`) and uses no tokens. Budgets use the same numbers.
+
+```ts
+const engine = new WorldEngine({
+  llm: { baseURL: "...", apiKey: "...", model: "large-model" },
+  observability: {
+    pricing: {
+      currency: "EUR",
+      models: {
+        "large-model": { inputPer1k: 0.01, outputPer1k: 0.03 },
+        "small-model": { inputPer1k: 0.001, outputPer1k: 0.002 },
+      },
+    },
+  },
+});
+```
+
+- `inputPer1k` and `outputPer1k` directly under `pricing` apply to the models without a price of their own.
+- The totals of the report (`metrics.totalTokens`, `metrics.llmUsage`, `metrics.estimatedCost`) include the calls that belong to no agent, such as reading PDF rules and summarising memories. `getTokenUsage(WORLD_USAGE_ID)` returns them. Embeddings are not counted.
+- When a provider does not report the tokens of a request, the request is in `unknownUsageRequests` and `estimatedCost.incomplete` is `true`: the real cost is higher. The same happens for a model without a price.
+
 ---
 
 ## Light LLM tier

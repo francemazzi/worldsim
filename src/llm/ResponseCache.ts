@@ -69,7 +69,7 @@ export class ResponseCache implements LLMAdapter {
     // LRU: move to end
     this.cache.delete(key);
     this.cache.set(key, entry);
-    return entry.response;
+    return { ...entry.response, cached: true };
   }
 
   private putInCache(key: string, response: LLMResponse): void {
