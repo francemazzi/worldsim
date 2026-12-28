@@ -375,7 +375,7 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
       }
     },
 
-    async onAgentAction(action: AgentAction): Promise<AgentAction> {
+    async afterCommit(action: AgentAction): Promise<void> {
       allActions.push(action);
       const c = ensureCollector(action.agentId);
       c.totalActions++;
@@ -394,8 +394,6 @@ export function reportGeneratorPlugin(options: ReportGeneratorOptions) {
           ...(action.metadata ? { metadata: action.metadata } : {}),
         });
       }
-
-      return action;
     },
 
     async onAgentStatusChange(

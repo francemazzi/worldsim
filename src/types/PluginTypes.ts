@@ -5,6 +5,7 @@ import type {
   AgentStatus,
   AgentControlEvent,
 } from "./AgentTypes.js";
+import type { ActionRejection, CheckObjection } from "./GovernanceTypes.js";
 import type { RulesContext } from "./RulesTypes.js";
 import type { InterventionRecord } from "./InterventionTypes.js";
 import type { CrossWorldEnvelope } from "../federation/types.js";
@@ -22,6 +23,10 @@ export interface WorldSimPlugin {
   parallel?: boolean | undefined;
   onBootstrap?: ((ctx: WorldContext, rules: RulesContext) => Promise<void>) | undefined;
   onWorldTick?: ((tick: number, ctx: WorldContext) => Promise<void>) | undefined;
+  /**
+   * Changes an action before it is recorded. In `enforce` mode only allowed actions get here. To
+   * react to an action use `afterCommit`.
+   */
   onAgentAction?: ((
     action: AgentAction,
     state: AgentState,
@@ -36,6 +41,24 @@ export interface WorldSimPlugin {
     action: AgentAction,
     state: AgentState,
   ) => Promise<AgentAction>) | undefined;
+  /**
+   * Only in `enforce` mode, after every `onActionProposed` and before a control agent is asked: an
+   * objection to the action, if any. It sees a copy it cannot change. If it throws, the action is
+   * rejected.
+   */
+  validate?: ((action: AgentAction, ctx: WorldContext) => Promise<CheckObjection | undefined>) | undefined;
+  /**
+   * Once for each action that took effect, with a copy it cannot change. This is where a plugin
+   * reacts: it changes resources or needs, counts, sends. In `observe` mode every action takes
+   * effect, whatever its verdict.
+   */
+  afterCommit?: ((action: AgentAction, ctx: WorldContext) => Promise<void>) | undefined;
+  /** Only in `enforce` mode: once for each rejected action, in place of `afterCommit`. */
+  onRejected?: ((
+    action: AgentAction,
+    rejection: ActionRejection,
+    ctx: WorldContext,
+  ) => Promise<void>) | undefined;
   /**
    * Batch hook: called once with all actions from the tick.
    * If implemented, `onAgentAction` is NOT called for this plugin.

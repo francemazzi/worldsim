@@ -2,7 +2,7 @@ import { StudioServer } from "./StudioServer.js";
 import { STUDIO_DEFAULTS, type StudioOptions } from "./StudioConfig.js";
 import { dashboardUrl, openBrowser } from "./openBrowser.js";
 import type { WorldSimPlugin } from "../types/PluginTypes.js";
-import type { AgentAction, AgentState, AgentControlEvent, AgentStatus } from "../types/AgentTypes.js";
+import type { AgentAction, AgentControlEvent, AgentStatus } from "../types/AgentTypes.js";
 import type { WorldContext, WorldEvent } from "../types/WorldTypes.js";
 
 /**
@@ -83,7 +83,7 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
       });
     },
 
-    async onAgentAction(action: AgentAction, _state: AgentState): Promise<AgentAction> {
+    async afterCommit(action: AgentAction): Promise<void> {
       const worldId = options.engine.getContext().worldId;
       const event = {
         worldId,
@@ -96,8 +96,6 @@ export function studioPlugin(options: StudioOptions): WorldSimPlugin {
 
       server.getIO().emit("agent:action", event);
       server.getIO().to(`agent:${action.agentId}`).emit("agent:action", event);
-
-      return action;
     },
 
     async onAgentStatusChange(

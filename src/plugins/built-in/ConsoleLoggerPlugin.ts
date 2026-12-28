@@ -8,11 +8,12 @@ export const ConsoleLoggerPlugin: WorldSimPlugin = {
     console.log(`[WorldSim] Tick ${tick} — World: ${ctx.worldId}`);
   },
 
-  async onAgentAction(action, state) {
-    console.log(
-      `[WorldSim] Agent ${action.agentId} [${state.status}]: ${action.actionType}`,
-    );
-    return action;
+  async afterCommit(action) {
+    console.log(`[WorldSim] Agent ${action.agentId}: ${action.actionType}`);
+  },
+
+  async onRejected(action, { reason }) {
+    console.log(`[WorldSim] Agent ${action.agentId}: ${action.actionType} rejected (${reason})`);
   },
 
   async onAgentStatusChange(event, oldStatus, newStatus) {

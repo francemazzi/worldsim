@@ -32,7 +32,7 @@ Each tick executes a deterministic pipeline (see `TickOrchestrator.executeTick` 
    - `defaultActiveTickRatio` and per-agent schedules (via `ActivityScheduler`) downsample the rest, so you don't pay an LLM call for every agent on every tick.
    - Remaining agents are sorted by number of pending messages (busiest first).
 5. **Parallel agent reasoning** — selected agents run their `tick()` through `BatchExecutor`, which enforces `maxConcurrentAgents`. Each agent can internally loop up to `iterationsPerTick` times (recall memory → build context → call LLM → execute tools → emit messages/actions).
-6. **Plugin action transforms** — collected `AgentAction`s flow through `onAgentAction` hooks, which can rewrite or annotate them.
+6. **Plugin action hooks** — each collected `AgentAction` goes through `onAgentAction`, which can rewrite or annotate it, then to `afterCommit`, where plugins react. In `enforce` mode both have already run during the turn of the agent.
 7. **Relationship decay** is batched across all agents, active or not, and depends only on the ticks that have passed.
 8. **ControlAgent evaluation** — governance agents rule each action as `approved`, `warned` or `blocked`. Without a usable answer it is `undecided`; if nobody was asked it is `not_evaluated`. By default this only records what has already happened; in [`enforce` mode](/guide/creating-scenarios#governance-watch-or-decide) actions are judged in step 5, before they take effect.
 9. **Action batch hooks + ControlAgent tick** — plugins see the final batch, governance agents run their own reasoning.

@@ -35,6 +35,13 @@ export type GovernanceCheck = (
   ctx: WorldContext,
 ) => CheckObjection | undefined | Promise<CheckObjection | undefined>;
 
+/** Why an action did not take effect. */
+export interface ActionRejection {
+  /** `undecided` when no usable verdict came, or a check failed. */
+  verdict: "blocked" | "undecided";
+  reason: string;
+}
+
 export interface CheckObjection {
   verdict: "blocked" | "warned";
   reason: string;

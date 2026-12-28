@@ -18,7 +18,7 @@ import type {
 } from "./internal/WorldEngineRuntime.js";
 import { AgentRegistry } from "../agents/AgentRegistry.js";
 import { MessageBus } from "../messaging/MessageBus.js";
-import { PluginRegistry } from "../plugins/PluginRegistry.js";
+import { PluginRegistry, type PluginStats } from "../plugins/PluginRegistry.js";
 import { LLMAdapterPool } from "../llm/LLMAdapterPool.js";
 import { ActivityScheduler } from "../scheduling/ActivityScheduler.js";
 import { TokenBudgetTracker } from "../scheduling/TokenBudgetTracker.js";
@@ -106,7 +106,7 @@ export class WorldEngine {
       controlChannel: new ControlChannel(timeline),
       timeline,
       rulesContext: null,
-      pluginRegistry: new PluginRegistry(),
+      pluginRegistry: new PluginRegistry((failure) => this.logEvent("plugin:error", "", failure)),
       llmPool: new LLMAdapterPool(
         config.llm,
         config.lightLlm,
@@ -523,6 +523,11 @@ export class WorldEngine {
 
   listEntities(filter?: { kind?: string; subKind?: string }): import("../types/EntityTypes.js").Entity[] {
     return this.runtime.entityRegistry.list(filter);
+  }
+
+  /** Calls, errors and time spent in the hooks of each plugin that has run. */
+  getPluginStats(): Record<string, PluginStats> {
+    return this.runtime.pluginRegistry.getStats();
   }
 
   getTokenUsage(agentId: string): TokenUsage | undefined {
