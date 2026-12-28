@@ -55,6 +55,7 @@ describe("createWorld", () => {
     await expect(world.run(0)).rejects.toThrow("1 or more");
     await world.close();
     await expect(world.run(1)).rejects.toThrow("is over");
+    await once.close();
   });
 
   it("forks without repeating calls, and compares", async () => {

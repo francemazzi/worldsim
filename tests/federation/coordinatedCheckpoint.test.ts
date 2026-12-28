@@ -5,7 +5,7 @@ import { entriesOf, happened, useDirectory } from "../replay/helpers.js";
 import { letterWorlds } from "./letterWorlds.js";
 
 const directory = useDirectory();
-const { runOf, world, run, letters, textOf, from, starting } = letterWorlds(directory);
+const { runOf, world, startTogether, run, letters, textOf, from, starting } = letterWorlds(directory);
 
 /** Rome stops one tick before Florence. */
 async function interrupted(transport: FederationTransport = new InMemoryFederationTransport()): Promise<void> {
@@ -60,14 +60,16 @@ describe("worlds that resume together", () => {
     // As if the process ended here: the letter of tick 3 is written, and the tick is not over.
     let reached!: () => void;
     const atTheEndOfTick3 = new Promise<void>((resolve) => { reached = resolve; });
+    let release!: () => void;
+    const endOfTheTest = new Promise<void>((resolve) => { release = resolve; });
     const dies: WorldSimPlugin = { name: "dies", version: "1", afterTick: async (tick) => {
       if (tick !== 3) return;
       reached();
-      await new Promise(() => undefined);
+      await endOfTheTest;
     } };
     const survives: WorldSimPlugin = { name: "dies", version: "1" };
     const [roma, firenze] = [world("roma", "r1", transport, {}, dies), world("firenze", "f1", transport)];
-    await Promise.all([roma.start(), firenze.start()]);
+    await startTogether(roma, firenze);
     await roma.resume();
     await firenze.resume();
     void roma.resume();
@@ -81,6 +83,8 @@ describe("worlds that resume together", () => {
     const again = new InMemoryFederationTransport();
     await run([world("roma", "r2", again, { replay: replay["roma"] }, survives), 5], [world("firenze", "f2", again, { replay: replay["firenze"] }), 7]);
     expect(await letters("f2", "arrival")).toEqual(from("roma", 5));
+    release();
+    await roma.stop();
   });
 
   it("refuse to go on from different places, before anything new happens", async () => {
