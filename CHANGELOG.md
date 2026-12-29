@@ -90,6 +90,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 - **Breaking:** in a world with a control agent, actions that it blocks no longer take effect, and neither do
   actions without a usable verdict. Set `governance: { mode: "observe" }` to only record verdicts, as before. See
   [Governance: watch or decide](https://github.com/francemazzi/worldsim/blob/main/docs/guide/creating-scenarios.md#governance-watch-or-decide).
+- **Breaking:** the engine refuses a Redis, Neo4j or pgvector store without a scope. It used to warn, and worlds
+  with the same agent names shared their data. Pass `store.scoped({ worldId })`: the error shows the lines to
+  write. See [Several worlds or runs on one database](https://github.com/francemazzi/worldsim/blob/main/docs/persistence.md#several-worlds-or-runs-on-one-database).
 - **Breaking:** the verdict `approved` is called `allowed`.
 - **Breaking:** prompts, tools and tool results are in English. They were in Italian in every world. Set
   `locale: "it"` to keep them. The fields of the results of the built-in tools are in English too, and so are

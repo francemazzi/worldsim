@@ -252,6 +252,8 @@ In-memory by default. For production:
 - `PgPersistenceStore` — agent configs, conversations, consents, audits, snapshots
 - `RedisMemoryStore` — fast memory store
 
+Pass Redis, Neo4j and pgvector stores as `store.scoped({ worldId })`, with the `worldId` of the world: the engine refuses them without a scope.
+
 Wire each on `WorldConfig` when needed.
 
 ## Federation (multi-world)

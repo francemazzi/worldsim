@@ -60,6 +60,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-021 | 2026-12-28 | The balanced emergence study runs on two models of different vendors on a local computer, at no cost, and its chart is published next to the old one. This follows D-015: paid models still need a budget. The maintainer then asked to put it in the README too | Issues [64](https://github.com/francemazzi/worldsim/issues/64), [10](https://github.com/francemazzi/worldsim/issues/10) |
 | D-022 | 2026-12-29 | Studio is in English only, with the text that it writes about a run: the reasons of the archetypes and the narrative. Agents keep the language of their prompts, which ADR 012 decides (was OQ-011) | Maintainer |
 | D-023 | 2026-12-29 | The coding agent, not a person, judges the sample of sentences in the rumour study, and the study says so. Issue 62 had asked for a human review | Maintainer, [issue 62](https://github.com/francemazzi/worldsim/issues/62) |
+| D-024 | 2026-12-29 | From 2.0 the engine refuses a database store without a scope, and does not give it the scope of its world: data saved before would disappear without an error, and other readers of the same store would look in another place (was OQ-008) | Maintainer |
 
 ## Open questions
 
@@ -67,7 +68,6 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 |---|---|---|---|
 | OQ-001 | Is WorldSim mainly a developer library, a research instrument, or the base of a vertical product? | Orders everything after the P0 work | Order of Later items |
 | OQ-007 | Which real dataset and partner could support an agri-food pilot? | Without data the vertical is a demo | RM-050 |
-| OQ-008 | Should 2.0 refuse a database store without a scope, or give it the scope of its world? | Until then a shared database only causes a warning | RM-053 |
 | OQ-009 | Do long runs need a saved state, to resume without repeating everything before? | A replay makes no calls but repeats the work of the engine. It would need plugins to save and load themselves | RM-037 |
 | OQ-010 | Should Studio keep one page for each feature, or be organised in a few areas around the running world? | Every new view has to find its place in it. The answer depends on who Studio is for (OQ-001) and needs an ADR. On 2026-12-29 the maintainer chose the areas, in two steps. [ADR 022](./adr/022-studio-areas.md) proposes which ones, and this question closes when it is accepted | RM-081 |
 | OQ-012 | Should the reasons that go both to an agent and to the event log follow the language of the world? | In an Italian world the agent reads a few English sentences: why an action was rejected in code, why an answer could not be read, why a tool failed. Two texts would keep the log in one language | RM-016 |

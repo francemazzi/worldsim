@@ -21,6 +21,8 @@ import type {
 config({ path: ".env" });
 const apiKey = process.env["OPENAI_API_KEY"];
 
+const WORLD_ID = "piazza-realism-test";
+
 type TypedClientSocket = ClientSocket<ServerToClientEvents, ClientToServerEvents>;
 
 describe.skipIf(!apiKey)("Full-stack realism integration", () => {
@@ -30,8 +32,8 @@ describe.skipIf(!apiKey)("Full-stack realism integration", () => {
   let client: TypedClientSocket | null = null;
 
   beforeAll(async () => {
-    redis = new RedisMemoryStore(REDIS_URL);
-    neo4j = new Neo4jGraphStore(...NEO4J);
+    redis = new RedisMemoryStore(REDIS_URL).scoped({ worldId: WORLD_ID });
+    neo4j = new Neo4jGraphStore(...NEO4J).scoped({ worldId: WORLD_ID });
 
     await Promise.all([emptyRedis(), emptyNeo4j()]);
   });
@@ -55,7 +57,7 @@ describe.skipIf(!apiKey)("Full-stack realism integration", () => {
 
     server = new WorldSimServer(
       {
-        worldId: "piazza-realism-test",
+        worldId: WORLD_ID,
         maxTicks: 6,
         tickIntervalMs: 200,
         maxConcurrentAgents: 1, // Sequential for real dialogue

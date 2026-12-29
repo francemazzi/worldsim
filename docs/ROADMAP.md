@@ -78,7 +78,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 
 **Version 2.0** contains, as decided so far:
 
-- the changes in default behaviour: message delivery (RM-004), enforcing governance (RM-006) and English prompts (RM-016);
+- the changes in default behaviour: message delivery (RM-004), enforcing governance (RM-006), English prompts (RM-016) and refusing databases without a scope (RM-053, [D-024](./DECISIONS.md));
 - replay (RM-010), checkpoints (RM-037), forks (RM-033), branch comparison, also in Studio (RM-034), and the irrigation demo (RM-042).
 
 Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004, RM-005, RM-007 and RM-006.
