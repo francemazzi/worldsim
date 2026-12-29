@@ -14,7 +14,7 @@ Three knobs in `WorldConfig` control the rhythm:
 
 | Option | Meaning | Typical use |
 | --- | --- | --- |
-| `maxTicks` | How long the simulation runs (default `Infinity`) | `30` for the Sun Village demo |
+| `maxTicks` | How long the simulation runs (default `Infinity`) | `6` for the built-in demos |
 | `tickIntervalMs` | Real-time pause between ticks (default `0`) | `2000` in the demo to let a human follow along in the dashboard; `0` in tests/benchmarks to run as fast as possible |
 | `tickMinutes` | How much time passes in the world during a tick (default `1`) | `60` when a tick is an hour, `1440` when it is a day |
 
@@ -89,7 +89,7 @@ See [Architecture](/architecture) for a deeper dive into `TickOrchestrator` and 
 
 ## Concrete example — Sun Village
 
-The [`community-demo`](https://github.com/francemazzi/worldsim/tree/main/examples/community-demo) scenario, which `npx worldsim demo` runs, has 9 villagers and 1 governance agent. It lasts **6 ticks**, with a pause of **2 seconds** after each:
+The [`community-demo`](https://github.com/francemazzi/worldsim/tree/main/examples/community-demo) scenario, which `npx worldsim demo village` runs, has 9 villagers and 1 governance agent. It lasts **6 ticks**, with a pause of **2 seconds** after each:
 
 ```json
 {

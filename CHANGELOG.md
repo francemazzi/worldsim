@@ -92,6 +92,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 - The README, the home page of the docs and the package description present WorldSim as a simulator of groups:
   a company, a public policy, a team of AI agents or a team of people. The village is one of the examples.
+  The code example is a support team with a tool.
+- `npx worldsim demo` runs an office, in English, where the launch date changes. The Italian village is now
+  `npx worldsim demo village`. Both also run with `--offline`.
 - **Breaking:** in a world with a control agent, actions that it blocks no longer take effect, and neither do
   actions without a usable verdict. Set `governance: { mode: "observe" }` to only record verdicts, as before. See
   [Governance: watch or decide](https://github.com/francemazzi/worldsim/blob/main/docs/guide/creating-scenarios.md#governance-watch-or-decide).

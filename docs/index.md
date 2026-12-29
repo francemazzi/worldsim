@@ -39,7 +39,7 @@ WorldSim is a TypeScript library that simulates a group of people or AI agents. 
 | **A team of AI agents** | A support agent and a finance agent, with tools | Large refunds need an approval | Who follows the rule, where work gets stuck |
 | **A team of people** | Five colleagues with different priorities | One of them leaves in the middle of a project | Who takes over, what is forgotten |
 
-The engine is the same for all of them: what changes is the group you describe. The public policy is the built-in demo, `npx worldsim demo`. The [example scenarios](/guide/example-scenarios) show what is ready to run.
+The engine is the same for all of them: what changes is the group you describe. The company is the built-in demo, `npx worldsim demo`, and `npx worldsim demo village` is about a public policy. The [example scenarios](/guide/example-scenarios) show what is ready to run.
 
 WorldSim is good for exploring what could happen. It does not predict what real people will do.
 
@@ -69,7 +69,7 @@ The default interaction model is simple and backward-compatible: agent speech is
 | See what it does, with no API key | `npx worldsim demo --offline` |
 | Watch a ready-made scenario | `npx worldsim demo` or `npx worldsim studio` |
 | Simulate a public policy | Copy `evaluation/scenarios/water-rationing/` |
-| Simulate a company or a team | Start from the [minimal world](/guide/getting-started#minimal-typescript-world) |
+| Simulate a company or a team | Copy `examples/office-launch/` |
 | Test realistic location/senses behavior | Read [Perception Layer](/perception) and copy `evaluation/scenarios/village-realistic/` |
 | Compare legacy vs perception | `npm run eval:compare-perception` |
 | Integrate WorldSim in an app | Use `WorldEngine`, stores, plugins and the generated `SimulationReport` |

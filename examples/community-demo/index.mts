@@ -5,7 +5,7 @@
  * Watch how nine agents with distinct personalities react, form coalitions,
  * comply or resist.
  *
- * The same as `npx worldsim demo`. Add `--live-data` for the current weather.
+ * The same as `npx worldsim demo village`. Add `--live-data` for the current weather.
  *
  * Usage:
  *   OPENAI_API_KEY=sk-... npx tsx examples/community-demo/index.mts

@@ -121,14 +121,16 @@ async function checkOfflineDemo(project: string): Promise<void> {
     `require("node:net").Socket.prototype.connect = () => { throw new Error("The demo tried to use the network"); };\n`,
   );
   const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/_API_KEY$|^LLM_/.test(name)));
-  const output = await run(
+  const demo = (...name: string[]): Promise<string> => run(
     project,
     "node",
-    ["--require", "./no-network.cjs", "node_modules/worldsim/dist/cli/bin.js", "demo", "--offline"],
+    ["--require", "./no-network.cjs", "node_modules/worldsim/dist/cli/bin.js", "demo", ...name, "--offline"],
     environment,
   );
-  assert.match(output, /Heard by: Anna, Bruno\n/);
-  assert.match(output, /Changed their decision: Anna, Bruno, Carla\n/);
+  const office = await demo();
+  assert.match(office, /Heard by: Nina, Omar\n/);
+  assert.match(office, /Changed their decision: Nina, Omar, Lea\n/);
+  assert.match(await demo("village"), /Changed their decision: Anna, Bruno, Carla\n/);
 }
 
 async function checkProject(tarball: string, drivers: string[]): Promise<void> {

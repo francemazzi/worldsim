@@ -3,18 +3,24 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { StudioServer } from "../studio/StudioServer.js";
-import { runOfflineDemo } from "./offlineDemo.js";
+import { OFFICE, runOfflineDemo, VILLAGE, type OfflineScript } from "./offlineDemo.js";
 import { runScenarioFile } from "./runScenarioFile.js";
 import { ServerAccessError } from "../security/ServerAccess.js";
 import { dashboardUrl, openBrowser } from "../studio/openBrowser.js";
 import { resolveLlmEnv } from "../llm/resolveLlmEnv.js";
+
+/** The demos, the default one first. `live` is the example that runs with a real model. */
+const DEMOS: Record<string, { live: string; offline: OfflineScript }> = {
+  office: { live: "office-launch", offline: OFFICE },
+  village: { live: "community-demo", offline: VILLAGE },
+};
 
 const HELP = `
 WorldSim CLI
 
 Commands:
   studio    Launch the WorldSim Studio dashboard (live + multi-world ready)
-  demo      Run the built-in community simulation demo with Studio
+  demo      Run a built-in demo with Studio: office (default) or village
   run       Run a scenario file with Studio
 
 Options:
@@ -26,16 +32,17 @@ Options:
   --base-url <string>     LLM base URL (default: https://api.openai.com/v1)
   --no-open               Don't auto-open browser
   --headless              No Studio: print the summary and exit (demo, run)
-  --offline               A smaller demo with scripted replies: no key, no network (demo)
+  --offline               Scripted replies: no key, no network (demo)
   --record <folder>       Write a journal of the run there, with prompts and
                           answers (not with --offline)
   --diagnostics           Show private messages in "Why did they act?" also with a token (studio)
-  --live-data             Current weather instead of the recorded one (demo, run)
+  --live-data             Current weather instead of the recorded one (demo village, run)
   --help, -h              Show this help message
 
 Usage:
-  npx worldsim demo --offline                    # See who hears a notice, without a model
-  npx worldsim demo                              # Run the Villaggio del Sole demo
+  npx worldsim demo --offline                    # See who hears the news, without a model
+  npx worldsim demo                              # An office where the launch date changes
+  npx worldsim demo village                      # An Italian village where water is rationed
   npx worldsim demo --model gpt-4o              # Use a specific model
   npx worldsim run my-scenario/scenario.json     # Run your own scenario
   npx worldsim studio                            # Dashboard live + run history
@@ -81,7 +88,7 @@ async function main(): Promise<void> {
   const command = positionals[0];
 
   if (command === "demo") {
-    await runDemo(values);
+    await runDemo(positionals[1] ?? "office", values);
   } else if (command === "run") {
     await runScenario(positionals[1], values);
   } else if (command === "studio") {
@@ -93,14 +100,19 @@ async function main(): Promise<void> {
   }
 }
 
-async function runDemo(values: Record<string, unknown>): Promise<void> {
+async function runDemo(name: string, values: Record<string, unknown>): Promise<void> {
+  const demo = Object.hasOwn(DEMOS, name) ? DEMOS[name] : undefined;
+  if (!demo) {
+    console.error(`Error: There is no demo "${name}". Choose one of: ${Object.keys(DEMOS).join(", ")}`);
+    process.exit(1);
+  }
   if (values.offline) {
-    const scenario = findExample("village-well");
-    await runOfflineDemo(scenario);
-    console.log(`  The same village with a real model:\n  OPENAI_API_KEY=... npx worldsim run "${scenario}"\n`);
+    const scenario = findExample(demo.offline.scenario);
+    await runOfflineDemo(scenario, demo.offline);
+    console.log(`  The same people with a real model:\n  OPENAI_API_KEY=... npx worldsim run "${scenario}"\n`);
     return;
   }
-  await runScenario(findExample("community-demo"), values);
+  await runScenario(findExample(demo.live), values);
 }
 
 /** The scenario file of an example that ships with the package. */
