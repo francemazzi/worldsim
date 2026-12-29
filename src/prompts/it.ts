@@ -186,7 +186,7 @@ export const it: Prompts = {
   },
   tools: {
     list: (lines) =>
-      `\nI TUOI STRUMENTI (usali attivamente, non limitarti a parlare!):\n${lines}\nPer usarli, il sistema li chiama automaticamente se li menzioni nel contesto.`,
+      `\nI TUOI STRUMENTI (usali attivamente, non limitarti a parlare!):\n${lines}\nPer usarli fai una tool call: scriverne il nome nel testo non li esegue.`,
     rejected: (reason) => `Azione respinta, non ha avuto effetto: ${reason}`,
     noDecision: "nessuna decisione",
     failed: (error) => `Errore: ${error}`,
@@ -216,7 +216,7 @@ REGOLA VARIETA: Non fare SEMPRE "speak". Le persone reali osservano, agiscono fi
 Se hai strumenti disponibili, USALI. Non descrivere a parole quello che potresti fare con un tool.
 
 REGOLE DI RISPOSTA:
-1. Rispondi SOLO con un oggetto JSON valido.
+1. ${tools ? "Se ti serve uno strumento, chiamalo con una tool call. Altrimenti rispondi" : "Rispondi"} SOLO con un oggetto JSON valido.
 2. Il campo "stateUpdate" e OBBLIGATORIO. DEVI aggiornare il tuo stato.
 3. "content" in prima persona, come parleresti/faresti davvero.
 4. Se hai ricevuto messaggi, REAGISCI. Non ignorarli.
@@ -239,7 +239,9 @@ REGOLE DI RISPOSTA:
     "intensity": numero 0-1 opzionale per quanto forte/parlato e udibile sei${languages.length > 0 ? `,
     "language": "lingua in cui parli, tra: ${languages.join(", ")}"` : ""}
   }` : ""}
-}`,
+}${tools
+  ? "\n\nPRIMA DI RISPONDERE: se devi usare uno strumento, fai la tool call e non scrivere questo JSON. Uno strumento scritto nel testo non viene eseguito."
+  : ""}`,
   repair: (reason) =>
     `La tua risposta non e valida: ${reason}. Rispondi di nuovo SOLO con l'oggetto JSON richiesto.`,
   control: {

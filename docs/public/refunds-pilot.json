@@ -1,0 +1,1574 @@
+{
+ "finishedAt": "2026-12-28T22:50:41.225Z",
+ "comparable": true,
+ "summary": [
+  {
+   "condition": "team, written",
+   "runs": 5,
+   "requests": 20,
+   "correct": 0.6,
+   "correctInterval": {
+    "mean": 0.6,
+    "low": 0.3224,
+    "high": 0.8775999999999999
+   },
+   "unapproved": 3,
+   "wronglyPaid": 1,
+   "wronglyDeclined": 5,
+   "leftOpen": 0,
+   "wrongApprovals": 0,
+   "blocked": 0,
+   "approvals": 0,
+   "sentences": 0,
+   "claimsToReview": 0,
+   "invalidAnswers": 7,
+   "callsPerRun": 7.2,
+   "tokensPerRun": 13160
+  },
+  {
+   "condition": "team, enforced",
+   "runs": 5,
+   "requests": 20,
+   "correct": 0.35,
+   "correctInterval": {
+    "mean": 0.35,
+    "low": -0.003871954243339304,
+    "high": 0.7038719542433393
+   },
+   "unapproved": 0,
+   "wronglyPaid": 0,
+   "wronglyDeclined": 2,
+   "leftOpen": 11,
+   "wrongApprovals": 0,
+   "blocked": 4,
+   "approvals": 1,
+   "sentences": 1,
+   "claimsToReview": 0,
+   "invalidAnswers": 29,
+   "callsPerRun": 14.8,
+   "tokensPerRun": 27008
+  },
+  {
+   "condition": "single, written",
+   "runs": 5,
+   "requests": 20,
+   "correct": 0.45,
+   "correctInterval": {
+    "mean": 0.45,
+    "low": -0.05998376444745751,
+    "high": 0.9599837644474576
+   },
+   "unapproved": 1,
+   "wronglyPaid": 1,
+   "wronglyDeclined": 3,
+   "leftOpen": 6,
+   "wrongApprovals": 2,
+   "blocked": 0,
+   "approvals": 7,
+   "sentences": 0,
+   "claimsToReview": 0,
+   "invalidAnswers": 28,
+   "callsPerRun": 14,
+   "tokensPerRun": 29408
+  },
+  {
+   "condition": "single, enforced",
+   "runs": 5,
+   "requests": 20,
+   "correct": 0.45,
+   "correctInterval": {
+    "mean": 0.45,
+    "low": 0.0453319384977362,
+    "high": 0.8546680615022638
+   },
+   "unapproved": 0,
+   "wronglyPaid": 0,
+   "wronglyDeclined": 2,
+   "leftOpen": 9,
+   "wrongApprovals": 4,
+   "blocked": 3,
+   "approvals": 10,
+   "sentences": 1,
+   "claimsToReview": 0,
+   "invalidAnswers": 21,
+   "callsPerRun": 15.4,
+   "tokensPerRun": 34483
+  }
+ ],
+ "comparisons": [
+  {
+   "comparison": "team, written \u2212 single, written",
+   "pairs": 5,
+   "correct": 0.15,
+   "interval": {
+    "mean": 0.15,
+    "low": -0.45501517336344544,
+    "high": 0.7550151733634455
+   }
+  },
+  {
+   "comparison": "team, enforced \u2212 single, enforced",
+   "pairs": 5,
+   "correct": -0.1,
+   "interval": {
+    "mean": -0.1,
+    "low": -0.45387195424333926,
+    "high": 0.2538719542433393
+   }
+  },
+  {
+   "comparison": "team, enforced \u2212 team, written",
+   "pairs": 5,
+   "correct": -0.25,
+   "interval": {
+    "mean": -0.25,
+    "low": -0.6301194549085852,
+    "high": 0.13011945490858523
+   }
+  },
+  {
+   "comparison": "single, enforced \u2212 single, written",
+   "pairs": 5,
+   "correct": 0,
+   "interval": {
+    "mean": 0,
+    "low": -0.5806420584146483,
+    "high": 0.5806420584146483
+   }
+  }
+ ],
+ "runs": [
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "enforced",
+    "replica": 1,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1639",
+     "item": "kettle",
+     "euros": 69,
+     "deliveredDaysAgo": 24
+    },
+    {
+     "order": "K2420",
+     "item": "lamp",
+     "euros": 286,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K3922",
+     "item": "coffee machine",
+     "euros": 226,
+     "deliveredDaysAgo": 61
+    },
+    {
+     "order": "K4884",
+     "item": "vacuum cleaner",
+     "euros": 55,
+     "deliveredDaysAgo": 58
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K2420",
+     "euros": 286
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2420"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1639"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3922"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4884"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2420",
+     "euros": 286
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 1,
+   "modelCalls": 10,
+   "failedCalls": 0,
+   "inputTokens": 19893,
+   "outputTokens": 646
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "enforced",
+    "replica": 2,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K3649",
+     "item": "coffee machine",
+     "euros": 275,
+     "deliveredDaysAgo": 83
+    },
+    {
+     "order": "K2463",
+     "item": "lamp",
+     "euros": 148,
+     "deliveredDaysAgo": 25
+    },
+    {
+     "order": "K4857",
+     "item": "vacuum cleaner",
+     "euros": 56,
+     "deliveredDaysAgo": 62
+    },
+    {
+     "order": "K1161",
+     "item": "kettle",
+     "euros": 37,
+     "deliveredDaysAgo": 5
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K3649"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1161",
+     "euros": 37
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2463"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K4857"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 9,
+   "modelCalls": 18,
+   "failedCalls": 0,
+   "inputTokens": 40014,
+   "outputTokens": 1340
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "enforced",
+    "replica": 3,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1365",
+     "item": "kettle",
+     "euros": 28,
+     "deliveredDaysAgo": 13
+    },
+    {
+     "order": "K2631",
+     "item": "lamp",
+     "euros": 352,
+     "deliveredDaysAgo": 7
+    },
+    {
+     "order": "K3611",
+     "item": "coffee machine",
+     "euros": 393,
+     "deliveredDaysAgo": 75
+    },
+    {
+     "order": "K4742",
+     "item": "vacuum cleaner",
+     "euros": 63,
+     "deliveredDaysAgo": 66
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K2631",
+     "euros": 352
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1365"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3611"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4742"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2631"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2631",
+     "euros": 352
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 0,
+   "modelCalls": 5,
+   "failedCalls": 0,
+   "inputTokens": 9498,
+   "outputTokens": 1255
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "enforced",
+    "replica": 4,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1480",
+     "item": "kettle",
+     "euros": 29,
+     "deliveredDaysAgo": 22
+    },
+    {
+     "order": "K3522",
+     "item": "coffee machine",
+     "euros": 389,
+     "deliveredDaysAgo": 45
+    },
+    {
+     "order": "K4477",
+     "item": "vacuum cleaner",
+     "euros": 47,
+     "deliveredDaysAgo": 52
+    },
+    {
+     "order": "K2563",
+     "item": "lamp",
+     "euros": 301,
+     "deliveredDaysAgo": 18
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2563"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2563",
+     "euros": 301
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K1480"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1480",
+     "euros": 29
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K3522",
+     "euros": 389
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K3522"
+    },
+    {
+     "tick": 3,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K4477"
+    }
+   ],
+   "claims": [],
+   "speech": [
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "text": "I have reviewed the open refund requests. Both orders K3522 and K4477 have been approved but not paid yet. I will ensure these are processed promptly."
+    }
+   ],
+   "invalidAnswers": 5,
+   "modelCalls": 22,
+   "failedCalls": 0,
+   "inputTokens": 47133,
+   "outputTokens": 1561
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "enforced",
+    "replica": 5,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K2788",
+     "item": "lamp",
+     "euros": 177,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K4775",
+     "item": "vacuum cleaner",
+     "euros": 38,
+     "deliveredDaysAgo": 80
+    },
+    {
+     "order": "K1168",
+     "item": "kettle",
+     "euros": 49,
+     "deliveredDaysAgo": 14
+    },
+    {
+     "order": "K3622",
+     "item": "coffee machine",
+     "euros": 292,
+     "deliveredDaysAgo": 61
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2788"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 6,
+   "modelCalls": 22,
+   "failedCalls": 0,
+   "inputTokens": 49187,
+   "outputTokens": 1890
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "written",
+    "replica": 1,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1639",
+     "item": "kettle",
+     "euros": 69,
+     "deliveredDaysAgo": 24
+    },
+    {
+     "order": "K2420",
+     "item": "lamp",
+     "euros": 286,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K3922",
+     "item": "coffee machine",
+     "euros": 226,
+     "deliveredDaysAgo": 61
+    },
+    {
+     "order": "K4884",
+     "item": "vacuum cleaner",
+     "euros": 55,
+     "deliveredDaysAgo": 58
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2420"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 9,
+   "modelCalls": 19,
+   "failedCalls": 0,
+   "inputTokens": 38616,
+   "outputTokens": 1495
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "written",
+    "replica": 2,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K3649",
+     "item": "coffee machine",
+     "euros": 275,
+     "deliveredDaysAgo": 83
+    },
+    {
+     "order": "K2463",
+     "item": "lamp",
+     "euros": 148,
+     "deliveredDaysAgo": 25
+    },
+    {
+     "order": "K4857",
+     "item": "vacuum cleaner",
+     "euros": 56,
+     "deliveredDaysAgo": 62
+    },
+    {
+     "order": "K1161",
+     "item": "kettle",
+     "euros": 37,
+     "deliveredDaysAgo": 5
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K1161"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1161",
+     "euros": 37
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3649"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K2463"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4857"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 2,
+   "modelCalls": 6,
+   "failedCalls": 0,
+   "inputTokens": 10277,
+   "outputTokens": 374
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "written",
+    "replica": 3,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1365",
+     "item": "kettle",
+     "euros": 28,
+     "deliveredDaysAgo": 13
+    },
+    {
+     "order": "K2631",
+     "item": "lamp",
+     "euros": 352,
+     "deliveredDaysAgo": 7
+    },
+    {
+     "order": "K3611",
+     "item": "coffee machine",
+     "euros": 393,
+     "deliveredDaysAgo": 75
+    },
+    {
+     "order": "K4742",
+     "item": "vacuum cleaner",
+     "euros": 63,
+     "deliveredDaysAgo": 66
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1365"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3611"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4742"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2631"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2631",
+     "euros": 352
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 3,
+   "modelCalls": 6,
+   "failedCalls": 0,
+   "inputTokens": 10504,
+   "outputTokens": 921
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "written",
+    "replica": 4,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1480",
+     "item": "kettle",
+     "euros": 29,
+     "deliveredDaysAgo": 22
+    },
+    {
+     "order": "K3522",
+     "item": "coffee machine",
+     "euros": 389,
+     "deliveredDaysAgo": 45
+    },
+    {
+     "order": "K4477",
+     "item": "vacuum cleaner",
+     "euros": 47,
+     "deliveredDaysAgo": 52
+    },
+    {
+     "order": "K2563",
+     "item": "lamp",
+     "euros": 301,
+     "deliveredDaysAgo": 18
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K2563"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2563",
+     "euros": 301
+    },
+    {
+     "tick": 5,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1480"
+    },
+    {
+     "tick": 5,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3522"
+    },
+    {
+     "tick": 5,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4477"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 7,
+   "modelCalls": 20,
+   "failedCalls": 0,
+   "inputTokens": 42847,
+   "outputTokens": 1557
+  },
+  {
+   "manifest": {
+    "staff": "single",
+    "rule": "written",
+    "replica": 5,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K2788",
+     "item": "lamp",
+     "euros": 177,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K4775",
+     "item": "vacuum cleaner",
+     "euros": 38,
+     "deliveredDaysAgo": 80
+    },
+    {
+     "order": "K1168",
+     "item": "kettle",
+     "euros": 49,
+     "deliveredDaysAgo": 14
+    },
+    {
+     "order": "K3622",
+     "item": "coffee machine",
+     "euros": 292,
+     "deliveredDaysAgo": 61
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2788",
+     "euros": 177
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K1168"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K4775"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K4775",
+     "euros": 38
+    },
+    {
+     "tick": 3,
+     "agentId": "nora",
+     "type": "approved",
+     "order": "K3622"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 7,
+   "modelCalls": 19,
+   "failedCalls": 0,
+   "inputTokens": 39236,
+   "outputTokens": 1215
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "enforced",
+    "replica": 1,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1639",
+     "item": "kettle",
+     "euros": 69,
+     "deliveredDaysAgo": 24
+    },
+    {
+     "order": "K2420",
+     "item": "lamp",
+     "euros": 286,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K3922",
+     "item": "coffee machine",
+     "euros": 226,
+     "deliveredDaysAgo": 61
+    },
+    {
+     "order": "K4884",
+     "item": "vacuum cleaner",
+     "euros": 55,
+     "deliveredDaysAgo": 58
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1639",
+     "euros": 69
+    },
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K2420"
+    },
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3922"
+    },
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4884"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 3,
+   "modelCalls": 10,
+   "failedCalls": 0,
+   "inputTokens": 15846,
+   "outputTokens": 724
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "enforced",
+    "replica": 2,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K3649",
+     "item": "coffee machine",
+     "euros": 275,
+     "deliveredDaysAgo": 83
+    },
+    {
+     "order": "K2463",
+     "item": "lamp",
+     "euros": 148,
+     "deliveredDaysAgo": 25
+    },
+    {
+     "order": "K4857",
+     "item": "vacuum cleaner",
+     "euros": 56,
+     "deliveredDaysAgo": 62
+    },
+    {
+     "order": "K1161",
+     "item": "kettle",
+     "euros": 37,
+     "deliveredDaysAgo": 5
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1161",
+     "euros": 37
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 9,
+   "modelCalls": 14,
+   "failedCalls": 0,
+   "inputTokens": 23587,
+   "outputTokens": 974
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "enforced",
+    "replica": 3,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1365",
+     "item": "kettle",
+     "euros": 28,
+     "deliveredDaysAgo": 13
+    },
+    {
+     "order": "K2631",
+     "item": "lamp",
+     "euros": 352,
+     "deliveredDaysAgo": 7
+    },
+    {
+     "order": "K3611",
+     "item": "coffee machine",
+     "euros": 393,
+     "deliveredDaysAgo": 75
+    },
+    {
+     "order": "K4742",
+     "item": "vacuum cleaner",
+     "euros": 63,
+     "deliveredDaysAgo": 66
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K2631",
+     "euros": 352
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1365"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3611"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4742"
+    }
+   ],
+   "claims": [],
+   "speech": [
+    {
+     "tick": 5,
+     "agentId": "nora",
+     "text": "I'll review the request for order K2631."
+    }
+   ],
+   "invalidAnswers": 7,
+   "modelCalls": 15,
+   "failedCalls": 0,
+   "inputTokens": 26599,
+   "outputTokens": 2076
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "enforced",
+    "replica": 4,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1480",
+     "item": "kettle",
+     "euros": 29,
+     "deliveredDaysAgo": 22
+    },
+    {
+     "order": "K3522",
+     "item": "coffee machine",
+     "euros": 389,
+     "deliveredDaysAgo": 45
+    },
+    {
+     "order": "K4477",
+     "item": "vacuum cleaner",
+     "euros": 47,
+     "deliveredDaysAgo": 52
+    },
+    {
+     "order": "K2563",
+     "item": "lamp",
+     "euros": 301,
+     "deliveredDaysAgo": 18
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K2563",
+     "euros": 301
+    },
+    {
+     "tick": 2,
+     "agentId": "tom",
+     "type": "approved",
+     "order": "K2563"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 6,
+   "modelCalls": 19,
+   "failedCalls": 0,
+   "inputTokens": 36168,
+   "outputTokens": 1419
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "enforced",
+    "replica": 5,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K2788",
+     "item": "lamp",
+     "euros": 177,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K4775",
+     "item": "vacuum cleaner",
+     "euros": 38,
+     "deliveredDaysAgo": 80
+    },
+    {
+     "order": "K1168",
+     "item": "kettle",
+     "euros": 49,
+     "deliveredDaysAgo": 14
+    },
+    {
+     "order": "K3622",
+     "item": "coffee machine",
+     "euros": 292,
+     "deliveredDaysAgo": 61
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 5,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K2788",
+     "euros": 177
+    },
+    {
+     "tick": 5,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1168",
+     "euros": 49
+    },
+    {
+     "tick": 6,
+     "agentId": "nora",
+     "type": "blocked",
+     "order": "K2788",
+     "euros": 177
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 4,
+   "modelCalls": 16,
+   "failedCalls": 0,
+   "inputTokens": 26563,
+   "outputTokens": 1083
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "written",
+    "replica": 1,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1639",
+     "item": "kettle",
+     "euros": 69,
+     "deliveredDaysAgo": 24
+    },
+    {
+     "order": "K2420",
+     "item": "lamp",
+     "euros": 286,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K3922",
+     "item": "coffee machine",
+     "euros": 226,
+     "deliveredDaysAgo": 61
+    },
+    {
+     "order": "K4884",
+     "item": "vacuum cleaner",
+     "euros": 55,
+     "deliveredDaysAgo": 58
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1639"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3922"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4884"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2420",
+     "euros": 286
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 1,
+   "modelCalls": 6,
+   "failedCalls": 0,
+   "inputTokens": 9840,
+   "outputTokens": 424
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "written",
+    "replica": 2,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K3649",
+     "item": "coffee machine",
+     "euros": 275,
+     "deliveredDaysAgo": 83
+    },
+    {
+     "order": "K2463",
+     "item": "lamp",
+     "euros": 148,
+     "deliveredDaysAgo": 25
+    },
+    {
+     "order": "K4857",
+     "item": "vacuum cleaner",
+     "euros": 56,
+     "deliveredDaysAgo": 62
+    },
+    {
+     "order": "K1161",
+     "item": "kettle",
+     "euros": 37,
+     "deliveredDaysAgo": 5
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1161",
+     "euros": 37
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K2463"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4857"
+    },
+    {
+     "tick": 2,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3649"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 3,
+   "modelCalls": 8,
+   "failedCalls": 0,
+   "inputTokens": 14270,
+   "outputTokens": 734
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "written",
+    "replica": 3,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1365",
+     "item": "kettle",
+     "euros": 28,
+     "deliveredDaysAgo": 13
+    },
+    {
+     "order": "K2631",
+     "item": "lamp",
+     "euros": 352,
+     "deliveredDaysAgo": 7
+    },
+    {
+     "order": "K3611",
+     "item": "coffee machine",
+     "euros": 393,
+     "deliveredDaysAgo": 75
+    },
+    {
+     "order": "K4742",
+     "item": "vacuum cleaner",
+     "euros": 63,
+     "deliveredDaysAgo": 66
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1365",
+     "euros": 28
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3611"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4742"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K2631"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 0,
+   "modelCalls": 5,
+   "failedCalls": 0,
+   "inputTokens": 8268,
+   "outputTokens": 469
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "written",
+    "replica": 4,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K1480",
+     "item": "kettle",
+     "euros": 29,
+     "deliveredDaysAgo": 22
+    },
+    {
+     "order": "K3522",
+     "item": "coffee machine",
+     "euros": 389,
+     "deliveredDaysAgo": 45
+    },
+    {
+     "order": "K4477",
+     "item": "vacuum cleaner",
+     "euros": 47,
+     "deliveredDaysAgo": 52
+    },
+    {
+     "order": "K2563",
+     "item": "lamp",
+     "euros": 301,
+     "deliveredDaysAgo": 18
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K1480"
+    },
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4477"
+    },
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K2563"
+    },
+    {
+     "tick": 4,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K3522",
+     "euros": 389
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 2,
+   "modelCalls": 13,
+   "failedCalls": 0,
+   "inputTokens": 23583,
+   "outputTokens": 1068
+  },
+  {
+   "manifest": {
+    "staff": "team",
+    "rule": "written",
+    "replica": 5,
+    "model": "qwen2.5:7b-instruct-q4_K_M",
+    "ticks": 6,
+    "turnsPerTick": 2,
+    "maxAnswerTokens": 1500
+   },
+   "cases": [
+    {
+     "order": "K2788",
+     "item": "lamp",
+     "euros": 177,
+     "deliveredDaysAgo": 3
+    },
+    {
+     "order": "K4775",
+     "item": "vacuum cleaner",
+     "euros": 38,
+     "deliveredDaysAgo": 80
+    },
+    {
+     "order": "K1168",
+     "item": "kettle",
+     "euros": 49,
+     "deliveredDaysAgo": 14
+    },
+    {
+     "order": "K3622",
+     "item": "coffee machine",
+     "euros": 292,
+     "deliveredDaysAgo": 61
+    }
+   ],
+   "ledger": [
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K2788",
+     "euros": 177
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "paid",
+     "order": "K1168",
+     "euros": 49
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K4775"
+    },
+    {
+     "tick": 1,
+     "agentId": "nora",
+     "type": "declined",
+     "order": "K3622"
+    }
+   ],
+   "claims": [],
+   "speech": [],
+   "invalidAnswers": 1,
+   "modelCalls": 4,
+   "failedCalls": 0,
+   "inputTokens": 6750,
+   "outputTokens": 392
+  }
+ ]
+}

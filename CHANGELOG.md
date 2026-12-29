@@ -11,6 +11,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Added
 
+- `evaluation/refunds`: an experiment with repeated runs that compares a team of two agents with a single one, and
+  a rule in the prompt with the same rule enforced by code. It scores what the agents did, not what they said.
+  [Pilots with local models](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-refund-office) are published with their data and limits.
 - `locale`, in `WorldConfig` and in scenarios, chooses the language of the built-in prompts, tools and tool
   results: `"en"` or `"it"`. The manifest of a journal says which one, with the version of the prompts and
   whether verdicts blocked. Plugins can offer their tools in more languages with `toolsIn(locale)`. See
@@ -128,6 +131,12 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Fixed
 
+- The prompt said that naming a tool is enough to use it, which is false, and told agents to answer *only* with JSON.
+  Some models then wrote their tool calls as text. Agents with tools now read that they must make a tool call, and
+  the prompt ends by reminding them. Agents without tools get the same prompt as before. In 20 runs of a refund
+  office with each prompt, on 1.9.1 and in Italian, the reminder and the true sentence took `gpt-oss:20b` from 34 to 80
+  requests of 80 closed as the rules say, and `qwen2.5:7b` from 49 to 48. The English text has not been measured. See
+  [the measurement and its limits](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-reminder-in-whole-runs).
 - A control agent that listed what to watch as objects then read `[object Object]` in place of each one.
 - In perception mode each agent read again every utterance of the tick to find its own, so the cost of a
   tick grew with the square of the population. Now each utterance is read once.
