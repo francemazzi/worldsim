@@ -29,6 +29,7 @@ The one place to look up what is decided, what is proposed and what is still ope
 | [019](./adr/019-resuming-connected-worlds.md) | Resuming connected worlds together | **Accepted** | RM-069 |
 | [020](./adr/020-hybrid-populations.md) | Populations that mix models and rules | **Accepted** | RM-070 |
 | [021](./adr/021-one-package.md) | One package with enforced boundaries | **Accepted** | RM-071 |
+| [022](./adr/022-studio-areas.md) | Studio in a few areas around the running world | Proposed | RM-079, RM-081 |
 
 Proposed means written up with a recommendation and waiting for the maintainer.
 
@@ -68,7 +69,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | OQ-007 | Which real dataset and partner could support an agri-food pilot? | Without data the vertical is a demo | RM-050 |
 | OQ-008 | Should 2.0 refuse a database store without a scope, or give it the scope of its world? | Until then a shared database only causes a warning | RM-053 |
 | OQ-009 | Do long runs need a saved state, to resume without repeating everything before? | A replay makes no calls but repeats the work of the engine. It would need plugins to save and load themselves | RM-037 |
-| OQ-010 | Should Studio keep one page for each feature, or be organised in a few areas around the running world? | Every new view has to find its place in it. The answer depends on who Studio is for (OQ-001) and needs an ADR | RM-079 |
+| OQ-010 | Should Studio keep one page for each feature, or be organised in a few areas around the running world? | Every new view has to find its place in it. The answer depends on who Studio is for (OQ-001) and needs an ADR. On 2026-12-29 the maintainer chose the areas, in two steps. [ADR 022](./adr/022-studio-areas.md) proposes which ones, and this question closes when it is accepted | RM-081 |
 
 ## Known divergences
 

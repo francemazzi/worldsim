@@ -76,8 +76,8 @@ describe("the address of a page of Studio", () => {
   it.each<[string, (tab: Awaited<ReturnType<typeof open>>) => Promise<void>, Record<string, string>, string, string]>([
     ["the dashboard", async () => {}, {}, "h1", "Dashboard"],
     ["the list of agents", (tab) => tab.go("agents"), { page: "agents" }, "h1", "Agents"],
-    ["an agent", async (tab) => { await tab.go("agents"); await tab.click("[data-agent-detail=bruno]"); }, { page: "agents", agent: "bruno" }, "h1", "bruno"],
-    ["the reasons of an action", async (tab) => { await tab.go("events"); await tab.click('[data-why="bruno:3:1"]'); }, { page: "why", action: "bruno:3:1" }, "#why-action", "bruno heard it 3"],
+    ["an agent", async (tab) => { await tab.go("agents"); await tab.click("[data-agent=bruno]"); }, { page: "agents", agent: "bruno" }, "#panel-title", "bruno"],
+    ["the reasons of an action", async (tab) => { await tab.go("events"); await tab.click('[data-why="bruno:3:1"]'); }, { page: "events", action: "bruno:3:1" }, "#why-action", "bruno heard it 3"],
     ["the report", (tab) => tab.go("report"), { page: "report" }, "#page", "111"],
     ["a section of the report", async (tab) => { await tab.go("report"); await tab.click("[data-report-subtab=network]"); }, { page: "report", section: "network" }, "[data-report-subtab][aria-pressed=true]", "Network"],
     ["the runs", (tab) => tab.go("worlds"), { page: "worlds" }, "h1", "World Runs"],
@@ -107,9 +107,10 @@ describe("the address of a page of Studio", () => {
     const tab = await open();
     await tab.run("third");
     await tab.go("agents");
-    await tab.click("[data-agent-detail=ada]");
-    await tab.shows("h1", "ada");
+    await tab.click("[data-agent=ada]");
+    await tab.shows("#panel-title", "ada");
     await tab.go("report");
+    await expect.poll(() => tab.text("#panel")).toBe("");
     await tab.click("[data-report-subtab=dialogue]");
     await tab.shows("[aria-pressed=true]", "Dialogue");
     const selector = tab.document.getElementById("world-selector");
@@ -125,13 +126,15 @@ describe("the address of a page of Studio", () => {
     back();
     await tab.shows("[aria-pressed=true]", "Overview");
     back();
-    await tab.shows("h1", "ada");
-    back();
+    await tab.shows("#panel-title", "ada");
     await tab.shows("h1", "Agents");
+    back();
+    await expect.poll(() => tab.text("#panel")).toBe("");
+    expect(tab.text("h1")).toBe("Agents");
     back();
     await tab.shows("h1", "Dashboard");
     tab.window.history.go(2);
-    await tab.shows("h1", "ada");
+    await tab.shows("#panel-title", "ada");
     expect(tab.address()).toEqual({ page: "agents", agent: "ada", world: "harbour", run: "third" });
   });
 
@@ -145,11 +148,13 @@ describe("the address of a page of Studio", () => {
     expect(tab.window.history.length).toBe(steps);
   });
 
-  it("goes to the event log from the reasons of an action that was opened by its address", async () => {
+  it("opens the event log with the reasons beside it, for an address of when they were a page", async () => {
     const tab = await open("#page=why&action=bruno:3:1&world=square&run=first");
     await tab.shows("#why-action", "bruno heard it 3");
-    await tab.click("#why-back");
-    await tab.shows("h1", "Event Log");
+    expect(tab.text("h1")).toBe("Event Log");
+    expect(tab.address()).toEqual({ page: "events", action: "bruno:3:1", world: "square", run: "first" });
+    await tab.click("#panel-close");
+    await expect.poll(tab.address).toEqual({ page: "events", world: "square", run: "first" });
     await tab.run("first");
   });
 
@@ -216,9 +221,10 @@ describe("the address of a page of Studio", () => {
 
     it("says so for an agent, with a way out", async () => {
       const tab = await open("#page=agents&agent=nobody&world=square&run=first");
-      await tab.shows("#page", "not in this run");
-      await tab.click("#page [data-nav=agents]");
-      await tab.shows("h1", "Agents");
+      await tab.shows("#panel", "not in this run");
+      expect(tab.text("h1")).toBe("Agents");
+      await tab.click("#panel-close");
+      await expect.poll(tab.address).toEqual({ page: "agents", world: "square", run: "first" });
     });
 
     it("opens the dashboard for a page", async () => {

@@ -16,11 +16,25 @@ npx worldsim studio
 
 ## Main sections
 
+- **Dashboard** — what is happening, and [who changed](#what-is-happening-and-who-changed) after which intervention
 - **Agents** — inspect profile, current status, goals, mood and energy in real time
-- **Timeline** — follow what happens at each tick, with a chronological event stream
+- **Event Log** — follow what happens at each tick, in sentences, with the newest first
 - **Perception** — when `interaction.mode === "perception"`: live stimuli on the bus, open topics, ranked percepts and active needs per agent (see [Perception Layer](/perception))
 - **Relationship Graph** — visualize who influences whom and how social ties evolve
 - **Report** — review post-run metrics, trends, and behavior distribution
+
+## What is happening, and who changed
+
+The **Dashboard** starts with the state of the world and its latest events. Next to them, **Who changed** compares the mood and the energy of each agent now with those before an [intervention](./creating-scenarios.md#interventions-what-happens-to-the-world), or at the start when there was none. Choose another moment from the list.
+
+- The comparison starts from the values that agents had when the intervention arrived, before they could react.
+- What changed after an intervention need not have changed because of it. To tell the two apart, compare [branches](#trying-another-future) with and without it.
+- Studio keeps the start and the last 20 ticks with an intervention, from when it is opened. It compares nothing for ticks that it has not seen.
+- The first 200 agents are listed: another mood first, then the largest difference in energy. The totals count everyone except control agents.
+
+Scripts read the same from `GET /api/changes`, with `since` for a moment other than the latest: `start`, or the tick of an intervention.
+
+The name of an agent opens their details beside the page, and **Why?** opens [the reasons of an action](#why-did-they-act). **Close** or Escape goes back to where you were. In a window narrower than 1000 px they take the place of the page until you close them.
 
 ## With a keyboard or a phone
 
@@ -38,7 +52,7 @@ Each chart has a legend above it. Point at a cell, a bar or a line, or tap it, t
 
 ## Addresses
 
-The address of the browser says what is on screen: the page, the world and the run, and the agent, the action or the section of the report. You can reload it, keep it as a bookmark, copy it to another tab or go back.
+The address of the browser says what is on screen: the page, the world and the run, the section of the report, and the agent or the action that is open beside it. You can reload it, keep it as a bookmark, copy it to another tab or go back.
 
 ```text
 http://localhost:4400/#page=agents&agent=ada&world=village&run=5f0c2a9e-...
@@ -47,6 +61,7 @@ http://localhost:4400/#page=agents&agent=ada&world=village&run=5f0c2a9e-...
 - **A run stays the one you asked for**, also when a later run has the same world, such as a [branch](#trying-another-future). **Open** in **World Runs** shows any other.
 - **Runs live as long as Studio does.** After a restart an old address opens the latest run instead, and Studio says so.
 - **The token is never part of it**, so whoever gets the address needs their own way in. When you open Studio with `#token=...`, the page takes the token out at once.
+- Addresses of agents and of reasons from before they opened beside the page still work.
 - Filters of the event log, searches and the runs chosen for a comparison are not in the address.
 
 ## Pause, resume and stop
@@ -62,7 +77,7 @@ In code, [`start()` also resolves at a pause](./ticks.md#pause-resume-stop). A s
 
 ## Why did they act?
 
-Each action in the **Event Log** has a button, **Why?**, that opens what is known about it: what the agent read, what did not reach it and for which reason, the rules and the verdict, what followed, and the cost of the turn. From what it read you can go back to the action of whoever said it.
+Each action in the **Event Log** and on the **Dashboard** has a button, **Why?**, that opens what is known about it beside the page: what the agent read, what did not reach it and for which reason, the rules and the verdict, what followed, and the cost of the turn. From what it read you can go back to the action of whoever said it.
 
 It reads the [journal of the run](./run-journal.md#why-an-agent-did-something), so the run must have one: set `WorldConfig.journal`, or give the command line a folder. An action can be opened once its tick has ended.
 

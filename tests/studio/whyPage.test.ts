@@ -53,10 +53,11 @@ describe("the view Why did they act?", () => {
     click('#why-read [data-why="ada:2:1"]');
     await shows("#why-action", "news 2");
     expect(text("#why-effects")).toContain("bruno");
-    click("#why-back");
+    click("#panel-back");
     await shows("#why-action", "bruno heard it 3");
-    click("#why-back");
-    await shows("#page", "Event Log");
+    click("#panel-close");
+    expect(text("#page")).toContain("Event Log");
+    await expect.poll(() => text("#panel")).toBe("");
   });
 
   it("shows the rule that blocked an action", async () => {
@@ -71,6 +72,6 @@ describe("the view Why did they act?", () => {
   it("says how to record a run that has no journal", async () => {
     const { shows, click } = await open({ config: { journal: undefined } });
     click('[data-why="bruno:3:1"]');
-    await shows("#page", "This run is not recorded");
+    await shows("#panel", "This run is not recorded");
   });
 });
