@@ -92,7 +92,7 @@ const llm = resolveLlmEnv();
 if (!llm) throw new Error("Set OPENAI_API_KEY or OPENROUTER_API_KEY");
 
 const world = new WorldEngine({
-  worldId: "my-village",
+  worldId: "my-team",
   maxTicks: 20,
   llm,
   memoryStore: new InMemoryMemoryStore(),
@@ -102,16 +102,16 @@ const world = new WorldEngine({
 world.use(ConsoleLoggerPlugin);
 
 world.addAgent({
-  id: "maria",
+  id: "sofia",
   role: "person",
-  name: "Maria Rossi",
+  name: "Sofia",
   iterationsPerTick: 2,
   profile: {
-    name: "Maria Rossi",
+    name: "Sofia",
     personality: ["practical", "stubborn"],
-    goals: ["Save the harvest"],
+    goals: ["Deliver the project on time"],
   },
-  systemPrompt: "You are Maria, a farmer worried about water rationing.",
+  systemPrompt: "You are Sofia, a project manager whose best developer has just left.",
 });
 
 await world.start();
@@ -181,7 +181,7 @@ npm run emergence:chart:render   # draws the charts from the saved data, no key 
 | Goal | Start here |
 | --- | --- |
 | Watch a ready-made scenario | `npx worldsim demo` or `npx worldsim studio` |
-| Build your own policy simulation | Copy `evaluation/scenarios/water-rationing/` |
+| Simulate a public policy | Copy `evaluation/scenarios/water-rationing/` |
 | Test realistic location/senses behavior | Read [Perception Layer](/perception) and copy `evaluation/scenarios/village-realistic/` |
 | Compare legacy vs perception | `npm run eval:compare-perception` |
 | Integrate WorldSim in an app | Use `WorldEngine`, stores, plugins and the generated `SimulationReport` |

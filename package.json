@@ -1,7 +1,7 @@
 {
   "name": "worldsim",
   "version": "2.0.0-alpha.0",
-  "description": "Simulate how communities react to new rules, events, or policies — multi-agent simulation engine for TypeScript",
+  "description": "Simulate a company, a community or a team of AI agents, change one thing and see how the group reacts. Multi-agent simulation engine for TypeScript",
   "engines": {
     "node": ">=22"
   },
@@ -67,6 +67,7 @@
     "agent-based-modeling",
     "agent-based-simulation",
     "community",
+    "company-simulation",
     "generative-agents",
     "langgraph",
     "llm",

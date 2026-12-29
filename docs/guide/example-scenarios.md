@@ -1,5 +1,13 @@
 # Example Scenarios
 
+A scenario is a group, its rules and a change. These are ready to run, grouped by what they are about.
+
+## Companies and teams
+
+**Office floor** — 6 people in an open space and in meeting rooms, who hear only what is near them. The CEO talks strategy with the CFO behind a door. Who knows, and who is left out? The prompts are in Italian.
+
+## Communities, markets and public policies
+
 **Community Policy Impact** — 8 villagers face a new water rationing policy. The farmer resists, the mayor defends, the priest mediates, the technologist proposes solutions. Who forms coalitions? Who complies?
 
 **Market Price Shocks** — 10 marketplace agents react when grain prices double overnight. Sellers profit, buyers protest, regulators intervene. Economic reasoning emerges from personality-driven agents.
@@ -8,7 +16,7 @@
 
 See [`evaluation/`](https://github.com/francemazzi/worldsim/tree/main/evaluation) for repeatable scenarios with expected behaviors and quality criteria.
 
-## A short example in English
+### A short example in English
 
 [`examples/water-rationing`](https://github.com/francemazzi/worldsim/tree/main/examples/water-rationing) runs six villagers for five ticks and prints a readable transcript. The animation in the README comes from it. From a clone of the repository, with a free local model:
 
@@ -21,7 +29,7 @@ OPENAI_API_KEY=ollama LLM_BASE_URL=http://localhost:11434/v1 \
 
 Add `--studio` to follow the run in the dashboard. The text changes at every run.
 
-## One reservoir, two ways to share it
+### One reservoir, two ways to share it
 
 [`examples/irrigation-consortium`](https://github.com/francemazzi/worldsim/tree/main/examples/irrigation-consortium) can be checked by hand, because no model takes part. A consortium has a reservoir and two farms of 30 and 10 hectares. The run is repeated from the same past, and from tick 8 the water is shared in equal parts or by area:
 
@@ -49,6 +57,8 @@ At tick 5 only the technician gets the forecast. The southern farm, near the off
 The temperatures are the recording of a week in Florence that the community demo uses. The consortium, its reservoir and its numbers are made up, and people follow a script: the table shows that the engine does what it says, not how farmers would behave.
 
 ## Available scenarios
+
+These are in `evaluation/scenarios/`:
 
 | Scenario | Focus |
 | --- | --- |

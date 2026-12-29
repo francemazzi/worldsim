@@ -5,7 +5,7 @@
 <h1 align="center">WorldSim</h1>
 
 <p align="center">
-  <b>Announce a new rule to a village of AI characters.<br>See who complies, who resists and who looks for another way.</b>
+  <b>Simulate a company, a community or a team of AI agents.<br>Change one thing and see how the group reacts.</b>
 </p>
 
 <p align="center">
@@ -22,15 +22,23 @@
   <a href="https://francemazzi.github.io/worldsim/ROADMAP">Roadmap</a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/water-rationing-demo.gif" alt="Six villagers talk about their day. The mayor announces water rationing and each of them reacts differently." width="100%">
-</p>
+WorldSim is a TypeScript library that simulates a group of people or AI agents. You describe who is in the group, what they know and which rules apply. Then you introduce a change and follow who hears about it, what they say and what they do.
 
-<p align="center">
-  <em>The first two ticks of a real run on a laptop, with WorldSim 1.7 and a local 7B model (qwen2.5), played faster. <a href="https://github.com/francemazzi/worldsim/tree/main/examples/water-rationing">Code</a> · <a href="https://github.com/francemazzi/worldsim/blob/main/docs/public/water-rationing-run.txt">Full transcript</a></em>
-</p>
+| You simulate | Who is in it | What you change | What you look at |
+| --- | --- | --- | --- |
+| **A company** | Managers, developers, customer support | The launch moves up by two days | Who knows, who is left out |
+| **A public policy** | Residents, shopkeepers, the mayor | Water is rationed | Who complies, who protests |
+| **A team of AI agents** | A support agent and a finance agent, with tools | Large refunds need an approval | Who follows the rule, where work gets stuck |
+| **A team of people** | Five colleagues with different priorities | One of them leaves in the middle of a project | Who takes over, what is forgotten |
 
-WorldSim is a multi-agent simulation engine for Node.js and TypeScript. You describe the people, the rules and the event. The engine then moves time forward, while the agents talk, act, remember and build relationships.
+The engine is the same for all of them. The public policy is the demo below, the company is the [code example](#build-your-own-world), and the others are worlds you can write. [More scenarios](https://francemazzi.github.io/worldsim/guide/example-scenarios) are ready to run: a market, a rumour, an office, a reservoir that two farms share.
+
+## How it works
+
+1. **Describe the group.** Each agent has a role, a character, goals and, if you want, tools, a place and a model of its own.
+2. **Set the rules.** Agents can read them, and a governance agent can block the actions that break them.
+3. **Introduce a change.** An announcement, a private message, a new rule or a new price, at the moment you choose.
+4. **Follow what happens.** Time moves in steps called *ticks*. At each tick agents notice what reaches them, think, talk and act, and you can trace who told whom.
 
 ## Try it
 
@@ -53,7 +61,7 @@ npx worldsim demo --offline
   Dario  200 litres  200 litres  nobody              hill, 780 m from the square
 ```
 
-The replies are scripted. The engine decides who hears what, as it does with a real model.
+The group here is a village that shares a well, and the change is a limit on water. Dario lives too far away: he never hears about it and draws as much as before. The replies are scripted. The engine decides who hears what, as it does with a real model.
 
 **With OpenAI:**
 
@@ -76,7 +84,7 @@ Both start an Italian village for six ticks and open the Studio dashboard at `ht
 npm install worldsim
 ```
 
-Save this as `village.mts` and run it with `npx tsx village.mts`:
+This is a company of two, where a launch date changes. Save it as `company.mts` and run it with `npx tsx company.mts`:
 
 ```typescript
 import { WorldEngine, resolveLlmEnv } from "worldsim";
@@ -84,29 +92,29 @@ import { WorldEngine, resolveLlmEnv } from "worldsim";
 const llm = resolveLlmEnv(); // reads OPENAI_API_KEY, LLM_BASE_URL and LLM_MODEL
 if (!llm) throw new Error("Set OPENAI_API_KEY first");
 
-const world = new WorldEngine({ worldId: "village", maxTicks: 4, llm });
+const company = new WorldEngine({ worldId: "company", maxTicks: 4, llm });
 
-world.addAgent({
-  id: "maria",
+company.addAgent({
+  id: "nina",
   role: "person",
-  name: "Maria",
-  systemPrompt: "You are Maria, a stubborn tomato farmer. Speak in short English sentences.",
+  name: "Nina",
+  systemPrompt: "You are Nina, a product manager who has promised a lot to customers. Speak in short English sentences.",
 });
-world.addAgent({
-  id: "anthony",
+company.addAgent({
+  id: "omar",
   role: "person",
-  name: "Anthony",
-  systemPrompt: "You are Anthony, the proud mayor. Speak in short English sentences.",
+  name: "Omar",
+  systemPrompt: "You are Omar, a careful developer who still has tests to finish. Speak in short English sentences.",
 });
 
 // The event you want to test
-world.intervene({
-  id: "rationing",
+company.intervene({
+  id: "new-date",
   atTick: 2,
-  publicEvent: { text: "Water is rationed from today: 50 litres a day for each household." },
+  publicEvent: { text: "From the director: we go live on Wednesday, not on Friday." },
 });
 
-world.use({
+company.use({
   name: "transcript",
   version: "1.0.0",
   async onAgentAction(action) {
@@ -115,12 +123,12 @@ world.use({
   },
 });
 
-await world.start();
+await company.start();
 ```
 
 ## What you can do with it
 
-- **Test a rule before you announce it.** Add a policy, a price shock or a rumour at any tick, then read how the group reacts.
+- **Rehearse a change.** Add a policy, a price shock or a rumour at any tick, then read how the group reacts.
 - **Give agents limited senses.** With the optional [perception layer](https://francemazzi.github.io/worldsim/perception), agents react only to what they can hear or see from where they are.
 - **Enforce rules in code.** A governance agent [blocks an action that breaks a rule](https://francemazzi.github.io/worldsim/guide/creating-scenarios) before it takes effect, or only records it.
 - **Trace the causes.** A run can be [recorded](https://francemazzi.github.io/worldsim/guide/run-journal), with its prompts, messages and who perceived what.
@@ -128,7 +136,19 @@ await world.start();
 - **Use the model you want.** Any OpenAI-compatible API works: OpenAI, OpenRouter, Ollama. Each agent can have its own model.
 - **Embed it.** It is a library: write plugins, give agents tools, and store data in memory, Redis, Neo4j or PostgreSQL.
 
-WorldSim is good for exploring what could happen and for finding reactions you had not thought of. It does not predict what real people will do.
+WorldSim is good for exploring what could happen and for finding reactions you had not thought of. It does not predict what real people will do, and one run is an anecdote: repeat it before you draw a conclusion.
+
+## An example: a village without enough water
+
+The mayor rations water, and six villagers react.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/water-rationing-demo.gif" alt="Six villagers talk about their day. The mayor announces water rationing and each of them reacts differently." width="100%">
+</p>
+
+<p align="center">
+  <em>The first two ticks of a real run on a laptop, with WorldSim 1.7 and a local 7B model (qwen2.5), played faster. <a href="https://github.com/francemazzi/worldsim/tree/main/examples/water-rationing">Code</a> · <a href="https://github.com/francemazzi/worldsim/blob/main/docs/public/water-rationing-run.txt">Full transcript</a></em>
+</p>
 
 ## Studio
 
@@ -136,7 +156,7 @@ WorldSim is good for exploring what could happen and for finding reactions you h
   <img src="https://raw.githubusercontent.com/francemazzi/worldsim/main/docs/public/studio-agents.png" alt="WorldSim Studio showing the six villagers with their mood, energy and goals" width="100%">
 </p>
 
-<p align="center"><em>The same village after five ticks. Maria is frustrated, Marco is irritated and the mayor is proud.</em></p>
+<p align="center"><em>The village of the animation after five ticks. Maria is frustrated, Marco is irritated and the mayor is proud.</em></p>
 
 ## Documentation
 
