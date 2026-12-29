@@ -7,12 +7,16 @@ import { fingerprint } from "./fingerprint.js";
 import { JournalReader } from "./JournalReader.js";
 import { recordedTicks } from "./recordedTicks.js";
 
-/** In the order in which a tick goes, so that the first difference is the one that others can come from. */
+/** What is compared. Among differences that do not depend on each other, the first type here is reported. */
 const ORDER: ReadonlyArray<JournalEntry["type"]> = [
   "tool:definition", "arrival", "intervention", "rules", "mcp:tools", "world:order", "turn", "model:call", "tool:call", "event", "message", "stimulus", "departure",
   "agent:state", "entity:state", "relationships",
 ];
 const compared = new Set(ORDER);
+/** What an agent does while the others do the same: who finished first says nothing. */
+const THINKING = new Set<JournalEntry["type"]>(["turn", "model:call", "tool:call"]);
+/** What a tool can do before its call is written, with its result. */
+const EFFECTS = new Set<JournalEntry["type"]>(["event", "message", "stimulus"]);
 
 const NOTHING = { actions: 0, messages: 0, toolCalls: 0, blockedActions: 0, tokens: 0 };
 
@@ -108,14 +112,13 @@ function findDivergence(tick: number, first: JournalEntry[], here: JournalEntry[
     [...own].flatMap(([key, entries]) => entries.slice(other.get(key)?.length ?? 0));
   const missing = onlyIn(inFirst, inHere);
   const added = onlyIn(inHere, inFirst);
-  const all = [...missing, ...added].sort(inOrder);
-  const cause = all[0];
+  const cause = [...originsOf(first, missing), ...originsOf(here, added)].sort(inOrder)[0]?.entry;
   if (!cause) return undefined;
   const same = ({ type, id }: JournalEntry): boolean => type === cause.type && id === cause.id;
   return {
     tick,
     cause: { type: cause.type, subject: cause.subject, first: factOf(missing.find(same)), here: factOf(added.find(same)) },
-    differences: all.length,
+    differences: missing.length + added.length,
   };
 }
 
@@ -134,9 +137,56 @@ function byContent(entries: JournalEntry[]): Map<string, JournalEntry[]> {
   return known;
 }
 
-function inOrder(a: JournalEntry, b: JournalEntry): number {
-  // Agents think at the same time: who finished first says nothing.
-  return ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+interface Origin {
+  entry: JournalEntry;
+  /** How many times agents had acted, one after the other, when it happened. */
+  round: number;
+}
+
+/**
+ * The different entries of a run that no other different entry comes before. There can be several,
+ * because agents think at the same time. They read what others did only after a `world:order`. A
+ * round with one agent is not in the journal: the others have finished, and only its own turn goes on.
+ */
+function originsOf(entries: JournalEntry[], different: JournalEntry[]): Origin[] {
+  const isDifferent = new Set(different);
+  const origins: Origin[] = [];
+  const persons = new Set<string | undefined>();
+  const changed = new Set<string | undefined>();
+  let round = 0;
+  for (const entry of callsBeforeEffects(entries)) {
+    const { type, subject } = entry;
+    if (type === "world:order") {
+      if (origins.length > 0) break;
+      round++;
+    }
+    // Control agents have no turn. They judge what the others do, so they come after it.
+    if (type === "turn") persons.add(subject);
+    if (!isDifferent.has(entry)) continue;
+    const alone = THINKING.has(type) && persons.has(subject);
+    if (origins.length === 0 || (alone && !changed.has(subject))) origins.push({ entry, round });
+    if (!alone) break;
+    changed.add(subject);
+  }
+  return origins;
+}
+
+/** A call to a tool is written when it ends, after what it did. */
+function callsBeforeEffects(entries: JournalEntry[]): JournalEntry[] {
+  const ordered: JournalEntry[] = [];
+  for (const entry of entries) {
+    let at = ordered.length;
+    if (entry.type === "tool:call") {
+      while (at > 0 && EFFECTS.has(ordered[at - 1]!.type) && ordered[at - 1]!.subject === entry.subject) at--;
+    }
+    ordered.splice(at, 0, entry);
+  }
+  return ordered;
+}
+
+function inOrder(a: Origin, b: Origin): number {
+  return a.round - b.round || ORDER.indexOf(a.entry.type) - ORDER.indexOf(b.entry.type)
+    || (a.entry.id < b.entry.id ? -1 : a.entry.id > b.entry.id ? 1 : 0);
 }
 
 function factOf(entry: JournalEntry | undefined): Pick<JournalEntry, "id" | "facts" | "content"> | undefined {

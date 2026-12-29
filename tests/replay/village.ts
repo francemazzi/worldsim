@@ -18,6 +18,8 @@ export interface VillageOptions {
   offline?: boolean;
   /** Changes what models answer. */
   mood?: string;
+  /** The tick from which `mood` counts. Default: 0, before the first one. */
+  moodFromTick?: number;
   greeting?: string;
   tools?: AgentTool[];
   /** The process is killed at this call to a model, with no time to save anything. */
@@ -42,8 +44,9 @@ function createVectorStore(): VectorStore {
 }
 
 /** A world with a bit of everything. The answers depend on every word of the prompt and take random times. */
-export function createVillage(config: Partial<WorldConfig> = {}, { offline = false, mood = "", greeting = "Be kind.", tools = [], dieAtCall }: VillageOptions = {}) {
+export function createVillage(config: Partial<WorldConfig> = {}, { offline = false, mood = "", moodFromTick = 0, greeting = "Be kind.", tools = [], dieAtCall }: VillageOptions = {}) {
   const outside: Outside = { models: 0, embeddings: 0, calls: [] };
+  let tick = 0;
   const reach = async (what: "models" | "embeddings"): Promise<void> => {
     if (offline) throw new Error("There is no network.");
     outside[what]++;
@@ -59,7 +62,7 @@ export function createVillage(config: Partial<WorldConfig> = {}, { offline = fal
         .map(([, actionId]) => ({ actionId, verdict: digest(actionId!) % 4 === 0 ? "warned" : "allowed", reason: "seen" }));
       return { content: JSON.stringify(verdicts), usage };
     }
-    const dice = digest(mood + prompt);
+    const dice = digest((tick >= moodFromTick ? mood : "") + prompt);
     const call = (name: string, args: Record<string, unknown>): LLMResponse => ({ content: "", usage, toolCalls: [{ id: "1", name, arguments: args }] });
     if (messages.at(-1)!.role !== "tool") {
       if (dice % 5 === 0) return call("buy_goods", { good: "bread", quantity: 1, seller: "shop" });
@@ -100,6 +103,7 @@ export function createVillage(config: Partial<WorldConfig> = {}, { offline = fal
     interaction: { mode: "perception", defaultSenses: [{ channel: "sound", radiusKm: 0.1 }, { channel: "sight", radiusKm: 0.1 }, { channel: "language" }] },
     ...config,
   });
+  engine.on("tick", (now) => { tick = now; });
   const resources = new FiniteResourcesPlugin();
   const economy = new EconomyPlugin({
     market: "market", resources,

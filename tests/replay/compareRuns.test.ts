@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compareRuns } from "../../src/index.js";
-import type { RunMetric, WorldConfig, WorldIntervention } from "../../src/index.js";
+import type { AgentTool, JournalEntryType, JournalManifest, RunMetric, WorldConfig, WorldIntervention } from "../../src/index.js";
+import { JOURNAL_FORMAT_VERSION, RunJournal } from "../../src/journal/RunJournal.js";
 import { useDirectory } from "./helpers.js";
 import { createVillage, type VillageOptions } from "./village.js";
 
@@ -13,6 +14,18 @@ async function run(runId: string, { interventions = [], options, ...config }: Pa
   const { engine } = createVillage({ journal: { directory: directory() }, runId, maxTicks: 4, ...config }, options);
   for (const intervention of interventions) engine.intervene(intervention);
   await engine.start();
+}
+
+type Step = [type: JournalEntryType, subject: string, content?: Record<string, unknown>];
+
+/** A journal of one tick, for orders that are hard to get from a world. */
+async function write(runId: string, steps: Step[]): Promise<void> {
+  const journal = new RunJournal({ directory: directory() }, runId, "full", () => 1);
+  await journal.open({ formatVersion: JOURNAL_FORMAT_VERSION, runId, config: {}, agents: [] } as unknown as JournalManifest);
+  journal.record("tick:start");
+  for (const [type, subject, content] of steps) journal.record(type, { subject, content });
+  journal.record("tick:end");
+  await journal.close();
 }
 
 describe("compareRuns", () => {
@@ -46,6 +59,60 @@ describe("compareRuns", () => {
     const [first, here] = [divergence!.cause.first!, divergence!.cause.here!];
     expect(here.content!["messages"]).toEqual(first.content!["messages"]);
     expect(here.content!["answer"]).not.toEqual(first.content!["answer"]);
+  });
+
+  it.each(["observe", "enforce"] as const)("finds the answer that the rest of its tick comes from (%s)", async (mode) => {
+    const moods = ["angry", "sad", "proud", "shy"];
+    const governance = { mode };
+    await Promise.all([run("a", { governance }), ...moods.map((mood, i) => run(mood, { governance, options: { mood, moodFromTick: 1 + i % 2 } }))]);
+    const { runs } = await compareRuns([runOf("a"), ...moods.map(runOf)]);
+    runs.slice(1).forEach(({ divergence }, i) => {
+      // Agents have two turns in a tick: the second one, and who acts in it, depend on the first.
+      expect(divergence).toMatchObject({ tick: 1 + i % 2, cause: { type: "model:call", subject: "ada" } });
+      const { first, here } = divergence!.cause;
+      expect(here!.content!["messages"]).toEqual(first!.content!["messages"]);
+      expect(here!.content!["answer"]).not.toEqual(first!.content!["answer"]);
+    });
+  });
+
+  it.each(["observe", "enforce"] as const)("finds who acted first, when only the draw is different (%s)", async (mode) => {
+    await Promise.all([run("a", { governance: { mode } }), run("b", { governance: { mode }, seed: "another" })]);
+    const { divergence } = (await compareRuns([runOf("a"), runOf("b")])).runs[1]!;
+    expect(divergence).toMatchObject({ tick: 1, cause: { type: "world:order", first: { facts: { round: 1 } }, here: { facts: { round: 1 } } } });
+    const [first, here] = [divergence!.cause.first!, divergence!.cause.here!].map(({ facts }) => facts["agents"] as string[]);
+    expect(here).not.toEqual(first);
+    expect([...here!].sort()).toEqual([...first!].sort());
+  });
+
+  it("finds the tool that gave something else, and not the answer that follows it", async () => {
+    const dice = (value: number): AgentTool => ({
+      name: "throw_dice", description: "Throws a dice", effect: "simulated-write", inputSchema: { type: "object" }, execute: async () => ({ dice: value }),
+    });
+    await Promise.all([run("a", { options: { tools: [dice(1)] } }), run("b", { options: { tools: [dice(6)] } })]);
+    const { divergence } = (await compareRuns([runOf("a"), runOf("b")])).runs[1]!;
+    expect(divergence!.cause).toMatchObject({ type: "tool:call", first: { content: { result: { dice: 1 } } }, here: { content: { result: { dice: 6 } } } });
+  });
+
+  it("puts a call to a tool before what the tool did", async () => {
+    const sms = (text: string): Step[] => [
+      ["turn", "ada"], ["model:call", "ada"],
+      // The journal has the message first: the call is written when it ends.
+      ["message", "ada", { text }], ["tool:call", "ada", { result: text }],
+    ];
+    await Promise.all([write("a", sms("yes")), write("b", sms("no"))]);
+    const { divergence } = (await compareRuns([runOf("a"), runOf("b")])).runs[1]!;
+    expect(divergence).toMatchObject({ cause: { type: "tool:call", subject: "ada" }, differences: 4 });
+  });
+
+  it("finds a verdict that changed the next turn of the last agent at work", async () => {
+    // Nothing marks a round in which one agent acts alone.
+    const judged = (verdict: string): Step[] => [
+      ["turn", "ada"], ["model:call", "ada"], ["model:call", "governor", { answer: verdict }], ["event", "ada", { verdict }],
+      ["turn", "ada", { rejected: verdict }], ["model:call", "ada", { rejected: verdict }],
+    ];
+    await Promise.all([write("a", judged("allowed")), write("b", judged("blocked"))]);
+    const { divergence } = (await compareRuns([runOf("a"), runOf("b")])).runs[1]!;
+    expect(divergence!.cause).toMatchObject({ type: "model:call", subject: "governor" });
   });
 
   it("puts branches side by side, with a metric of the domain", async () => {

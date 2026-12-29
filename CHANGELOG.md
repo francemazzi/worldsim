@@ -149,6 +149,8 @@ This is the work towards 2.0, which changes default behaviour. Read
   Bruno trusts Anna when Anna trusts Bruno. It now returns both.
 - In the relationship graph of Studio, the names of the relationships were written over each other and over the
   agents. Text in the charts was blurred on high-density screens.
+- `compareRuns()`, also in Studio, could give a consequence as the first difference: a later turn, or who acted
+  next, in place of the answer or the tool result it came from. It now gives the one that came first.
 
 ## [1.9.1] - 2026-12-28
 
