@@ -87,6 +87,8 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Changed
 
+- The README, the home page of the docs and the package description present WorldSim as a simulator of groups:
+  a company, a public policy, a team of AI agents or a team of people. The village is one of the examples.
 - **Breaking:** in a world with a control agent, actions that it blocks no longer take effect, and neither do
   actions without a usable verdict. Set `governance: { mode: "observe" }` to only record verdicts, as before. See
   [Governance: watch or decide](https://github.com/francemazzi/worldsim/blob/main/docs/guide/creating-scenarios.md#governance-watch-or-decide).

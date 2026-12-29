@@ -1,6 +1,6 @@
 # Creating Your Own Scenario
 
-A WorldSim scenario is just a folder with four ingredients. The simplest way to start is to copy [`evaluation/scenarios/water-rationing/`](https://github.com/francemazzi/worldsim/tree/main/evaluation/scenarios/water-rationing) and adapt it.
+A WorldSim scenario is just a folder with four ingredients. The group can be a company, a team, a town or a set of AI agents: the format is the same. The simplest way to start is to copy [`evaluation/scenarios/water-rationing/`](https://github.com/francemazzi/worldsim/tree/main/evaluation/scenarios/water-rationing) and adapt it.
 
 ```
 my-scenario/

@@ -3,7 +3,7 @@ import { defineConfig } from "vitepress";
 export default defineConfig({
   title: "WorldSim",
   description:
-    "Simulate how communities react to new rules, events, or policies — multi-agent simulation engine for TypeScript",
+    "Simulate a company, a community or a team of AI agents, change one thing and see how the group reacts. Multi-agent simulation engine for TypeScript",
   base: "/worldsim/",
   cleanUrls: true,
   markdown: {
