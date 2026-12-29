@@ -76,6 +76,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Changed
 
+- Studio is in English only. The report page had Italian sections, titles and messages. The `rationale` of an
+  archetype, also in the JSON report and in the CSV, and what `generateNarrative()` writes are in English too,
+  with the quotes of the agents as they said them.
 - **Breaking:** `pdf-parse` is an optional peer dependency. Worlds with rules in PDF files need
   `npm install pdf-parse`, and the error says so. A first installation takes 102 MB instead of 186
   ([#69](https://github.com/francemazzi/worldsim/issues/69)).

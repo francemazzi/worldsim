@@ -5,7 +5,7 @@
     "agentId": "agent-0",
     "archetype": "compliant",
     "score": 0.5833,
-    "rationale": "17% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.00.",
+    "rationale": "17% of actions are tool calls, violations: 0, mood swing: 0.00.",
     "subScores": {
      "compliant": 0.5833,
      "skeptic": 0.2133,
@@ -17,7 +17,7 @@
     "agentId": "agent-1",
     "archetype": "resistant",
     "score": 0.5333,
-    "rationale": "1 status change motivati e 1 violazioni registrate.",
+    "rationale": "Status changes with a reason: 1, violations: 1.",
     "subScores": {
      "compliant": 0.1696,
      "skeptic": 0.3983,
@@ -29,7 +29,7 @@
     "agentId": "agent-2",
     "archetype": "compliant",
     "score": 0.605,
-    "rationale": "25% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.10.",
+    "rationale": "25% of actions are tool calls, violations: 0, mood swing: 0.10.",
     "subScores": {
      "compliant": 0.605,
      "skeptic": 0.2305,
@@ -41,7 +41,7 @@
     "agentId": "agent-3",
     "archetype": "compliant",
     "score": 0.4467,
-    "rationale": "13% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.60.",
+    "rationale": "13% of actions are tool calls, violations: 0, mood swing: 0.60.",
     "subScores": {
      "compliant": 0.4467,
      "skeptic": 0.2978,
@@ -53,7 +53,7 @@
     "agentId": "agent-4",
     "archetype": "compliant",
     "score": 0.4309,
-    "rationale": "18% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.80.",
+    "rationale": "18% of actions are tool calls, violations: 0, mood swing: 0.80.",
     "subScores": {
      "compliant": 0.4309,
      "skeptic": 0.1467,
@@ -65,7 +65,7 @@
     "agentId": "agent-5",
     "archetype": "compliant",
     "score": 0.549,
-    "rationale": "26% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.40.",
+    "rationale": "26% of actions are tool calls, violations: 0, mood swing: 0.40.",
     "subScores": {
      "compliant": 0.549,
      "skeptic": 0.3703,
@@ -77,7 +77,7 @@
     "agentId": "agent-6",
     "archetype": "compliant",
     "score": 0.569,
-    "rationale": "14% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.00.",
+    "rationale": "14% of actions are tool calls, violations: 0, mood swing: 0.00.",
     "subScores": {
      "compliant": 0.569,
      "skeptic": 0.109,
@@ -89,7 +89,7 @@
     "agentId": "agent-7",
     "archetype": "compliant",
     "score": 0.3625,
-    "rationale": "13% di azioni sono tool_call, 0 violazioni, swing dell'umore 1.00.",
+    "rationale": "13% of actions are tool calls, violations: 0, mood swing: 1.00.",
     "subScores": {
      "compliant": 0.3625,
      "skeptic": 0.1783,
@@ -101,7 +101,7 @@
     "agentId": "agent-8",
     "archetype": "resistant",
     "score": 0.5333,
-    "rationale": "1 status change motivati e 1 violazioni registrate.",
+    "rationale": "Status changes with a reason: 1, violations: 1.",
     "subScores": {
      "compliant": 0.2556,
      "skeptic": 0.0893,
@@ -113,7 +113,7 @@
     "agentId": "agent-9",
     "archetype": "compliant",
     "score": 0.5909,
-    "rationale": "18% di azioni sono tool_call, 0 violazioni, swing dell'umore 0.00.",
+    "rationale": "18% of actions are tool calls, violations: 0, mood swing: 0.00.",
     "subScores": {
      "compliant": 0.5909,
      "skeptic": 0.2034,
@@ -125,7 +125,7 @@
     "agentId": "agent-10",
     "archetype": "skeptic",
     "score": 0.3666,
-    "rationale": "31% di azioni sono observe, 57% dei speak contengono domande.",
+    "rationale": "31% of actions are observations, 57% of messages ask a question.",
     "subScores": {
      "compliant": 0.3192,
      "skeptic": 0.3666,

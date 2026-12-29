@@ -412,8 +412,8 @@ describe("the page of Studio", () => {
 
       await studio.enter("Report");
       expect(studio.heading()).toBe("Simulation Report");
-      await studio.enter("Rete");
-      expect(studio.document.activeElement.textContent).toBe("Rete");
+      await studio.enter("Network");
+      expect(studio.document.activeElement.textContent).toBe("Network");
       expect(studio.document.activeElement.getAttribute("aria-pressed")).toBe("true");
       expect(studio.clickedInVain).toEqual([]);
     });

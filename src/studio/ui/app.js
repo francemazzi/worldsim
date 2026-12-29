@@ -1891,12 +1891,12 @@
     const subTab = state.reportSubTab || "overview";
 
     const tabs = [
-      { id: "overview", label: "Panoramica" },
-      { id: "network", label: "Rete" },
-      { id: "dialogue", label: "Dialogica" },
-      { id: "shock", label: "Impatto policy" },
-      { id: "archetypes", label: "Archetipi" },
-      { id: "narrative", label: "Narrativa" },
+      { id: "overview", label: "Overview" },
+      { id: "network", label: "Network" },
+      { id: "dialogue", label: "Dialogue" },
+      { id: "shock", label: "Policy impact" },
+      { id: "archetypes", label: "Archetypes" },
+      { id: "narrative", label: "Narrative" },
     ];
 
     return `
@@ -2007,7 +2007,7 @@
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Tematiche</h2>
+          <h2 class="card-title">Topics</h2>
           <div style="display:flex;gap:6px">
             <button class="btn btn-sm" id="topics-refresh" aria-label="Refresh topics">Refresh</button>
           </div>
@@ -2020,7 +2020,7 @@
               <span class="event-payload">${esc(t.evidence)} (conf: ${Number(t.confidence || 0).toFixed(2)})</span>
             </div>
           `).join("")}
-          ${!state.topics || state.topics.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Tematiche non ancora analizzate.</div></div>' : ""}
+          ${!state.topics || state.topics.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No topics yet. Select Refresh to look for them.</div></div>' : ""}
         </div>
       </div>
 
@@ -2079,22 +2079,22 @@
   function renderNetworkSubTab(r) {
     const net = r.network;
     if (!net) {
-      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">Nessuna analisi di rete disponibile (nessuna relazione tracciata).</div></div>`;
+      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">No network analysis: this run has no relationships.</div></div>`;
     }
     const topCentrality = [...net.centrality].sort((a, b) => b.eigenvector - a.eigenvector).slice(0, 5);
     const densityLast = net.density.length ? net.density[net.density.length - 1].value : 0;
     const changes = net.relationshipChanges.slice(-20).reverse();
     return `
       <div class="stats-row">
-        <div class="stat-card"><div class="stat-value">${(densityLast * 100).toFixed(1)}%</div><div class="stat-label">Densità finale</div></div>
-        <div class="stat-card"><div class="stat-value">${(net.reciprocity * 100).toFixed(1)}%</div><div class="stat-label">Reciprocità</div></div>
-        <div class="stat-card"><div class="stat-value">${net.communities.length}</div><div class="stat-label">Community</div></div>
-        <div class="stat-card"><div class="stat-value">${net.sociogramFinal.edges.length}</div><div class="stat-label">Archi</div></div>
+        <div class="stat-card"><div class="stat-value">${(densityLast * 100).toFixed(1)}%</div><div class="stat-label">Final density</div></div>
+        <div class="stat-card"><div class="stat-value">${(net.reciprocity * 100).toFixed(1)}%</div><div class="stat-label">Reciprocity</div></div>
+        <div class="stat-card"><div class="stat-value">${net.communities.length}</div><div class="stat-label">Communities</div></div>
+        <div class="stat-card"><div class="stat-value">${net.sociogramFinal.edges.length}</div><div class="stat-label">Edges</div></div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Top agenti per centralità (eigenvector)</h2>
+          <h2 class="card-title">Top agents by centrality (eigenvector)</h2>
           ${exportButton("centrality", "centrality")}
         </div>
         <div class="event-list">
@@ -2105,22 +2105,22 @@
               <span class="event-payload">degree ${c.degree} &middot; between ${c.betweenness.toFixed(3)} &middot; eigen ${c.eigenvector.toFixed(3)}</span>
             </div>
           `).join("")}
-          ${topCentrality.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Grafo vuoto.</div></div>' : ""}
+          ${topCentrality.length === 0 ? '<div class="empty-state"><div class="empty-state-text">The graph is empty.</div></div>' : ""}
         </div>
       </div>
 
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Community</h2></div>
+        <div class="card-header"><h2 class="card-title">Communities</h2></div>
         <div class="event-list">
           ${pageOf("communities", net.communities).map((c) => `
             <div class="event-row">
               <span class="event-type">${esc(c.id)}</span>
-              <span class="event-agent">${c.members.length} membri</span>
-              <span class="event-payload">coesione ${c.cohesion.toFixed(3)} &middot; ${c.members.map(esc).join(", ")}</span>
+              <span class="event-agent">${c.members.length} members</span>
+              <span class="event-payload">cohesion ${c.cohesion.toFixed(3)} &middot; ${c.members.map(esc).join(", ")}</span>
             </div>
           `).join("")}
           ${renderPager("communities", net.communities.length)}
-          ${net.communities.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Nessuna community sopra la soglia.</div></div>' : ""}
+          ${net.communities.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No community above the threshold.</div></div>' : ""}
         </div>
       </div>
 
@@ -2130,16 +2130,16 @@
           ${net.homophily.map((h) => `
             <div class="event-row">
               <span class="event-type">${esc(h.attribute)}</span>
-              <span class="event-payload">assortatività ${h.assortativity.toFixed(3)}</span>
+              <span class="event-payload">assortativity ${h.assortativity.toFixed(3)}</span>
             </div>
           `).join("")}
-          ${net.homophily.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Attributi insufficienti.</div></div>' : ""}
+          ${net.homophily.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Not enough attributes.</div></div>' : ""}
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Cambiamenti di relazioni</h2>
+          <h2 class="card-title">Relationship changes</h2>
           <span class="badge">${net.relationshipChanges.length}</span>
           ${exportButton("relationships", "relationships")}
         </div>
@@ -2151,12 +2151,12 @@
               <span class="event-payload">${esc(c.from)} → ${esc(c.to)} ${c.fromType ? `(${esc(c.fromType)})` : ""}${c.toType ? ` → ${esc(c.toType)}` : ""}${c.delta != null ? ` Δ ${c.delta.toFixed(2)}` : ""}</span>
             </div>
           `).join("")}
-          ${changes.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Nessun cambiamento registrato.</div></div>' : ""}
+          ${changes.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No changes recorded.</div></div>' : ""}
         </div>
       </div>
 
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Densità nel tempo</h2></div>
+        <div class="card-header"><h2 class="card-title">Density over time</h2></div>
         <div class="chart-container" id="density-chart" style="height:240px"></div>
       </div>
     `;
@@ -2165,20 +2165,20 @@
   function renderDialogueSubTab(r) {
     const d = r.dialogue;
     if (!d) {
-      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">Nessuna analisi dialogica disponibile.</div></div>`;
+      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">No dialogue analysis: no one has spoken in this run.</div></div>`;
     }
     const topResponders = [...d.responseRate].sort((a, b) => b.rate - a.rate).slice(0, 8);
     return `
       <div class="stats-row">
-        <div class="stat-card"><div class="stat-value">${d.conversationStats.total}</div><div class="stat-label">Conversazioni</div></div>
-        <div class="stat-card"><div class="stat-value">${d.conversationStats.avgTurns.toFixed(1)}</div><div class="stat-label">Turni medi</div></div>
+        <div class="stat-card"><div class="stat-value">${d.conversationStats.total}</div><div class="stat-label">Conversations</div></div>
+        <div class="stat-card"><div class="stat-value">${d.conversationStats.avgTurns.toFixed(1)}</div><div class="stat-label">Average turns</div></div>
         <div class="stat-card"><div class="stat-value">${d.voiceGini.toFixed(3)}</div><div class="stat-label">Voice Gini</div></div>
-        <div class="stat-card"><div class="stat-value">${d.speakMatrix.reduce((s, e) => s + e.count, 0)}</div><div class="stat-label">Messaggi</div></div>
+        <div class="stat-card"><div class="stat-value">${d.speakMatrix.reduce((s, e) => s + e.count, 0)}</div><div class="stat-label">Messages</div></div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Distribuzione dei speak per agente</h2>
+          <h2 class="card-title">Messages by agent</h2>
           ${exportButton("voice", "voice")}
         </div>
         <div class="chart-container" id="voice-chart" style="height:${Math.max(180, d.voiceByAgent.length * 28 + 40)}px"></div>
@@ -2186,7 +2186,7 @@
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Chi parla a chi (speakMatrix)</h2>
+          <h2 class="card-title">Who speaks to whom</h2>
           ${exportButton("speakMatrix", "speakMatrix")}
         </div>
         <div class="chart-container" id="speak-heatmap" style="height:${Math.max(220, (new Set(d.speakMatrix.map(e => e.from)).size + 1) * 26 + 80)}px"></div>
@@ -2201,21 +2201,21 @@
           ${topResponders.map((rr) => `
             <div class="event-row">
               <span class="event-type">${esc(rr.agentId)}</span>
-              <span class="event-agent">${rr.speaksOut} speak</span>
-              <span class="event-payload">${rr.repliesReceived} risposte &middot; ${(rr.rate * 100).toFixed(1)}%</span>
+              <span class="event-agent">${rr.speaksOut} direct messages</span>
+              <span class="event-payload">${rr.repliesReceived} replies &middot; ${(rr.rate * 100).toFixed(1)}%</span>
             </div>
           `).join("")}
-          ${topResponders.length === 0 ? '<div class="empty-state"><div class="empty-state-text">Nessun speak diretto tracciato.</div></div>' : ""}
+          ${topResponders.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No direct messages recorded.</div></div>' : ""}
         </div>
       </div>
 
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Lunghezza media messaggi</h2></div>
+        <div class="card-header"><h2 class="card-title">Average message length</h2></div>
         <div class="event-list">
           ${pageOf("messageChars", d.avgMessageChars).map((m) => `
             <div class="event-row">
               <span class="event-type">${esc(m.agentId)}</span>
-              <span class="event-payload">avg ${m.avg.toFixed(1)} char &middot; σ ${m.stddev.toFixed(1)}</span>
+              <span class="event-payload">avg ${m.avg.toFixed(1)} characters &middot; σ ${m.stddev.toFixed(1)}</span>
             </div>
           `).join("")}
           ${renderPager("messageChars", d.avgMessageChars.length)}
@@ -2227,25 +2227,25 @@
   function renderShockSubTab(r) {
     const s = r.shock;
     if (!s) {
-      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">Nessun policy trigger registrato. Chiama recordPolicyTrigger(tick, desc) per attivare questa analisi.</div></div>`;
+      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">No policy trigger recorded. Call recordPolicyTrigger(tick, description) to get this analysis.</div></div>`;
     }
     const rows = [
-      { label: "Mood dominante", pre: (s.pre ? s.pre.avgMood : "—"), post: s.post.avgMood, delta: !s.deltas ? "—" : s.deltas.moodChanged ? "cambiato" : "stabile" },
-      { label: "Energia media", pre: s.pre ? s.pre.avgEnergy.toFixed(2) : "—", post: s.post.avgEnergy.toFixed(2), delta: s.deltas ? formatDelta(s.deltas.avgEnergy) : "—" },
-      { label: "Speak rate (/tick/agente)", pre: s.pre ? s.pre.speakRate.toFixed(3) : "—", post: s.post.speakRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.speakRate) : "—" },
+      { label: "Dominant mood", pre: (s.pre ? s.pre.avgMood : "—"), post: s.post.avgMood, delta: !s.deltas ? "—" : s.deltas.moodChanged ? "changed" : "unchanged" },
+      { label: "Average energy", pre: s.pre ? s.pre.avgEnergy.toFixed(2) : "—", post: s.post.avgEnergy.toFixed(2), delta: s.deltas ? formatDelta(s.deltas.avgEnergy) : "—" },
+      { label: "Speak rate (/tick/agent)", pre: s.pre ? s.pre.speakRate.toFixed(3) : "—", post: s.post.speakRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.speakRate) : "—" },
       { label: "Violation rate (/tick)", pre: s.pre ? s.pre.violationRate.toFixed(3) : "—", post: s.post.violationRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.violationRate) : "—" },
-      { label: "Tool call rate (/tick/agente)", pre: s.pre ? s.pre.toolCallRate.toFixed(3) : "—", post: s.post.toolCallRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.toolCallRate) : "—" },
+      { label: "Tool call rate (/tick/agent)", pre: s.pre ? s.pre.toolCallRate.toFixed(3) : "—", post: s.post.toolCallRate.toFixed(3), delta: s.deltas ? formatDelta(s.deltas.toolCallRate) : "—" },
     ];
     return `
       <div class="stats-row">
         <div class="stat-card"><div class="stat-value">T${s.triggerTick}</div><div class="stat-label">Trigger tick</div></div>
-        <div class="stat-card"><div class="stat-value">${s.windowTicks}</div><div class="stat-label">Finestra</div></div>
+        <div class="stat-card"><div class="stat-value">${s.windowTicks}</div><div class="stat-label">Window (ticks)</div></div>
         <div class="stat-card"><div class="stat-value">${s.recoveryTicks == null ? "—" : s.recoveryTicks}</div><div class="stat-label">Recovery ticks</div></div>
       </div>
       ${s.description ? `<div class="section-subtitle">${esc(s.description)}</div>` : ""}
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Pre / Post trigger</h2>
+          <h2 class="card-title">Before and after the trigger</h2>
           ${exportButton("shock", "shock")}
         </div>
         <div class="event-list">
@@ -2264,7 +2264,7 @@
   function renderArchetypesSubTab(r) {
     const arch = r.archetypes;
     if (!arch || arch.perAgent.length === 0) {
-      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">Nessun archetipo calcolato.</div></div>`;
+      return `<div class="empty-state" style="padding:48px"><div class="empty-state-text">No archetypes calculated.</div></div>`;
     }
     const grouped = new Map();
     for (const a of arch.perAgent) {
@@ -2274,7 +2274,7 @@
     return `
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Archetipi per agente</h2>
+          <h2 class="card-title">Archetypes by agent</h2>
           ${exportButton("archetypes", "archetypes")}
         </div>
         <div class="agent-report-grid">
@@ -2297,7 +2297,7 @@
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Varianza del mood nel tempo</h2>
+          <h2 class="card-title">Mood variance over time</h2>
           ${exportButton("moodVariance", "moodVariance")}
         </div>
         <div class="chart-container" id="mood-variance-chart" style="height:240px"></div>
@@ -2305,7 +2305,7 @@
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Contagio emotivo (correlazione con vicini)</h2>
+          <h2 class="card-title">Emotional contagion (correlation with neighbours)</h2>
         </div>
         <div class="chart-container" id="contagion-chart" style="height:240px"></div>
       </div>
@@ -2318,12 +2318,12 @@
     return `
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Narrativa LLM</h2>
+          <h2 class="card-title">LLM narrative</h2>
           <div style="display:flex;gap:6px">
-            <button class="btn btn-sm" id="narrative-generate" ${!state.reportRunId ? "disabled" : ""}>${state.narrativeLoading ? "Generazione..." : (n ? "Rigenera" : "Genera narrativa")}</button>
+            <button class="btn btn-sm" id="narrative-generate" ${!state.reportRunId ? "disabled" : ""}>${state.narrativeLoading ? "Generating..." : (n ? "Generate again" : "Generate narrative")}</button>
           </div>
         </div>
-        ${!state.reportRunId ? `<div class="empty-state"><div class="empty-state-text">Seleziona un mondo per generare la narrativa.</div></div>` : ""}
+        ${!state.reportRunId ? `<div class="empty-state"><div class="empty-state-text">Select a world to generate its narrative.</div></div>` : ""}
         ${n ? `
           <div class="event-list">
             ${n.arc.map((a) => `
@@ -2333,12 +2333,12 @@
               </div>
             `).join("")}
           </div>
-        ` : (state.reportRunId ? `<div class="empty-state"><div class="empty-state-text">Nessuna narrativa generata. Clicca "Genera narrativa".</div></div>` : "")}
+        ` : (state.reportRunId ? `<div class="empty-state"><div class="empty-state-text">No narrative yet. Select "Generate narrative".</div></div>` : "")}
       </div>
 
       ${n && n.perAgentArc?.length ? `
         <div class="card">
-          <div class="card-header"><h2 class="card-title">Archi per agente</h2></div>
+          <div class="card-header"><h2 class="card-title">Arcs by agent</h2></div>
           <div class="agent-report-grid">
             ${pageOf("agentArcs", n.perAgentArc).map((p) => `
               <div class="agent-report-card">
@@ -2353,7 +2353,7 @@
 
       ${n && quotes.length ? `
         <div class="card">
-          <div class="card-header"><h2 class="card-title">Citazioni emblematiche</h2></div>
+          <div class="card-header"><h2 class="card-title">Emblematic quotes</h2></div>
           <div class="event-list">
             ${quotes.map((q) => `
               <div class="event-row">
@@ -2962,7 +2962,7 @@
     const container = document.getElementById(elementId);
     if (!container) return;
     if (!points || points.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">Dati non disponibili.</div></div>';
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">No data.</div></div>';
       return;
     }
     const fmt = opts.yFormatter || ((v) => v.toFixed(2));
@@ -3011,7 +3011,7 @@
     const container = document.getElementById(elementId);
     if (!container) return;
     if (!items || items.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">Nessun dato.</div></div>';
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">No data.</div></div>';
       return;
     }
     const canvas = addCanvas(container, listed(items.map(({ label, value }) => `${label} ${value}`)));
@@ -3038,7 +3038,7 @@
     const container = document.getElementById(elementId);
     if (!container) return;
     if (!edges || edges.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">Nessun messaggio.</div></div>';
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">No messages.</div></div>';
       return;
     }
     const froms = [...new Set(edges.map((e) => e.from))].sort();
