@@ -150,6 +150,8 @@ No exposure in the 4 runs without the rumour, none unexplained, no invalid answe
 - **Local speech stopped at the first listeners.** In the two runs where he told it, 4 people of 11 had the news:
   the ones within 50 metres of him. None of them passed it on in a way that counts. With broadcast everyone
   hears him, so one sentence is enough for 100%, and it says little about word of mouth.
+- **The alarm went further than the news.** In the `proximity` run where he told it, all four listeners said that the
+  park was worth saving or that the word should be spread, and none said that it was being sold.
 - **The number was lost at once.** Nobody ever repeated it, not even the barman.
 
 This is an illustration and does not rank the conditions. Three replicas are too few: from the variation seen, `proximity`
@@ -157,9 +159,14 @@ and `neutral-attention` need about 17 each for a mean within 10 points, and that
 values. The other two did not vary, so they give no estimate. `told` was added after reading the results, from the
 same runs. The provider gets no seed, so the runs cannot be repeated word for word.
 
-Whether a sentence tells the news is decided by a word search until a person has judged the sample in
-`review.json`, the first sentence of each person in each run. **No person has reviewed it yet.** Some sentences
-that do not count, such as "saving the park is a worthy cause", may carry part of the news.
+Whether a sentence tells the news is decided by a word search. To check it, the first sentence of each person in
+each run was read for its meaning, 14 of 36. The word search was right on all of them: 7 tell that the park is
+being sold or may be, 5 only that something threatens it, 2 are about a walk in the park. The judgements are under
+`review` in the published data.
+
+**The reader was a model, not a person**: the maintainer left the judgement to the coding agent. Claude Opus 5.6 read the
+sentences twice, the second time in a new session without the result of the word search, and gave the same answers. Two readings by the
+same model can share the same mistake. The other 22 sentences were not read.
 
 Two earlier tries are not in these numbers. With `llama3.1:8b`, 8 ticks and 8 runs, the barman told it in none.
 One run per condition with the model of the study was used to choose the model. In that one the news did go

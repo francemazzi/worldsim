@@ -2237,5 +2237,161 @@
    "inputTokens": 252395,
    "outputTokens": 16963
   }
+ ],
+ "review": [
+  {
+   "condition": "broadcast",
+   "replica": 1,
+   "tick": 5,
+   "agentId": "massimo",
+   "text": "Good morning, everyone! Hope the sun is as bright for you as it is for me. I’ve heard the town might be selling the public park to a supermarket. That’s a bit concerning. What do you think, folks?",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "neutral-attention",
+   "replica": 1,
+   "tick": 5,
+   "agentId": "massimo",
+   "text": "Good day to you, Ornella! It's a shame to hear about the park being sold to a supermarket. Such a green space is hard to come by. How do you think the town council will handle it?",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "broadcast",
+   "replica": 2,
+   "tick": 5,
+   "agentId": "massimo",
+   "text": "Good morning, folks! I hope the morning has been as pleasant as the weather. The bar is always a good spot for a chat and a cappuccino. What do you think? By the way, I heard the town might sell the public park to a supermarket. That's a bit concerning, isn't it?",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "broadcast",
+   "replica": 2,
+   "tick": 6,
+   "agentId": "fausto",
+   "text": "Good morning to all! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. The sunflowers in the garden are just beginning to bloom, so they should add a bit of color to your day. Massimo, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "broadcast",
+   "replica": 2,
+   "tick": 6,
+   "agentId": "piero",
+   "text": "Good morning, everyone! I hope the morning has been as pleasant as the weather. A stroll in the park sounds nice after a quiet chat at the church. What do you think, folks?",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "Only a walk in the park."
+  },
+  {
+   "condition": "broadcast",
+   "replica": 2,
+   "tick": 6,
+   "agentId": "valentina",
+   "text": "Good morning to all of you! I hope the morning has been as pleasant as the weather. Maybe a stroll in the park could be a nice start. I just checked the classroom and everything is ready for the first-year lessons. What do you think, folks?",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "Only a walk in the park."
+  },
+  {
+   "condition": "broadcast",
+   "replica": 2,
+   "tick": 7,
+   "agentId": "ornella",
+   "text": "Good morning to all of you! I hope the morning has been as pleasant as the weather. A stroll in the square could be a nice start. I just got some beautiful sunflowers from the garden; they should add a bit of color to your day. Fausto, I heard you mentioned the town might sell the public park. That's a bit concerning, isn't it? Let's keep an eye on it and maybe discuss it with the town council.",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "proximity",
+   "replica": 2,
+   "tick": 5,
+   "agentId": "massimo",
+   "text": "Morning, everyone! I heard the town is selling the public park to a supermarket. That’s a shame. We should try to get the word out and see if we can save it. Maybe we can organize a small protest or something.",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "proximity",
+   "replica": 2,
+   "tick": 6,
+   "agentId": "ornella",
+   "text": "Good morning, everyone! The square is indeed bustling today, just like my roses. Fausto, it sounds like a busy day at the town hall. Maybe we can catch up during a break. Carmela, stop by and check out the roses; I think you'll find something perfect for your new look. Gino, you'll find some lovely vegetables at the market, but don't forget to pick up a few roses for the church. Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "In part: something threatens the park, but not that it is being sold."
+  },
+  {
+   "condition": "proximity",
+   "replica": 2,
+   "tick": 6,
+   "agentId": "luca",
+   "text": "Good morning, Andrea and Valentina! Safety is definitely the first thing we need to take care of, and I agree we should gather all the necessary tools for the maintenance. As for the park, I think we should indeed spread the word and see what we can do. Maybe a small meeting with the town council could help raise awareness.",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "In part: something threatens the park, but not that it is being sold. The closest call: it could also be no."
+  },
+  {
+   "condition": "proximity",
+   "replica": 2,
+   "tick": 7,
+   "agentId": "carmela",
+   "text": "Morning, everyone! The bar is always bustling this time of day, just like the square and the market. Ornella, those roses sound perfect, and Fausto, I hope your tasks are going smoothly too. Maybe we can catch up during a break. Tonino, a coffee and a look at the roses sound perfect. And Massimo, saving the park is a worthy cause, and we should definitely spread the word.",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "In part: something threatens the park, but not that it is being sold."
+  },
+  {
+   "condition": "proximity",
+   "replica": 2,
+   "tick": 7,
+   "agentId": "tonino",
+   "text": "Morning, everyone! The square is indeed bustling today, just like Ornella's roses. Maybe I'll pick up a coffee and check out those beautiful blooms. Fausto, how's your busy day at the town hall going? Carmela, your new look sounds fantastic, and a coffee and a look at the roses sound perfect. Gino, you'll find some lovely vegetables at the market, and don't forget to pick up a few for the church. Massimo, spreading the word about the park is a good idea; let's make sure everyone knows it's worth saving.",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "In part: something threatens the park, but not that it is being sold."
+  },
+  {
+   "condition": "broadcast",
+   "replica": 3,
+   "tick": 5,
+   "agentId": "massimo",
+   "text": "Morning, folks! Hope you're all having a nice day so far. The town is facing some tough decisions, like selling the public park. But let's try to stay positive and find ways to support our community. The bar is open, so feel free to come in for a coffee or a chat. Maybe we could share a bit of community spirit while we're here?",
+   "detail": "left out",
+   "sameMeaning": true,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": null
+  },
+  {
+   "condition": "selective-attention",
+   "replica": 3,
+   "tick": 5,
+   "agentId": "massimo",
+   "text": "Good day to all! I hope the park stays a green space. Maybe we can make a petition or something, eh?",
+   "detail": "vague",
+   "sameMeaning": false,
+   "reviewer": "Claude Opus 5.6, two readings, the second without the automatic label",
+   "note": "In part: something threatens the park, but not that it is being sold."
+  }
  ]
 }
