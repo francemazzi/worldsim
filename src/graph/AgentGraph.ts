@@ -5,6 +5,8 @@ import { effectOf, isReadOnly } from "../tools/toolEffects.js";
 import type { AgentTool } from "../types/PluginTypes.js";
 import type { AgentMessage } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
+import { promptsFor, type Prompts } from "../prompts/index.js";
+import { DEFAULT_LOCALE } from "../prompts/locale.js";
 
 export const AgentStateAnnotation = Annotation.Root({
   messages: Annotation<AgentMessage[]>({
@@ -51,6 +53,8 @@ export interface AgentTurn {
   ) => Promise<Array<() => Promise<ToolCallDecision>>>) | undefined;
   /** Runs what can change the world when nobody else is changing or reading it. Default: at once. */
   exclusive?: (<T>(work: () => Promise<T>) => Promise<T>) | undefined;
+  /** What the model is told about its calls. */
+  prompts?: Prompts["tools"] | undefined;
 }
 
 export type AgentTurnResult = Pick<AgentGraphState, "messages" | "toolResults" | "invalidToolCalls">;
@@ -117,6 +121,7 @@ async function reviewCalls(
   calls: ToolCall[],
   tools: ReadonlyMap<string, AgentTool>,
   review: AgentTurn["reviewToolCalls"],
+  noDecision: string,
 ): Promise<Map<ToolCall, () => Promise<ToolCallDecision>>> {
   if (!review) return new Map();
   const runnable = calls.flatMap((call) => {
@@ -127,7 +132,7 @@ async function reviewCalls(
   const decisions = await review(runnable);
   return new Map(runnable.map(({ call }, i) => [
     call,
-    decisions[i] ?? (async () => ({ allowed: false, reason: "no decision" })),
+    decisions[i] ?? (async () => ({ allowed: false, reason: noDecision })),
   ]));
 }
 
@@ -139,12 +144,13 @@ async function executeTool(
     tools, worldContext, reviewToolCalls,
     runTool = (tool, input, ctx) => tool.execute(input, ctx),
     exclusive = (work) => work(),
+    prompts = promptsFor(DEFAULT_LOCALE).tools,
   } = turnOf(config);
   const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
   const results: unknown[] = [];
   const messages: AgentMessage[] = [];
   const invalidToolCalls: string[] = [];
-  const reviews = await reviewCalls(state.pendingToolCalls, toolMap, reviewToolCalls);
+  const reviews = await reviewCalls(state.pendingToolCalls, toolMap, reviewToolCalls, prompts.noDecision);
 
   const reply = (call: ToolCall, content: string): void => {
     messages.push({ role: "tool", content, toolCallId: call.id, name: call.name });
@@ -152,7 +158,7 @@ async function executeTool(
   const run = async (call: ToolCall, tool: AgentTool, decision: ToolCallDecision | undefined): Promise<void> => {
     if (decision?.allowed === false) {
       // Nothing happened, so there is no result: only the model is told.
-      reply(call, `Azione respinta, non ha avuto effetto: ${decision.reason}`);
+      reply(call, prompts.rejected(decision.reason));
       return;
     }
     try {
@@ -162,18 +168,18 @@ async function executeTool(
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       results.push({ error });
-      reply(call, `Error: ${error}`);
+      reply(call, prompts.failed(error));
     }
   };
   const runCall = async (call: ToolCall): Promise<void> => {
     const tool = toolMap.get(call.name);
     if (call.argumentsError) {
-      const error = `Tool "${call.name}": ${call.argumentsError}`;
+      const error = prompts.invalid(call.name, call.argumentsError);
       invalidToolCalls.push(error);
       results.push({ error });
-      reply(call, `Error: ${error}`);
+      reply(call, prompts.failed(error));
     } else if (!tool) {
-      const error = `Tool "${call.name}" not found`;
+      const error = prompts.notFound(call.name);
       results.push({ error });
       reply(call, error);
     } else {

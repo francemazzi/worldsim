@@ -1,3 +1,4 @@
+import type { Locale } from "../../types/LocaleTypes.js";
 import type { ToolRunner } from "../../tools/ToolRunner.js";
 import type { ActionGate } from "./ActionGate.js";
 import type { LLMAdapter } from "../../llm/LLMAdapter.js";
@@ -84,7 +85,7 @@ export interface AgentPerceptionDeps {
   /**
    * Topic tracker shared by the world. When provided, the agent can frame
    * its replies as part of an existing thread and the prompt builder
-   * surfaces an active "FILO DISCORSIVO" section.
+   * surfaces an active "CONVERSATION TOPIC" section.
    */
   topicTracker?: TopicTracker | undefined;
   /**
@@ -119,6 +120,11 @@ export interface AgentPromotionDeps {
   /** The stronger model. */
   promotedLlm?: LLMAdapter | undefined;
   promotionBudget?: PromotionBudget | undefined;
+}
+
+/** The language of what the engine writes to the model. */
+export interface AgentLanguageDeps {
+  locale?: Locale | undefined;
 }
 
 /** Diagnostics for the event log. They never reach other agents or plugins' action hooks. */

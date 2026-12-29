@@ -115,7 +115,7 @@ Outside a running world they are `Math.random()` and the current date. To measur
 
 ## The phases of an action
 
-| Phase | `enforce` mode | `observe` mode (default) |
+| Phase | `enforce` mode (default with a control agent) | `observe` mode |
 |---|---|---|
 | Change the proposal | `onActionProposed` | Not called |
 | Object to it | `validate` | Not called |
@@ -648,6 +648,8 @@ export function createWeatherPlugin(db: Database): WorldSimPlugin {
   };
 }
 ```
+
+A plugin for worlds in more than one language can have `toolsIn(locale)` next to `tools`. The engine then takes the tools from there, once for each agent, with the [`locale`](/guide/creating-scenarios#the-language-of-the-prompts) of the world. Keep the same tool names in every language: `toolNames`, tool policies and the journal use them.
 
 Usage:
 

@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE } from "../../prompts/locale.js";
 import { PromotionBudget } from "../PromotionBudget.js";
 import { assertLimit } from "../../scheduling/assertLimit.js";
 import { RecordedEmbeddings } from "../../journal/RecordedEmbeddings.js";
@@ -40,6 +41,7 @@ export class WorldBootstrapper {
   ) {}
 
   async bootstrap(): Promise<void> {
+    this.chooseGovernanceMode();
     autoRegisterNeedsSatisfierIfNeeded(
       this.runtime.config,
       this.runtime.pendingAgentConfigs,
@@ -66,7 +68,7 @@ export class WorldBootstrapper {
       this.runtime.tokenBudgetTracker,
       { model: this.runtime.config.llm.model, journal, replay },
     );
-    const rulesLoader = new RulesLoader(worldLlm);
+    const rulesLoader = new RulesLoader(worldLlm, this.runtime.config.locale);
     this.runtime.rulesContext = this.runtime.config.rulesPath
       ? await rulesLoader.load(this.runtime.config.rulesPath)
       : buildRulesContext([]);
@@ -101,20 +103,18 @@ export class WorldBootstrapper {
         graphStore: this.runtime.config.graphStore,
         llm: worldLlm,
         consolidation: this.runtime.config.consolidation,
+        locale: this.runtime.config.locale,
       });
     }
 
-    const actionGate = this.runtime.config.governance?.mode === "enforce"
-      ? new GovernanceGate(
-          this.runtime,
-          this.runtime.pendingAgentConfigs.some((agent) => agent.role === "control"),
-          this.logEvent,
-        )
+    const actionGate = this.runtime.governanceMode === "enforce"
+      ? new GovernanceGate(this.runtime, this.hasControlAgent(), this.logEvent)
       : undefined;
 
     const toolRunner = new ToolRunner(this.runtime.config.tools, this.logEvent, journal, replay);
     if (replay) await toolRunner.remember(this.runtime.context.worldId, replay.unfinished);
     const tools: AgentTool[] = [];
+    const { locale = DEFAULT_LOCALE } = this.runtime.config;
 
     const promotionBudget = this.preparePromotions();
     for (const agentConfig of this.runtime.pendingAgentConfigs) {
@@ -130,6 +130,7 @@ export class WorldBootstrapper {
       const interaction = this.runtime.config.interaction;
       const perceptionEnabled = this.runtime.perceptionEnabled;
       const storeOptions: AgentStoreOptions = {
+        locale,
         memoryStore: this.runtime.config.memoryStore,
         graphStore: this.runtime.config.graphStore,
         vectorStore: this.runtime.config.vectorStore,
@@ -190,8 +191,8 @@ export class WorldBootstrapper {
           storeOptions,
         );
         const pluginTools = agentConfig.toolNames
-          ? this.runtime.pluginRegistry.getToolsByNames(agentConfig.toolNames)
-          : this.runtime.pluginRegistry.getAllTools();
+          ? this.runtime.pluginRegistry.getToolsByNames(agentConfig.toolNames, locale)
+          : this.runtime.pluginRegistry.getAllTools(locale);
 
         let mcpTools: AgentTool[] = [];
         if (agentConfig.mcp?.length) {
@@ -359,6 +360,19 @@ export class WorldBootstrapper {
       for (const stim of stimulusBus.getForTick(tick)) receive(stim);
     }
     stimulusBus.setPublishListener(receive);
+  }
+
+  private hasControlAgent(): boolean {
+    return this.runtime.pendingAgentConfigs.some(({ role }) => role === "control");
+  }
+
+  /** Not in the constructor, because agents are added after it. */
+  private chooseGovernanceMode(): void {
+    const { mode, checks } = this.runtime.config.governance ?? {};
+    this.runtime.governanceMode = mode ?? (this.hasControlAgent() ? "enforce" : "observe");
+    if (checks?.length && this.runtime.governanceMode === "observe") {
+      throw new Error('WorldConfig.governance.checks need governance.mode "enforce" in a world without a control agent.');
+    }
   }
 
   private wireVenueLineOfSight(): void {

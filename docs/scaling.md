@@ -408,13 +408,14 @@ Having a `ControlAgent` evaluate every action costs tokens. In `observe` mode, `
 ```ts
 const engine = new WorldEngine({
   llm,
+  governance: { mode: "observe" },
   controlSamplingRate: 0.2, // Evaluate 20% of actions; the rest are logged as not_evaluated
 });
 ```
 
 - Only actions that can affect others are sampled. The choice depends on the action IDs, so it changes from tick to tick.
 - Each control agent reads up to 20 actions per request. Sampling shortens what it reads, but saves requests only when a tick has more than 20 actions to evaluate.
-- Violations among the actions left out are not seen. With `governance: { mode: "enforce" }` sampling does not apply.
+- Violations among the actions left out are not seen. In `enforce` mode, the default in a world with a control agent, sampling does not apply.
 
 ---
 

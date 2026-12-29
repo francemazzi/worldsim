@@ -17,6 +17,9 @@ import {
   type MovementDecision,
   type MovementRequest,
 } from "./movement/MovementPolicy.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { movementTexts } from "./locales/movement.js";
 
 interface PendingExternalUpdate {
   agentId: string;
@@ -69,13 +72,15 @@ function buildTools(
   recordMovement: (agentId: string, from: GeoLocation | undefined, to: GeoLocation, tick: number, source: MovementRecord["source"], mode?: string) => void,
   defaultRadius: number,
   runtime: PolicyRuntime,
+  locale: Locale,
 ): AgentTool[] {
+  const t = movementTexts[locale];
+  const { keys: k } = t;
   return [
     {
       name: "get_my_location",
       effect: "read",
-      description:
-        "Controlla la tua posizione attuale (coordinate GPS e nome del luogo).",
+      description: t.getMyLocation,
       inputSchema: {
         type: "object",
         properties: {},
@@ -85,12 +90,12 @@ function buildTools(
         const agentId = (ctx.metadata?.currentAgentId as string) ?? "";
         const loc = locationIndex.getLocation(agentId);
         if (!loc) {
-          return { errore: "La tua posizione non è disponibile." };
+          return { [k.error]: t.noPosition };
         }
         return {
           latitude: loc.latitude,
           longitude: loc.longitude,
-          ...(loc.label ? { luogo: loc.label } : {}),
+          ...(loc.label ? { [k.place]: loc.label } : {}),
         };
       },
     },
@@ -98,14 +103,13 @@ function buildTools(
     {
       name: "move_to_coordinates",
       effect: "simulated-write",
-      description:
-        "Spostati in una posizione specifica indicando le coordinate GPS. Puoi anche dare un nome al luogo.",
+      description: t.moveToCoordinates,
       inputSchema: {
         type: "object",
         properties: {
-          latitude: { type: "number", description: "Latitudine della destinazione" },
-          longitude: { type: "number", description: "Longitudine della destinazione" },
-          label: { type: "string", description: "Nome del luogo (opzionale, es. 'bar di Marco', 'piazza del paese')" },
+          latitude: { type: "number", description: t.latitude },
+          longitude: { type: "number", description: t.longitude },
+          label: { type: "string", description: t.label },
         },
         required: ["latitude", "longitude"],
       },
@@ -118,7 +122,7 @@ function buildTools(
         const agentId = (ctx.metadata?.currentAgentId as string) ?? "";
 
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-          return { errore: "Coordinate non valide." };
+          return { [k.error]: t.invalidCoordinates };
         }
 
         const oldLoc = locationIndex.getLocation(agentId);
@@ -126,19 +130,19 @@ function buildTools(
 
         const decision = await evaluatePolicy(runtime, agentId, oldLoc, newLoc, ctx.tickCount);
         if (!decision.allowed) {
-          return { errore: decision.reason ?? "Spostamento non consentito." };
+          return { [k.error]: decision.reason ?? t.notAllowed };
         }
 
         locationIndex.update(agentId, newLoc);
         recordMovement(agentId, oldLoc, newLoc, ctx.tickCount, "agent_tool", decision.mode);
 
         return {
-          spostato: true,
-          ...(decision.mode ? { modalità: decision.mode } : {}),
-          da: oldLoc
-            ? { latitude: oldLoc.latitude, longitude: oldLoc.longitude, luogo: oldLoc.label }
+          [k.moved]: true,
+          ...(decision.mode ? { [k.mode]: decision.mode } : {}),
+          [k.from]: oldLoc
+            ? { latitude: oldLoc.latitude, longitude: oldLoc.longitude, [k.place]: oldLoc.label }
             : null,
-          a: { latitude, longitude, ...(label ? { luogo: label } : {}) },
+          [k.to]: { latitude, longitude, ...(label ? { [k.place]: label } : {}) },
         };
       },
     },
@@ -146,15 +150,14 @@ function buildTools(
     {
       name: "move_toward_agent",
       effect: "simulated-write",
-      description:
-        "Avvicinati a un altro agente. Puoi specificare a che distanza fermarti (in km).",
+      description: t.moveTowardAgent,
       inputSchema: {
         type: "object",
         properties: {
-          targetAgentId: { type: "string", description: "ID dell'agente verso cui muoverti" },
+          targetAgentId: { type: "string", description: t.targetAgentId },
           stopDistanceKm: {
             type: "number",
-            description: "Distanza a cui fermarti (km, default: 0 = stessa posizione)",
+            description: t.stopDistanceKm,
           },
         },
         required: ["targetAgentId"],
@@ -168,7 +171,7 @@ function buildTools(
 
         const targetLoc = locationIndex.getLocation(targetAgentId);
         if (!targetLoc) {
-          return { errore: `Posizione dell'agente '${targetAgentId}' non disponibile.` };
+          return { [k.error]: t.noAgentPosition(targetAgentId) };
         }
 
         const oldLoc = locationIndex.getLocation(agentId);
@@ -180,7 +183,7 @@ function buildTools(
           const totalDist = haversineKm(oldLoc, targetLoc);
           if (totalDist <= stop) {
             return {
-              nota: `Sei già a ${totalDist.toFixed(2)} km da ${targetAgentId}, non serve muoversi.`,
+              [k.note]: t.alreadyNear(totalDist.toFixed(2), targetAgentId),
             };
           }
           const ratio = (totalDist - stop) / totalDist;
@@ -194,17 +197,17 @@ function buildTools(
 
         const decision = await evaluatePolicy(runtime, agentId, oldLoc, newLoc, ctx.tickCount);
         if (!decision.allowed) {
-          return { errore: decision.reason ?? "Spostamento non consentito." };
+          return { [k.error]: decision.reason ?? t.notAllowed };
         }
 
         locationIndex.update(agentId, newLoc);
         recordMovement(agentId, oldLoc, newLoc, ctx.tickCount, "agent_tool", decision.mode);
 
         return {
-          spostato: true,
-          ...(decision.mode ? { modalità: decision.mode } : {}),
-          verso: targetAgentId,
-          nuovaPosizione: { latitude: newLoc.latitude, longitude: newLoc.longitude },
+          [k.moved]: true,
+          ...(decision.mode ? { [k.mode]: decision.mode } : {}),
+          [k.toward]: targetAgentId,
+          [k.newPosition]: { latitude: newLoc.latitude, longitude: newLoc.longitude },
         };
       },
     },
@@ -212,7 +215,7 @@ function buildTools(
     {
       name: "move_to_home",
       effect: "simulated-write",
-      description: "Torna a casa tua.",
+      description: t.moveToHome,
       inputSchema: {
         type: "object",
         properties: {},
@@ -223,24 +226,24 @@ function buildTools(
 
         const home = homeLocations.get(agentId);
         if (!home) {
-          return { errore: "Non hai una posizione 'casa' registrata." };
+          return { [k.error]: t.noHome };
         }
 
         const oldLoc = locationIndex.getLocation(agentId);
-        const newLoc: GeoLocation = { ...home, label: home.label ?? "casa" };
+        const newLoc: GeoLocation = { ...home, label: home.label ?? t.home };
 
         const decision = await evaluatePolicy(runtime, agentId, oldLoc, newLoc, ctx.tickCount);
         if (!decision.allowed) {
-          return { errore: decision.reason ?? "Spostamento non consentito." };
+          return { [k.error]: decision.reason ?? t.notAllowed };
         }
 
         locationIndex.update(agentId, newLoc);
         recordMovement(agentId, oldLoc, newLoc, ctx.tickCount, "agent_tool", decision.mode);
 
         return {
-          spostato: true,
-          ...(decision.mode ? { modalità: decision.mode } : {}),
-          a: { latitude: home.latitude, longitude: home.longitude, luogo: newLoc.label },
+          [k.moved]: true,
+          ...(decision.mode ? { [k.mode]: decision.mode } : {}),
+          [k.to]: { latitude: home.latitude, longitude: home.longitude, [k.place]: newLoc.label },
         };
       },
     },
@@ -248,14 +251,13 @@ function buildTools(
     {
       name: "find_nearby_agents",
       effect: "read",
-      description:
-        "Trova gli agenti vicini a te entro un certo raggio (in km). Utile per sapere chi c'è nelle vicinanze.",
+      description: t.findNearbyAgents,
       inputSchema: {
         type: "object",
         properties: {
           radiusKm: {
             type: "number",
-            description: `Raggio di ricerca in km (default: ${defaultRadius})`,
+            description: t.radiusKm(defaultRadius),
           },
         },
         required: [],
@@ -268,14 +270,14 @@ function buildTools(
         const nearby = locationIndex.findNearby(agentId, radius);
 
         if (nearby.length === 0) {
-          return { nota: `Nessun agente trovato nel raggio di ${radius} km.`, agenti: [] };
+          return { [k.note]: t.nobodyNear(radius), [k.agents]: [] };
         }
 
         return {
-          raggio: radius,
-          agenti: nearby.map((n) => ({
+          [k.radius]: radius,
+          [k.agents]: nearby.map((n) => ({
             agentId: n.agentId,
-            distanzaKm: Math.round(n.distance * 100) / 100,
+            [k.distanceKm]: Math.round(n.distance * 100) / 100,
           })),
         };
       },
@@ -307,7 +309,7 @@ export class MovementPlugin
   readonly version = "1.0.0";
   readonly parallel = true;
 
-  private _tools: AgentTool[];
+  private localized!: (locale: Locale) => AgentTool[];
   private locationIndex: LocationIndex;
   private history: Map<string, MovementRecord[]> = new Map();
   private maxHistory: number;
@@ -315,28 +317,29 @@ export class MovementPlugin
   private homeLocations: Map<string, GeoLocation> = new Map();
   private pendingExternalUpdates: PendingExternalUpdate[] = [];
   private runtime: PolicyRuntime;
+  private usesDefaultPolicy: boolean;
+  private readonly walkingRadiusMeters: number | undefined;
 
   constructor(locationIndex: LocationIndex, options?: MovementPluginOptions) {
     this.locationIndex = locationIndex;
     this.maxHistory = options?.maxHistoryPerAgent ?? 50;
     this.defaultRadius = options?.defaultNearbyRadiusKm ?? 5;
 
+    this.usesDefaultPolicy = options?.policy === undefined;
+    this.walkingRadiusMeters = options?.walkingRadiusMeters;
     this.runtime = {
-      policy: options?.policy ?? defaultMovementPolicy({
-        ...(options?.walkingRadiusMeters != null
-          ? { walkingRadiusMeters: options.walkingRadiusMeters }
-          : {}),
-      }),
+      policy: options?.policy ?? defaultMovementPolicy({ walkingRadiusMeters: this.walkingRadiusMeters }),
       assetStore: options?.assetStore,
       agentRegistry: options?.agentRegistry,
     };
 
-    this._tools = this.buildToolsForCurrentIndex();
+    this.buildToolsForCurrentIndex();
   }
 
   /** Replace the active movement policy at runtime. */
   setPolicy(policy: MovementPolicy): void {
     this.runtime.policy = policy;
+    this.usesDefaultPolicy = false;
   }
 
   /** Inject the asset store after construction (used by WorldBootstrapper). */
@@ -352,7 +355,7 @@ export class MovementPlugin
   /** Replace the active spatial index and rebuild movement tools around it. */
   setLocationIndex(locationIndex: LocationIndex): void {
     this.locationIndex = locationIndex;
-    this._tools = this.buildToolsForCurrentIndex();
+    this.buildToolsForCurrentIndex();
   }
 
   /**
@@ -373,17 +376,21 @@ export class MovementPlugin
 
     if (ctx.config.movementPolicy) {
       this.setPolicy(ctx.config.movementPolicy);
-    } else if (ctx.config.walkingRadiusMeters != null) {
-      this.setPolicy(
-        defaultMovementPolicy({
-          walkingRadiusMeters: ctx.config.walkingRadiusMeters,
-        }),
-      );
+    } else if (ctx.config.walkingRadiusMeters != null || this.usesDefaultPolicy) {
+      this.setPolicy(defaultMovementPolicy({
+        walkingRadiusMeters: ctx.config.walkingRadiusMeters ?? this.walkingRadiusMeters,
+        locale: ctx.config.locale,
+      }));
     }
   }
 
   get tools(): AgentTool[] {
-    return this._tools;
+    return this.toolsIn(DEFAULT_LOCALE);
+  }
+
+  /** The tools in the language of the world. */
+  toolsIn(locale: Locale): AgentTool[] {
+    return this.localized(locale);
   }
 
   // ── External API ───────────────────────────────────────────────────
@@ -434,14 +441,15 @@ export class MovementPlugin
 
   // ── Internal ───────────────────────────────────────────────────────
 
-  private buildToolsForCurrentIndex(): AgentTool[] {
-    return buildTools(
+  private buildToolsForCurrentIndex(): void {
+    this.localized = perLocale((locale) => buildTools(
       this.locationIndex,
       this.homeLocations,
       this.recordMovement.bind(this),
       this.defaultRadius,
       this.runtime,
-    );
+      locale,
+    ));
   }
 
   private recordMovement(

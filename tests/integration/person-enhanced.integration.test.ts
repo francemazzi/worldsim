@@ -39,6 +39,7 @@ describe.skipIf(!apiKey)("PersonAgent enhanced E2E", () => {
   it("memory persists across ticks and grows", async () => {
     const engine = new WorldEngine({
       worldId: "memory-persist",
+      locale: "it",
       maxTicks: 3,
       tickIntervalMs: 0,
       llm: makeLLMConfig(),
@@ -79,6 +80,7 @@ describe.skipIf(!apiKey)("PersonAgent enhanced E2E", () => {
   it("relationships created after multi-agent interaction", async () => {
     const engine = new WorldEngine({
       worldId: "graph-test",
+      locale: "it",
       maxTicks: 2,
       tickIntervalMs: 0,
       llm: makeLLMConfig(),
@@ -134,6 +136,7 @@ describe.skipIf(!apiKey)("PersonAgent enhanced E2E", () => {
     // Doctor simulation
     const doctorEngine = new WorldEngine({
       worldId: "doctor-world",
+      locale: "it",
       maxTicks: 1,
       tickIntervalMs: 0,
       llm: makeLLMConfig(),
@@ -169,6 +172,7 @@ describe.skipIf(!apiKey)("PersonAgent enhanced E2E", () => {
     // Journalist simulation
     const journalistEngine = new WorldEngine({
       worldId: "journalist-world",
+      locale: "it",
       maxTicks: 1,
       tickIntervalMs: 0,
       llm: makeLLMConfig(),
@@ -267,6 +271,7 @@ describe.skipIf(!apiKey)("PersonAgent enhanced E2E", () => {
 
     const engine = new WorldEngine({
       worldId: "tool-test",
+      locale: "it",
       maxTicks: 1,
       tickIntervalMs: 0,
       llm: makeLLMConfig(),
@@ -298,6 +303,7 @@ describe.skipIf(!apiKey)("PersonAgent enhanced E2E", () => {
   it("internal state evolves across ticks", async () => {
     const engine = new WorldEngine({
       worldId: "state-evolution",
+      locale: "it",
       maxTicks: 2,
       tickIntervalMs: 0,
       llm: {

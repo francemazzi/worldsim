@@ -11,7 +11,7 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Scenario triggers take effect.** `trigger.announcement` and `trigger.addRules` were only logged. Now every person agent reads the announcement at `atTick` and the rules are in force from that tick, so results of scenarios with a trigger will differ. A trigger after `maxTicks`, a missing rule file or a rule ID already in force makes `start()` fail. The report records the trigger by itself: remove calls to `recordPolicyTrigger()` made for it.
 - **Only an explicit verdict approves.** Control agents answer with one verdict per `actionId`. A missing, repeated or malformed verdict is logged as `action:undecided` instead of counting as approval, and actions nobody evaluated (sampling, no hard rules, `observe` and `finish`) carry the verdict `not_evaluated`. Mock control agents must return `[{"actionId": "…", "verdict": "approved"}]`. `evaluateActions()` returns one entry per action with its `actionId`.
 - **Control requests work.** A `control_agent` request made at tick N is in force from tick N+1, so agents that a control agent asked to stop will now stop. For `pauseAgent()`, `resumeAgent()` and `stopAgent()` the log has one event (`agent:paused`, `agent:resumed`, `agent:stopped`) and the hook runs once; before, a second `agent:pause` could follow.
-- **Blocking is available, not automatic.** With `governance: { mode: "enforce" }` a blocked action has no effect. Without it nothing changes: verdicts are recorded after the action, as before. See [the two modes](/guide/creating-scenarios#governance-watch-or-decide).
+- **Blocking is available, not automatic, until 2.0.** With `governance: { mode: "enforce" }` a blocked action has no effect. Without it nothing changes: verdicts are recorded after the action, as before. See [the two modes](/guide/creating-scenarios#governance-watch-or-decide).
 
 ## From 1.7 to 1.8
 
@@ -36,10 +36,6 @@ Legacy simulations remain the default: omitting `interaction` or setting `intera
 - **Token budgets hold before the request.** A request that does not fit in what is left is not sent. A budget smaller than one prompt of the agent now means that it never thinks: look for `budget:exhausted` in the log. An agent paused at the hour limit resumes when the hour renews, and `policy: "degrade"` starts at 80% of a limit (`degradeAt`) instead of skipping ticks beyond it.
 - **Agents without a position are reported.** In perception mode the engine warns at start about agents that cannot hear or see because they have no `profile.location`. The report counts what they missed in `metrics.perception.missingPositionDrops`.
 
-## Planned for 2.0
-
-- **`enforce` becomes the default in worlds with a control agent.** Blocked actions, and actions without a usable verdict, stop taking effect. To prepare, run with `mode: "enforce"` now and look at the `action:blocked` events: many with the verdict `undecided` mean that the governance model does not answer in the required format. To keep the current behaviour, set `mode: "observe"`.
-
 ## Supported public imports
 
 ```typescript
@@ -59,6 +55,13 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
 
 2.0 is not released yet. This list grows until it is.
 
+- **A control agent now blocks.** In a world with an agent whose `role` is `"control"`, an action that it blocks, or on which it gives no usable verdict, has no effect. Before, verdicts were only recorded. To keep that, set `governance: { mode: "observe" }`. Expect more model calls and longer ticks, because each turn waits for its verdict. Look at the `action:blocked` events of a short run: many with the verdict `undecided` mean that the governance model does not answer in the required format, which happens with some small models: give the control agent another one with its own `llm`. Mock control agents in tests must give a verdict for each action. Worlds without a control agent do not change. See [the two modes](./creating-scenarios.md#governance-watch-or-decide).
+- **The verdict `approved` is now `allowed`**, in the event log, in the report and in `evaluateActions()`. Code that compares it needs the new word. An answer of a model that says `approved` is still read as `allowed`.
+- **Prompts are in English unless you ask for Italian.** Agents had Italian instructions, tools and tool results in every world. For an Italian world set `locale: "it"`, in the scenario or in `WorldConfig`: its prompts are those of 1.9 with the new word for verdicts and small corrections. Results with English prompts are not comparable with earlier ones. See [the language of the prompts](./creating-scenarios.md#the-language-of-the-prompts). In English:
+  - results of the built-in tools have English fields, such as `sent` and `to` instead of `inviato` and `a`, and `error` instead of `errore`. The same holds for their values, such as `relationship_proposed`;
+  - `observe_environment` takes `water`, `crops`, `river`, `soil` or `all` as `focus`;
+  - `NeedsSatisfierPlugin` reads English words only. With `locale: "it"` it reads both languages, as before.
+- **Texts used outside a world are in English.** `plugin.tools` of the built-in plugins, the titles in `RelationshipPlugin.typeRegistry` and the name that `createPhoneAsset()` gives to a phone (`Phone …`) no longer are in Italian. `plugin.toolsIn("it")` gives the Italian tools.
 - **What agents do is noticed one tick later.** Speech and acts used to reach whoever had not finished its turn, so with parallel agents almost nobody heard the others, and who did depended on the speed of the model. Now every agent hears in tick N+1 what was said in tick N. See [who hears what](./ticks.md#who-hears-what-and-who-comes-first). Expect:
   - agents that hear more than before, so they talk more, and cost more. Compare a short run before a long one;
   - a reply in the next tick, also with `iterationsPerTick` above 1. Raise `maxTicks` if a scenario counted on replies in the same tick;

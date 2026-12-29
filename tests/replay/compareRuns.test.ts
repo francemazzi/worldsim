@@ -39,7 +39,7 @@ describe("compareRuns", () => {
   });
 
   it("finds the first answer that was different", async () => {
-    await Promise.all([run("a"), run("b", { options: { mood: "angry" } })]);
+    await Promise.all([run("a"), run("b", { options: { mood: "cross" } })]);
     const { divergence } = (await compareRuns([runOf("a"), runOf("b")])).runs[1]!;
     // The governor reads the rules before the first tick.
     expect(divergence).toMatchObject({ tick: 0, cause: { type: "model:call", subject: "governor" } });
@@ -98,7 +98,7 @@ describe("compareRuns", () => {
 
   it("works with runs recorded without texts", async () => {
     const journal = { directory: directory(), content: "none" as const };
-    await Promise.all([run("a", { journal }), run("b", { journal, options: { mood: "angry" } })]);
+    await Promise.all([run("a", { journal }), run("b", { journal, options: { mood: "cross" } })]);
     const { runs, metrics } = await compareRuns([runOf("a"), runOf("b")]);
     expect(runs[1]!.divergence!.tick).toBe(1);
     expect(metrics["actions"]!.last[0]).toBeGreaterThan(4);

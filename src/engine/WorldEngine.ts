@@ -1,3 +1,4 @@
+import { LOCALES } from "../prompts/locale.js";
 import { createWorldScope, DEFAULT_SEED } from "./worldScope.js";
 import { assertLimit } from "../scheduling/assertLimit.js";
 import { randomUUID } from "node:crypto";
@@ -67,6 +68,9 @@ export class WorldEngine {
 
   constructor(config: WorldConfig) {
     if (config.initiativeInterval != null) assertLimit("initiativeInterval", config.initiativeInterval);
+    if (config.locale !== undefined && !LOCALES.includes(config.locale)) {
+      throw new Error(`WorldConfig.locale is "${String(config.locale)}": use ${LOCALES.map((locale) => `"${locale}"`).join(" or ")}.`);
+    }
     const timeline = new IntraTickTimeline();
     const locationIndex = new LocationIndex();
     const interaction = config.interaction;
@@ -82,7 +86,7 @@ export class WorldEngine {
     const topicTracker = new TopicTracker({
       windowTicks: interaction?.topicWindowTicks ?? 5,
     });
-    const needsTracker = new NeedsTracker(config.tickMinutes);
+    const needsTracker = new NeedsTracker(config.tickMinutes, config.locale);
     const affordanceResolver = new AffordanceResolver({ entityRegistry });
     if (interaction?.requirePerception && !perceptionEnabled) {
       throw new Error(
@@ -93,7 +97,7 @@ export class WorldEngine {
     if (mode !== undefined && mode !== "observe" && mode !== "enforce") {
       throw new Error(`WorldConfig.governance.mode is "${String(mode)}": use "observe" or "enforce".`);
     }
-    if (checks?.length && mode !== "enforce") {
+    if (checks?.length && mode === "observe") {
       throw new Error('WorldConfig.governance.checks need governance.mode "enforce".');
     }
     const worldId = config.worldId ?? randomUUID();
@@ -125,6 +129,7 @@ export class WorldEngine {
       runId,
       scope,
       journal,
+      governanceMode: "observe",
       context: createWorldContext(worldId, runId, scope.startedAt),
       agentRegistry: new AgentRegistry(),
       messageBus: new MessageBus(timeline, {

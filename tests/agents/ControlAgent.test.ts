@@ -12,7 +12,7 @@ function makeMockLLM(): LLMAdapter {
       content: '["respectful communication", "contribution frequency"]',
     } satisfies LLMResponse),
     chatWithTools: vi.fn().mockResolvedValue({
-      content: '[{"agentId": "p1", "actionType": "speak", "verdict": "approved"}]',
+      content: '[{"agentId": "p1", "actionType": "speak", "verdict": "allowed"}]',
     } satisfies LLMResponse),
   };
 }
@@ -77,6 +77,16 @@ describe("ControlAgent", () => {
     expect(llm.chat).toHaveBeenCalledOnce();
   });
 
+  it("reads patterns that the model gave as objects", async () => {
+    vi.mocked(llm.chat).mockResolvedValue({ content: '["insults", {"pattern": "threats"}]' });
+    const agent = new ControlAgent(makeConfig(), llm, bus);
+    agent.start();
+    await agent.bootstrap(makeRules());
+    await agent.evaluateActions([{ agentId: "p1", actionType: "speak", payload: "hi", tick: 1 }], makeCtx(), makeRules());
+    const [messages] = vi.mocked(llm.chatWithTools).mock.calls[0]!;
+    expect(messages[0]!.content).toContain('insults\n{"pattern":"threats"}');
+  });
+
   it("tick() returns empty if not active", async () => {
     const agent = new ControlAgent(makeConfig(), llm, bus);
     const actions = await agent.tick(makeCtx(), makeRules());
@@ -106,10 +116,10 @@ describe("ControlAgent", () => {
       const answer = JSON.stringify([
         { actionId: "2", verdict: "blocked", reason: "rude" },
         { actionId: "3", verdict: "warned", suggestion: "be kind" },
-        { actionId: "1", verdict: "approved", reason: null },
+        { actionId: "1", verdict: "allowed", reason: null },
       ]);
       expect(await evaluate([speak("1"), speak("2"), speak("3")], `[Note] Here it is:\n${answer}`))
-        .toEqual(["1 approved", "2 blocked", "3 warned"]);
+        .toEqual(["1 allowed", "2 blocked", "3 warned"]);
     });
 
     it.each([
@@ -121,18 +131,18 @@ describe("ControlAgent", () => {
     });
 
     it("tell apart two identical actions of one agent", async () => {
-      const answer = '[{"actionId":"2","verdict":"blocked"},{"actionId":"1","verdict":"approved"}]';
-      expect(await evaluate([speak("1"), speak("2")], answer)).toEqual(["1 approved", "2 blocked"]);
+      const answer = '[{"actionId":"2","verdict":"blocked"},{"actionId":"1","verdict":"allowed"}]';
+      expect(await evaluate([speak("1"), speak("2")], answer)).toEqual(["1 allowed", "2 blocked"]);
     });
 
     it.each([
       ["empty", ""],
       ["truncated", '[{"actionId":"1","verdict":"appr'],
-      ["not JSON", "Everything is approved."],
+      ["not JSON", "Everything is allowed."],
       ["an empty list", "[]"],
-      ["without an ID", '[{"agentId":"p1","actionType":"speak","verdict":"approved"}]'],
-      ["for an unknown ID", '[{"actionId":"9","verdict":"approved"}]'],
-      ["given twice", '[{"actionId":"1","verdict":"approved"},{"actionId":"1","verdict":"approved"}]'],
+      ["without an ID", '[{"agentId":"p1","actionType":"speak","verdict":"allowed"}]'],
+      ["for an unknown ID", '[{"actionId":"9","verdict":"allowed"}]'],
+      ["given twice", '[{"actionId":"1","verdict":"allowed"},{"actionId":"1","verdict":"allowed"}]'],
       ["an unknown verdict", '[{"actionId":"1","verdict":"fine"}]'],
       ["a list of null", "[null]"],
     ])("are undecided when the answer is %s", async (_name, answer) => {
@@ -140,8 +150,8 @@ describe("ControlAgent", () => {
     });
 
     it("are undecided for the actions the answer leaves out", async () => {
-      expect(await evaluate([speak("1"), speak("2")], '[{"actionId":"1","verdict":"approved"}]'))
-        .toEqual(["1 approved", "2 undecided"]);
+      expect(await evaluate([speak("1"), speak("2")], '[{"actionId":"1","verdict":"allowed"}]'))
+        .toEqual(["1 allowed", "2 undecided"]);
     });
 
     it("are undecided when the model call fails", async () => {
@@ -155,9 +165,9 @@ describe("ControlAgent", () => {
 
     it("say which actions sampling left out", async () => {
       const actions = ["1", "2", "3", "4"].map((id) => speak(id));
-      const answer = JSON.stringify(actions.map(({ actionId }) => ({ actionId, verdict: "approved" })));
+      const answer = JSON.stringify(actions.map(({ actionId }) => ({ actionId, verdict: "allowed" })));
       const results = await evaluate(actions, answer, 0.5);
-      expect(results.filter((r) => r.endsWith(" approved"))).toHaveLength(2);
+      expect(results.filter((r) => r.endsWith(" allowed"))).toHaveLength(2);
       expect(results.filter((r) => r.endsWith(" not_evaluated"))).toHaveLength(2);
     });
 

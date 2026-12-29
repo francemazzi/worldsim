@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MessageRouter } from "../../src/agents/internal/MessageRouter.js";
+import { promptsFor } from "../../src/prompts/index.js";
 import { buildPerceptsPrompt } from "../../src/agents/ProfilePromptBuilder.js";
 import { WorldEngine } from "../../src/engine/WorldEngine.js";
 import { LocationIndex } from "../../src/location/LocationIndex.js";
@@ -92,7 +93,7 @@ describe("one stimulus against the whole tick", () => {
     const prompt = (percept: Percept, agentId: string) => buildPerceptsPrompt(policy.rank([percept], {
       agentId, currentTick: 1,
       agentState: { mood: "", energy: 100, goals: [], beliefs: {}, knowledge: {}, custom: {} },
-    }), undefined);
+    }), promptsFor("en"), undefined);
 
     let received = 0;
     for (let i = 0; i < 40; i++) {
@@ -248,6 +249,6 @@ describe("delivery in a running world", () => {
     const { routes, prompts } = await run(1, () => 0, gatherPercepts(plugin));
     expect(Math.max(...plugin.sizes)).toBeGreaterThan(1);
     expect(routes).toEqual(plain.routes);
-    expect(Math.max(...prompts.map((text) => text.split("[stimolo: ").length - 1))).toBe(1);
+    expect(Math.max(...prompts.map((text) => text.split("[stimulus: ").length - 1))).toBe(1);
   });
 });

@@ -53,10 +53,11 @@ export class ControlAgent extends BaseAgent {
   private buildControlAgentTool(): AgentTool {
     const agentId = this.config.id;
     const notifyEngine = this.notifyEngine.bind(this);
+    const { control: t } = this.prompts;
 
     return {
       name: "control_agent",
-      description: `Controlla il ciclo di vita di un PersonAgent. Usa questo tool quando un agente viola regole 'hard' e deve essere fermato, oppure quando un agente sospeso deve essere riattivato. Azioni: 'pause' (temporaneo), 'resume' (riattiva), 'stop' (definitivo). NON usare 'stop' a meno che la violazione sia critica e irreversibile. NON usare su agenti con role='control'.`,
+      description: t.tool,
       inputSchema: {
         type: "object",
         properties: {
@@ -69,7 +70,7 @@ export class ControlAgent extends BaseAgent {
       async execute(input: unknown, ctx: WorldContext): Promise<unknown> {
         const parsed = controlRequestSchema.safeParse(input);
         if (!parsed.success) {
-          return { success: false, message: parsed.error.issues[0]?.message ?? "Input non valido." };
+          return { success: false, message: parsed.error.issues[0]?.message ?? t.invalidInput };
         }
         const { targetAgentId, action, reason } = parsed.data;
 
@@ -85,7 +86,7 @@ export class ControlAgent extends BaseAgent {
 
         return {
           success: true,
-          message: `${action} richiesto per ${targetAgentId}: ${reason}`,
+          message: t.requested(action, targetAgentId, reason),
         };
       },
     };
@@ -99,15 +100,16 @@ export class ControlAgent extends BaseAgent {
       { role: "system", content: systemPrompt },
       {
         role: "user",
-        content:
-          "Date queste regole, quali sono i pattern critici che devo monitorare durante la simulazione? Restituisci una lista JSON di pattern da osservare.",
+        content: this.prompts.control.watch,
       },
     ]);
 
     try {
       const jsonMatch = response.content.match(/\[[\s\S]*\]/);
       if (jsonMatch) {
-        this.watchPatterns = JSON.parse(jsonMatch[0]) as string[];
+        // Many models answer with a list of objects.
+        const patterns = JSON.parse(jsonMatch[0]) as unknown[];
+        this.watchPatterns = patterns.map((pattern) => (typeof pattern === "string" ? pattern : JSON.stringify(pattern)));
       }
     } catch {
       this.watchPatterns = [response.content];
@@ -199,28 +201,18 @@ export class ControlAgent extends BaseAgent {
         tools: [this.buildControlAgentTool()],
         maxIterations: 5,
         worldContext: ctx,
+        prompts: this.prompts.tools,
         messages: [
           {
             role: "system" as const,
-            content: `Sei un agente di governance. Valuta le seguenti azioni rispetto alle regole.
-Rispondi SOLO con un JSON array che contiene un elemento per ogni azione, con il suo actionId copiato identico: [{"actionId": string, "verdict": "approved"|"blocked"|"warned", "reason"?: string, "suggestion"?: string}].
-"blocked" se l'azione viola una regola hard, "warned" se è al limite, "approved" se rispetta le regole. Un'azione senza verdetto non è approvata.
-Se un agente viola regole hard, usa il tool control_agent per fermarlo.
-
-REGOLE HARD:
-${rulesText}
-
-PATTERN MONITORATI:
-${this.watchPatterns.join("\n")}`,
+            content: this.prompts.control.system(rulesText, this.watchPatterns.join("\n")),
           },
           {
             role: "user" as const,
             // Small models copy the shape they saw last, so the answer to fill in comes at the end.
-            content: `Valuta queste azioni del tick ${ctx.tickCount}:\n${actionsText}\n\nSe un agente va fermato o messo in pausa, chiama prima lo strumento control_agent. Poi rispondi con questo array JSON, senza altro testo, scegliendo un verdict per ogni actionId:\n${
-              JSON.stringify(actions.map(({ actionId }) => ({
-                actionId, verdict: "approved | warned | blocked", reason: "...",
-              })))
-            }`,
+            content: this.prompts.control.actions(ctx.tickCount, actionsText, JSON.stringify(
+              actions.map(({ actionId }) => ({ actionId, verdict: "allowed | warned | blocked", reason: "..." })),
+            )),
           },
         ],
       });

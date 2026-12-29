@@ -41,15 +41,15 @@ describe("a purchase", () => {
     await engine.start();
     const before = ["anna", "shop", "bruno"].map((holder) => economy.account(holder));
     const refused: Array<[Record<string, unknown>, string]> = [
-      [{ seller: "shop", good: "fertiliser", quantity: 2 }, "Servono 20 €"],
-      [{ seller: "shop", good: "fertiliser", quantity: 6 }, "ne offre 5"],
-      [{ seller: "bruno", good: "wheat", quantity: 1 }, "ne offre 0"],
-      [{ seller: "shop", good: "gold", quantity: 1 }, "non ha un prezzo"],
-      [{ seller: "shop", good: "constructor", quantity: 1 }, "non ha un prezzo"],
-      [{ seller: "nobody", good: "fertiliser", quantity: 1 }, "non esiste"],
-      [{ seller: "anna", good: "fertiliser", quantity: 1 }, "da te"],
+      [{ seller: "shop", good: "fertiliser", quantity: 2 }, "costs 20 €"],
+      [{ seller: "shop", good: "fertiliser", quantity: 6 }, "the offer is 5"],
+      [{ seller: "bruno", good: "wheat", quantity: 1 }, "the offer is 0"],
+      [{ seller: "shop", good: "gold", quantity: 1 }, "has no price"],
+      [{ seller: "shop", good: "constructor", quantity: 1 }, "has no price"],
+      [{ seller: "nobody", good: "fertiliser", quantity: 1 }, "does not exist"],
+      [{ seller: "anna", good: "fertiliser", quantity: 1 }, "from yourself"],
       ...[-1, 0, NaN, Infinity, "1", null].map((quantity): [Record<string, unknown>, string] =>
-        [{ seller: "shop", good: "fertiliser", quantity }, "maggiore di 0"]),
+        [{ seller: "shop", good: "fertiliser", quantity }, "greater than 0"]),
     ];
     for (const [input, reason] of refused) expect((await call("anna", "buy_goods", input)).error).toContain(reason);
     for (const input of [undefined, "buy", { agentId: "shop" }]) expect(await call("anna", "buy_goods", input)).toHaveProperty("error");
@@ -75,12 +75,12 @@ describe("a purchase", () => {
   it("needs an offer, which its owner makes and withdraws", async () => {
     const { engine, call } = createWorld({ holders: { anna: { money: 50 }, bruno: { goods: { wheat: 4 } } } });
     await engine.start();
-    expect(await call("bruno", "offer_goods", { good: "wheat", quantity: 5 })).toEqual({ error: "Hai solo 4 di wheat." });
+    expect(await call("bruno", "offer_goods", { good: "wheat", quantity: 5 })).toEqual({ error: "You only have 4 of wheat." });
     expect(await call("bruno", "offer_goods", { good: "wheat", quantity: 2 })).toEqual({ forSale: { wheat: 2 } });
     expect((await call("anna", "view_market")).offers).toEqual([{ seller: "bruno", good: "wheat", quantity: 2 }]);
     expect(await call("anna", "buy_goods", { seller: "bruno", good: "wheat", quantity: 1 })).toMatchObject({ paid: 2 });
     expect(await call("bruno", "offer_goods", { good: "wheat", quantity: 0 })).toEqual({ forSale: {} });
-    expect((await call("anna", "buy_goods", { seller: "bruno", good: "wheat", quantity: 1 })).error).toContain("ne offre 0");
+    expect((await call("anna", "buy_goods", { seller: "bruno", good: "wheat", quantity: 1 })).error).toContain("the offer is 0");
   });
 });
 
@@ -115,7 +115,7 @@ describe("production and consumption", () => {
     engine.use({ name: "farm", version: "1.0.0", afterTick: async () => { results.push(await call("bruno", "produce_goods", { recipe: "grow_wheat" })); } });
     await engine.start();
     expect(results[1]).toMatchObject({ produced: { wheat: 10 } });
-    expect(results[2]).toEqual({ error: "well non basta: servono 2, restano 1." });
+    expect(results[2]).toEqual({ error: "well does not have enough: 2 needed, 1 left." });
     expect(resources.balances()).toEqual([{ entityId: "well", initial: 5, added: 0, taken: 4, quantity: 1, unexplained: 0 }]);
     expect(economy.account("bruno").goods).toEqual({ fertiliser: 1, wheat: 20 });
 
@@ -127,11 +127,11 @@ describe("production and consumption", () => {
   it("are refused to others, without inputs, and beyond the limit of the tick", async () => {
     const { engine, call } = createWorld({ recipes, holders: { anna: { goods: { wheat: 5 } } } });
     await engine.start();
-    expect((await call("anna", "produce_goods", { recipe: "grow_wheat" })).error).toContain("Sai fare: bake");
-    expect((await call("carla", "produce_goods", { recipe: "bake" })).error).toContain("Servono 2 di wheat");
+    expect((await call("anna", "produce_goods", { recipe: "grow_wheat" })).error).toContain("You can make: bake");
+    expect((await call("carla", "produce_goods", { recipe: "bake" })).error).toContain("needs 2 of wheat");
     const answers = [];
     for (let i = 0; i < 3; i++) answers.push(await call("anna", "produce_goods", { recipe: "bake" }));
-    expect(answers.map(({ error }) => error)).toEqual([undefined, undefined, expect.stringContaining("più tardi")]);
+    expect(answers.map(({ error }) => error)).toEqual([undefined, undefined, expect.stringContaining("later")]);
   });
 });
 
@@ -141,7 +141,7 @@ describe("what an agent can know", () => {
     await engine.start();
     expect(await call("anna", "view_account")).toMatchObject({ holder: "anna", money: 100 });
     const refusal = await call("anna", "view_account", { holder: "bruno" });
-    expect(refusal).toEqual({ error: "Non puoi conoscere i conti degli altri." });
+    expect(refusal).toEqual({ error: "You cannot know the accounts of others." });
     expect(await call("anna", "view_account", { holder: "nobody" })).toEqual(refusal);
     expect(await call("bruno", "view_account", { holder: "shop" })).toMatchObject({ holder: "shop", money: 0 });
     // The seller is not told what the buyer has left, and the market shows no money.
@@ -228,7 +228,7 @@ describe("in a world", () => {
     await engine.start();
     const buy = economy.tools.find(({ name }) => name === "buy_goods")!;
     const ctx = { ...engine.getContext(), metadata: { currentAgentId: "anna" } };
-    expect(await buy.validate!({ seller: "shop", good: "fertiliser", quantity: 50 }, ctx)).toContain("ne offre 5");
+    expect(await buy.validate!({ seller: "shop", good: "fertiliser", quantity: 50 }, ctx)).toContain("the offer is 5");
     expect(await buy.validate!({ seller: "shop", good: "fertiliser", quantity: 1 }, ctx)).toBeUndefined();
     expect(economy.account("anna").money).toBe(100);
   });

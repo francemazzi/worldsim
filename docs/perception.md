@@ -369,13 +369,13 @@ import { NeedsSatisfierPlugin } from "worldsim";
 engine.use(new NeedsSatisfierPlugin());
 ```
 
-Default rules (Italian + English aware):
+Default rules. The words are those of the [language of the world](./guide/creating-scenarios.md#the-language-of-the-prompts): English, or Italian and English with `locale: "it"`:
 
 | Match                                                 | Effect                |
 |-------------------------------------------------------|-----------------------|
-| `interact` payload mentions food/`mangi*`/`cibo`      | `satisfy("hunger", 0.3)` |
-| `interact` payload mentions drink/`bev*`/`acqua`      | `satisfy("thirst", 0.3)` |
-| `interact` payload mentions rest/`ripos*`/`dorm*`     | `satisfy("fatigue", 0.3)` |
+| `interact` payload mentions `eat`/`food`/`lunch`     | `satisfy("hunger", 0.3)` |
+| `interact` payload mentions `drink`/`water`/`tea`     | `satisfy("thirst", 0.3)` |
+| `interact` payload mentions `rest`/`sleep`/`nap`     | `satisfy("fatigue", 0.3)` |
 | `finish` or `observe` with `internalState.energy < 30`| `satisfy("fatigue", 0.2)` |
 | `speak` inside a topic with ≥ 2 participants          | `satisfy("social", 0.1)` |
 

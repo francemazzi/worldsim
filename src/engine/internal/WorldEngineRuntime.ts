@@ -33,6 +33,7 @@ import type {
 } from "../../types/WorldTypes.js";
 import type { AgentConfig } from "../../types/AgentTypes.js";
 import type { RulesContext } from "../../types/RulesTypes.js";
+import type { GovernanceMode } from "../../types/GovernanceTypes.js";
 import type { FederationBus } from "../../federation/FederationBus.js";
 
 export type TickHandler = (tick: number) => void;
@@ -49,6 +50,8 @@ export interface WorldEngineRuntime {
   journal?: RunJournal | undefined;
   /** The recorded run that this one repeats. Set at the start. */
   replay?: RunReplay | undefined;
+  /** What verdicts do. The one of the configuration, or the default, which depends on the agents. */
+  governanceMode: GovernanceMode;
   context: WorldContext;
   agentRegistry: AgentRegistry;
   messageBus: MessageBus;

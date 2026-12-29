@@ -77,10 +77,10 @@ describe("geometry in perception mode", () => {
     });
     await engine.start();
 
-    const positions = prompts.map(({ text }) => /Posizione attuale: .*/.exec(text)?.[0]);
+    const positions = prompts.map(({ text }) => /Current position: .*/.exec(text)?.[0]);
     expect(positions).toEqual([
-      "Posizione attuale: 45, 9 (square)",
-      "Posizione attuale: 45.5, 9.5 (mill)",
+      "Current position: 45, 9 (square)",
+      "Current position: 45.5, 9.5 (mill)",
     ]);
   });
 });

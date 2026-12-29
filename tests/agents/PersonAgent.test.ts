@@ -208,7 +208,7 @@ describe("PersonAgent", () => {
 
       const chatFn = llm.chat as ReturnType<typeof vi.fn>;
       const systemMsg = chatFn.mock.calls[0][0][0] as { content: string };
-      expect(systemMsg.content).toContain("--- IDENTITA ---");
+      expect(systemMsg.content).toContain("--- IDENTITY ---");
       expect(systemMsg.content).toContain("Dr. Rossi");
       expect(systemMsg.content).toContain("Medico");
     });
@@ -227,7 +227,7 @@ describe("PersonAgent", () => {
 
       const chatFn = llm.chat as ReturnType<typeof vi.fn>;
       const systemMsg = chatFn.mock.calls[0][0][0] as { content: string };
-      expect(systemMsg.content).toContain("--- STATO INTERNO ---");
+      expect(systemMsg.content).toContain("--- INTERNAL STATE ---");
       expect(systemMsg.content).toContain("felice");
       expect(systemMsg.content).toContain("90/100");
     });
@@ -258,7 +258,7 @@ describe("PersonAgent", () => {
 
       const chatFn = llm.chat as ReturnType<typeof vi.fn>;
       const systemMsg = chatFn.mock.calls[0][0][0] as { content: string };
-      expect(systemMsg.content).toContain("--- MEMORIA RECENTE ---");
+      expect(systemMsg.content).toContain("--- RECENT MEMORY ---");
       expect(systemMsg.content).toContain("Ho parlato con Alice");
     });
   });
@@ -287,7 +287,7 @@ describe("PersonAgent", () => {
 
       const chatFn = llm.chat as ReturnType<typeof vi.fn>;
       const systemMsg = chatFn.mock.calls[0][0][0] as { content: string };
-      expect(systemMsg.content).toContain("--- RELAZIONI ---");
+      expect(systemMsg.content).toContain("--- RELATIONSHIPS ---");
       expect(systemMsg.content).toContain("alice");
       expect(systemMsg.content).toContain("trusts");
     });

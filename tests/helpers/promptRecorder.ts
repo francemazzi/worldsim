@@ -12,7 +12,7 @@ export function promptRecorder(): { prompts: RecordedPrompt[]; adapterFactory: L
   const prompts: RecordedPrompt[] = [];
   const chat = async (messages: AgentMessage[]): Promise<LLMResponse> => {
     const text = messages.map((message) => message.content).join("\n");
-    const tick = /Tick (\d+), iterazione/.exec(text)?.[1];
+    const tick = /Tick (\d+), itera(?:tion|zione)/.exec(text)?.[1];
     if (tick) prompts.push({ tick: Number(tick), text });
     return { content: tick ? '{"actionType":"observe","content":"ok"}' : "[]" };
   };

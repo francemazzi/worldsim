@@ -107,8 +107,8 @@ describe("what other agents can notice", () => {
       { kind: "action", channel: "sight", payload: "I cook soup" },
     ]);
     expect(result.heard).toEqual([]);
-    expect(result.prompts).toMatch(/vedi a.*: I cook soup/);
-    expect(result.prompts).not.toContain('dice: "I cook soup"');
+    expect(result.prompts).toMatch(/you see a.*: I cook soup/);
+    expect(result.prompts).not.toContain('says: "I cook soup"');
   });
 
   it.each(["observe", "finish"])("%s after a tool stays private", async (actionType) => {

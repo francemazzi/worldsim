@@ -50,7 +50,7 @@ describe("NeedsSatisfierPlugin", () => {
     plugin.onRuntimeReady({ agentRegistry: registry, config: {} as never, needsTracker: needs, topicTracker: topics });
 
     await plugin.afterCommit(
-      makeAction({ agentId: "alice", actionType: "interact", payload: { content: "Mangio una mela" } }),
+      makeAction({ agentId: "alice", actionType: "interact", payload: { content: "I eat an apple" } }),
     );
     needs.tick("alice");
     const hunger = needs.get("alice")!.needs.find((n) => n.id === "hunger")!;

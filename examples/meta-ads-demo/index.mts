@@ -47,6 +47,7 @@ const agents = generateAgents(scenario);
 const plan = compileScenario({
   name,
   description,
+  locale: "it",
   maxTicks,
   tickIntervalMs,
   agents,

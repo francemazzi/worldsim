@@ -12,7 +12,8 @@ Quick reference for the most important types. Source of truth: `src/types/`.
 | `maxConcurrentAgents` | `number` | hard cap on parallel agent ticks |
 | `defaultActiveTickRatio` | `number` | 0–1, fraction of agents reasoning per tick |
 | `controlSamplingRate` | `number` | 0–1, fraction of actions evaluated by `ControlAgent` |
-| `governance` | `{ mode?, checks? }` | `"observe"` (default) records verdicts, `"enforce"` blocks before the effect; `checks` are rules in code |
+| `governance` | `{ mode?, checks? }` | `"enforce"` (default with a control agent) blocks before the effect, `"observe"` only records verdicts; `checks` are rules in code |
+| `locale` | `"en" \| "it"` | language of the built-in prompts, tools and tool results, default `"en"` |
 | `enableResponseCache` | `boolean` | cache identical chat completions |
 | `responseCacheTtl` | `number` | TTL in ticks |
 | `eventLogMaxSize` | `number` | circular buffer size |

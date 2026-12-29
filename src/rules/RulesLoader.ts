@@ -2,6 +2,7 @@ import { glob } from "node:fs/promises";
 import { parseJsonRules } from "./JsonRulesParser.js";
 import { parsePdfRules } from "./PdfRulesParser.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
+import type { Locale } from "../types/LocaleTypes.js";
 import type { WorldConfig } from "../types/WorldTypes.js";
 import type { Rule, RuleSet, RulesContext } from "../types/RulesTypes.js";
 
@@ -35,7 +36,7 @@ export function buildRulesContext(ruleSets: RuleSet[]): RulesContext {
 }
 
 export class RulesLoader {
-  constructor(private llm: LLMAdapter) {}
+  constructor(private llm: LLMAdapter, private readonly locale?: Locale) {}
 
   async load(
     rulesPath: WorldConfig["rulesPath"],
@@ -53,7 +54,7 @@ export class RulesLoader {
     if (rulesPath?.pdf?.length) {
       const pdfFiles = await resolveGlobs(rulesPath.pdf);
       const pdfResults = await Promise.all(
-        pdfFiles.map((f) => parsePdfRules(f, this.llm)),
+        pdfFiles.map((f) => parsePdfRules(f, this.llm, this.locale)),
       );
       ruleSets.push(...pdfResults);
     }

@@ -54,9 +54,9 @@ export function createVillage(config: Partial<WorldConfig> = {}, { offline = fal
     if (dieAtCall && outside.models >= dieAtCall) process.kill(process.pid, "SIGKILL");
     const prompt = messages.map(({ content }) => content).join("\n");
     const usage = { inputTokens: prompt.length, outputTokens: 20 };
-    if (prompt.includes("Valuta queste azioni")) {
+    if (/Evaluate these actions|Valuta queste azioni/.test(prompt)) {
       const verdicts = [...prompt.matchAll(/"actionId":"([^"]+)","agentId"/g)]
-        .map(([, actionId]) => ({ actionId, verdict: digest(actionId!) % 4 === 0 ? "warned" : "approved", reason: "seen" }));
+        .map(([, actionId]) => ({ actionId, verdict: digest(actionId!) % 4 === 0 ? "warned" : "allowed", reason: "seen" }));
       return { content: JSON.stringify(verdicts), usage };
     }
     const dice = digest(mood + prompt);

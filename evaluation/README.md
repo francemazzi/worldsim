@@ -244,7 +244,7 @@ npx tsx evaluation/emergence/run.ts --model-a=llama3.1:8b --model-b=qwen2.5:7b-i
 show that company has no effect, and says nothing about other models. From tick 4 on nearly everybody speaks, so
 speech had little room to change. The judge is also model B, the same in every world. Speech was added
 as a measure after a trial of two runs had no violations. The provider gets no seed, so the runs cannot be
-repeated word for word. Parts of the prompts are in Italian until 2.0.
+repeated word for word. Parts of the prompts were in Italian, as in every world before 2.0.
 
 [Every action, with the setup of its run](../docs/public/emergence-balanced.json). The first chart, of
 July 2026, had one run for each world, a shock that was not applied, and fixed roles. Its files stay in

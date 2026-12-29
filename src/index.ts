@@ -1,6 +1,7 @@
 // ─── Primary API ────────────────────────────────────────────────────
 export { WorldEngine } from "./engine/WorldEngine.js";
 export { ConsoleLoggerPlugin } from "./plugins/built-in/ConsoleLoggerPlugin.js";
+export type { Locale } from "./types/LocaleTypes.js";
 export { LifeSkillsPlugin } from "./plugins/built-in/LifeSkillsPlugin.js";
 export { gatherPercepts } from "./plugins/gatherPercepts.js";
 export type { SkillCategory } from "./plugins/built-in/LifeSkillsPlugin.js";

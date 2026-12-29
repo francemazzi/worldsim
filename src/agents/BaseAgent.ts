@@ -12,6 +12,8 @@ import {
   buildConflictInstructions,
   buildAssetPrompt,
 } from "./ProfilePromptBuilder.js";
+import { promptsFor, type Prompts } from "../prompts/index.js";
+import { DEFAULT_LOCALE } from "../prompts/locale.js";
 import type { MessageBus } from "../messaging/MessageBus.js";
 import { createMessageId } from "../messaging/MessageBus.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
@@ -47,6 +49,7 @@ import type {
   AgentDiagnosticsDeps,
   AgentGovernanceDeps,
   AgentPromotionDeps,
+  AgentLanguageDeps,
 } from "./internal/AgentDeps.js";
 
 export type {
@@ -72,6 +75,7 @@ export type AgentStoreOptions = AgentStorageDeps &
   AgentControlDeps &
   AgentGovernanceDeps &
   AgentPromotionDeps &
+  AgentLanguageDeps &
   AgentDiagnosticsDeps;
 
 export interface TickContext {
@@ -103,6 +107,7 @@ export abstract class BaseAgent {
   protected timeline?: import("../engine/IntraTickTimeline.js").IntraTickTimeline | undefined;
   protected controlChannel?: import("../engine/ControlChannel.js").ControlChannel | undefined;
   protected internalState: AgentInternalState;
+  protected readonly prompts: Prompts;
   private lifecycle: AgentLifecycle = new AgentLifecycle();
   private pausedBy: string | undefined;
 
@@ -115,6 +120,7 @@ export abstract class BaseAgent {
     this.config = config;
     this.llm = llm;
     this.bus = bus;
+    this.prompts = promptsFor(options?.locale ?? DEFAULT_LOCALE);
     this.memoryStore = options?.memoryStore;
     this.graphStore = options?.graphStore;
     this.brainMemory = options?.brainMemory;
@@ -289,7 +295,7 @@ export abstract class BaseAgent {
     const sections: string[] = [];
 
     if (this.config.profile) {
-      sections.push(buildProfilePrompt(this.profileAtCurrentPosition(this.config.profile)));
+      sections.push(buildProfilePrompt(this.profileAtCurrentPosition(this.config.profile), this.prompts));
     }
 
     if (this.config.systemPrompt) {
@@ -297,30 +303,31 @@ export abstract class BaseAgent {
     }
 
     if (this.config.profile || this.config.initialState) {
-      sections.push(buildStatePrompt(this.internalState));
+      sections.push(buildStatePrompt(this.internalState, this.prompts));
     }
 
     if (tickContext) {
-      const memorySection = buildMemoryPrompt(tickContext.memories);
+      const memorySection = buildMemoryPrompt(tickContext.memories, this.prompts);
       if (memorySection) sections.push(memorySection);
 
       if (tickContext.relevantMemories && tickContext.relevantMemories.length > 0) {
-        const semanticSection = buildSemanticMemoryPrompt(tickContext.relevantMemories);
+        const semanticSection = buildSemanticMemoryPrompt(tickContext.relevantMemories, this.prompts);
         if (semanticSection) sections.push(semanticSection);
       }
 
       if (tickContext.knowledge && tickContext.knowledge.length > 0) {
-        const knowledgeSection = buildKnowledgePrompt(tickContext.knowledge);
+        const knowledgeSection = buildKnowledgePrompt(tickContext.knowledge, this.prompts);
         if (knowledgeSection) sections.push(knowledgeSection);
       }
 
-      const relSection = buildRelationshipPrompt(tickContext.relationships);
+      const relSection = buildRelationshipPrompt(tickContext.relationships, this.prompts);
       if (relSection) sections.push(relSection);
 
       // Assets & venue context
       if (tickContext.assets && tickContext.assets.length > 0) {
         const assetSection = buildAssetPrompt(
           tickContext.assets,
+          this.prompts,
           tickContext.household,
           tickContext.currentVenue,
         );
@@ -329,23 +336,17 @@ export abstract class BaseAgent {
 
       // Personality enforcement + social dynamics (only for person agents with profiles)
       if (this.config.role === "person" && this.config.profile) {
-        sections.push(buildPersonalityEnforcement(this.config.profile));
-        sections.push(buildSocialDynamics(
-          tickContext.relationships,
-          this.config.profile,
-        ));
-        sections.push(buildConflictInstructions());
+        sections.push(buildPersonalityEnforcement(this.config.profile, this.prompts));
+        sections.push(buildSocialDynamics(tickContext.relationships, this.prompts));
+        sections.push(buildConflictInstructions(this.prompts));
       }
     }
 
     // If no tickContext but we have a profile, still add personality sections
     if (!tickContext && this.config.role === "person" && this.config.profile) {
-      sections.push(buildPersonalityEnforcement(this.config.profile));
-      sections.push(buildSocialDynamics(
-        [],
-        this.config.profile,
-      ));
-      sections.push(buildConflictInstructions());
+      sections.push(buildPersonalityEnforcement(this.config.profile, this.prompts));
+      sections.push(buildSocialDynamics([], this.prompts));
+      sections.push(buildConflictInstructions(this.prompts));
     }
 
     const scopeRules = rules.getRulesForScope(
@@ -363,7 +364,7 @@ export abstract class BaseAgent {
       .map((r) => `[${r.enforcement.toUpperCase()}] ${r.instruction}`)
       .join("\n");
 
-    sections.push(`--- RULES ---\n${rulesText}`);
+    sections.push(`--- ${this.prompts.rulesSection} ---\n${rulesText}`);
 
     return sections.join("\n\n");
   }

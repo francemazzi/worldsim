@@ -37,6 +37,7 @@ describe.skipIf(!apiKey)("Streaming long integration — real conversations", ()
     server = new WorldSimServer(
       {
         worldId: "piazza-del-villaggio",
+        locale: "it",
         maxTicks: 8,
         tickIntervalMs: 100,
         maxConcurrentAgents: 1, // Sequential! So agents see each other's messages within a tick

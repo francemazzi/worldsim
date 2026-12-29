@@ -1,6 +1,7 @@
 {
   "name": "Villaggio Realistico — Piazza, Bar, Casa",
   "description": "Quattro abitanti distribuiti tra piazza, bar e casa. Si sentono solo se sono nello stesso luogo (raggio sonoro 50m). Ogni agente ha bisogni di base (fame, sete, stanchezza, socialità) che decadono nel tempo e influenzano cosa nota. Nessuna conversazione è forzata: chi non percepisce nulla rimane in silenzio.",
+  "locale": "it",
   "maxTicks": 25,
   "tickIntervalMs": 1500,
   "interaction": {

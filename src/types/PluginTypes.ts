@@ -1,3 +1,4 @@
+import type { Locale } from "./LocaleTypes.js";
 import type { ToolEffect } from "./ToolTypes.js";
 import type { WorldContext, WorldEvent } from "./WorldTypes.js";
 import type {
@@ -170,6 +171,11 @@ export interface WorldSimPlugin {
     ctx: WorldContext,
   ) => Promise<NeedsState>) | undefined;
   tools?: AgentTool[] | undefined;
+  /**
+   * The same tools, described in the language of the world (`WorldConfig.locale`). When a plugin has
+   * it, it is used in place of `tools`. It is asked once for each agent.
+   */
+  toolsIn?: ((locale: Locale) => AgentTool[]) | undefined;
 }
 
 export interface AgentTool {

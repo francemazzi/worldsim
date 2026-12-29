@@ -2,11 +2,11 @@ import { z } from "zod";
 import type { AgentAction } from "../../types/AgentTypes.js";
 
 /**
- * - `approved`, `warned`, `blocked`: a control agent said so, for this action.
+ * - `allowed`, `warned`, `blocked`: a control agent said so, for this action.
  * - `undecided`: it was asked, and gave no usable answer.
  * - `not_evaluated`: it was not asked, for instance because of sampling.
  */
-export type Verdict = "approved" | "warned" | "blocked" | "undecided" | "not_evaluated";
+export type Verdict = "allowed" | "warned" | "blocked" | "undecided" | "not_evaluated";
 
 export interface EvaluationResult {
   actionId: string;
@@ -48,7 +48,8 @@ export function evaluationOf(
 }
 
 const VerdictSchema = z.object({
-  verdict: z.enum(["approved", "warned", "blocked"]),
+  // Models also write "approved", the word of the versions before 2.0.
+  verdict: z.enum(["allowed", "approved", "warned", "blocked"]).transform((word) => word === "approved" ? "allowed" : word),
   reason: z.string().nullish(),
   suggestion: z.string().nullish(),
 });
@@ -105,7 +106,7 @@ function unwrap(entry: unknown): unknown {
 }
 
 /** Strictest first: with several control agents one rejection, or one missing answer, prevails. */
-const STRICTNESS: readonly Verdict[] = ["blocked", "undecided", "warned", "approved", "not_evaluated"];
+const STRICTNESS: readonly Verdict[] = ["blocked", "undecided", "warned", "allowed", "not_evaluated"];
 
 export function strictest(results: readonly EvaluationResult[]): EvaluationResult | undefined {
   for (const verdict of STRICTNESS) {

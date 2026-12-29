@@ -444,8 +444,8 @@ export class PersonAgent extends BaseAgent {
     return { actorId: this.id, tick, round, observedIds: [...messages.map((m) => m.id), ...perceivedIds] };
   }
 
-  private rememberRejection(tick: number, what: string, payload: unknown, reason = "nessuna decisione"): void {
-    this.rejections.push({ tick, action: what, reason, text: `- ${what} ${excerpt(JSON.stringify(payload) ?? "")}. Motivo: ${reason}` });
+  private rememberRejection(tick: number, what: string, payload: unknown, reason = this.prompts.incoming.noDecision): void {
+    this.rejections.push({ tick, action: what, reason, text: this.prompts.incoming.rejection(`${what} ${excerpt(JSON.stringify(payload) ?? "")}`, reason) });
   }
 
   /** Asks the gate about the tool calls of one round, before any of them runs. */
@@ -650,7 +650,7 @@ export class PersonAgent extends BaseAgent {
   }
 
   /**
-   * In perception mode the router mirrors each speech stimulus into a message. The PERCEZIONI section
+   * In perception mode the router mirrors each speech stimulus into a message. The PERCEPTIONS section
    * already lists what the agent heard.
    */
   private isAlsoPercept(message: Message): boolean {
@@ -693,6 +693,7 @@ export class PersonAgent extends BaseAgent {
     rankedPercepts: RankedPercept[],
   ): AgentMessage[] {
     const perceptionActive = this.perceives();
+    const { incoming, energy: energyPrompts, tools: toolPrompts, turn } = this.prompts;
 
     const dominantTopic = perceptionActive
       ? this.findDominantTopic(rankedPercepts, ctx.tickCount)
@@ -715,7 +716,7 @@ export class PersonAgent extends BaseAgent {
       const lines = buckets.call.map((m) => formatCallLine(m)).join("\n");
       messages.push({
         role: "user",
-        content: `Chiamata in corso — trascrizione in diretta:\n${lines}\n\nUsa 'speak_in_call' per parlare al telefono o 'hang_up' per riattaccare.`,
+        content: incoming.call(lines),
       });
     }
 
@@ -723,7 +724,7 @@ export class PersonAgent extends BaseAgent {
       const lines = buckets.sms.map((m) => formatSmsLine(m)).join("\n");
       messages.push({
         role: "user",
-        content: `SMS in arrivo:\n${lines}\n\nPuoi rispondere con 'send_sms' al numero del mittente, oppure ignorare.`,
+        content: incoming.sms(lines),
       });
     }
 
@@ -731,7 +732,7 @@ export class PersonAgent extends BaseAgent {
       const lines = buckets.direct.map((m) => `[${m.from}]: ${m.content}`).join("\n");
       messages.push({
         role: "user",
-        content: `Messaggi privati per te (gli altri non li vedono):\n${lines}`,
+        content: incoming.direct(lines),
       });
     }
 
@@ -739,7 +740,7 @@ export class PersonAgent extends BaseAgent {
       const lines = buckets.announcement.map((m) => `[${m.from}]: ${m.content}`).join("\n");
       messages.push({
         role: "user",
-        content: `Annuncio per tutti:\n${lines}`,
+        content: incoming.announcement(lines),
       });
     }
 
@@ -750,16 +751,14 @@ export class PersonAgent extends BaseAgent {
         .join("\n");
       messages.push({
         role: "user",
-        content: `Le seguenti persone hanno parlato o agito nella tua zona:\n${observedContent}\n\nDevi reagire a questi messaggi. Puoi essere d'accordo, in disaccordo, ignorare chi non ti interessa, o rispondere come ritieni opportuno per il tuo personaggio.`,
+        content: incoming.voice(observedContent),
       });
     }
 
     if (this.rejections.length > 0) {
       messages.push({
         role: "user",
-        content: `Queste tue azioni sono state respinte e non hanno avuto effetto: nessuno le ha viste.\n${
-          this.rejections.map((rejection) => rejection.text).join("\n")
-        }\nTienine conto.`,
+        content: incoming.rejections(this.rejections.map((rejection) => rejection.text).join("\n")),
       });
     }
 
@@ -767,7 +766,7 @@ export class PersonAgent extends BaseAgent {
     let toolSection = "";
     if (this.externalTools.length > 0) {
       const toolList = this.externalTools.slice(0, 15).map(t => `  - ${t.name}: ${t.description}`).join("\n");
-      toolSection = `\nI TUOI STRUMENTI (usali attivamente, non limitarti a parlare!):\n${toolList}\nPer usarli, il sistema li chiamera automaticamente se li menzioni nel contesto.`;
+      toolSection = toolPrompts.list(toolList);
     }
 
     // Energy-based warning (aligned with fatigue need when tracked)
@@ -779,72 +778,31 @@ export class PersonAgent extends BaseAgent {
     if (fatigueActive) {
       const fatiguePct = Math.round(fatigueNeed!.value * 100);
       if (fatigueNeed!.value >= (fatigueNeed!.criticalThreshold ?? 0.9)) {
-        energyWarning = `\n⚠️ Stanchezza CRITICA (${fatiguePct}%). DEVI riposare: usa "finish", "observe" o interact con riposo/sleep.`;
+        energyWarning = energyPrompts.criticalFatigue(fatiguePct);
       } else {
-        energyWarning = `\n⚠️ Sei stanco (${fatiguePct}%). Considera riposo invece di azioni faticose.`;
+        energyWarning = energyPrompts.fatigue(fatiguePct);
       }
       if (energy > 50) {
         energy = Math.max(20, 100 - Math.round(fatigueNeed!.value * 80));
       }
     } else if (energy < 20) {
-      energyWarning = `\n⚠️ Energia CRITICA (${energy}/100). DEVI riposare: usa "finish" o "observe".`;
+      energyWarning = energyPrompts.critical(energy);
     } else if (energy < 40) {
-      energyWarning = `\n⚠️ Energia bassa (${energy}/100). Considera "observe" o "finish" invece di azioni faticose.`;
+      energyWarning = energyPrompts.low(energy);
     }
-
-    const actionTypeUnion = perceptionActive
-      ? `"speak" | "observe" | "interact" | "perceive" | "finish"`
-      : `"speak" | "observe" | "interact" | "finish"`;
-
-    const perceiveLine = perceptionActive
-      ? `\n- "perceive": Se hai notato qualcosa ma non meriti reagire (rumore di sfondo, persone lontane). Resti in silenzio attivo.`
-      : "";
-
-    const silentRule = perceptionActive
-      ? `\n6. Se nessun percetto merita una reazione, scegli "perceive" o "observe" invece di parlare a vuoto.`
-      : "";
-
-    const languages = this.perceptionEngine?.getLanguages(this.id) ?? [];
-    const metadataSchema = perceptionActive
-      ? `,
-  "metadata": {
-    "topicId": "id del filo se stai rispondendo a un percetto",
-    "inResponseTo": "id dello stimolo a cui rispondi",
-    "intensity": numero 0-1 opzionale per quanto forte/parlato e udibile sei${languages.length > 0 ? `,
-    "language": "lingua in cui parli, tra: ${languages.join(", ")}"` : ""}
-  }`
-      : "";
 
     messages.push({
       role: "user",
-      content: `Tick ${ctx.tickCount}, iterazione ${iterationIndex + 1}/${this.iterationsPerTick}. Energia: ${energy}/100.${energyWarning}${toolSection}
-
-QUANDO USARE OGNI AZIONE:
-- "speak": SOLO quando hai qualcosa di SPECIFICO da dire. NON usarlo come default.
-- "observe": Quando vuoi capire cosa succede intorno a te. Usa PRIMA di parlare se la situazione non e chiara.
-- "interact": Per azioni fisiche: lavorare nei campi, cucinare, spostarti, dare/prendere oggetti, abbracciare.
-- "finish": Se sei stanco, se non hai nulla da aggiungere, o se vuoi riposare.${perceiveLine}
-
-REGOLA VARIETA: Non fare SEMPRE "speak". Le persone reali osservano, agiscono fisicamente, riposano.
-Se hai strumenti disponibili, USALI. Non descrivere a parole quello che potresti fare con un tool.
-
-REGOLE DI RISPOSTA:
-1. Rispondi SOLO con un oggetto JSON valido.
-2. Il campo "stateUpdate" e OBBLIGATORIO. DEVI aggiornare il tuo stato.
-3. "content" in prima persona, come parleresti/faresti davvero.
-4. Se hai ricevuto messaggi, REAGISCI. Non ignorarli.
-5. NON ripetere cose gia dette nei tick precedenti.${silentRule}
-
-{
-  "actionType": ${actionTypeUnion},
-  "content": "quello che dici/fai/osservi",
-  "target": "nome agente a cui ti rivolgi (opzionale)",
-  "stateUpdate": {
-    "mood": "umore attuale (OBBLIGATORIO)",
-    "energy": numero 0-100 (OBBLIGATORIO, diminuisce con attivita),
-    "goals": ["obiettivi aggiornati"]
-  }${metadataSchema}
-}`,
+      content: turn({
+        tick: ctx.tickCount,
+        round: iterationIndex + 1,
+        rounds: this.iterationsPerTick,
+        energy,
+        warning: energyWarning,
+        tools: toolSection,
+        perceives: perceptionActive,
+        languages: this.perceptionEngine?.getLanguages(this.id) ?? [],
+      }),
     });
     return messages;
   }
@@ -879,6 +837,7 @@ REGOLE DI RISPOSTA:
         warnings,
       ),
       exclusive: this.exclusive,
+      prompts: this.prompts.tools,
     });
 
     const toolResults = result.toolResults;
@@ -942,7 +901,7 @@ REGOLE DI RISPOSTA:
       repairAttempts++;
       messages.push({
         role: "user",
-        content: `La tua risposta non e valida: ${reason}. Rispondi di nuovo SOLO con l'oggetto JSON richiesto.`,
+        content: this.prompts.repair(reason),
       });
       let retry: LLMResponse;
       try {
@@ -1091,7 +1050,7 @@ REGOLE DI RISPOSTA:
 
   /**
    * Wraps `BaseAgent.buildSystemPrompt` and appends perception-related
-   * sections (PERCEZIONI, FILO DISCORSIVO, BISOGNI ATTIVI) when the
+   * sections (percepts, topic, affordances, needs) when the
    * realistic-simulation layer is wired in. In legacy mode this is a
    * no-op pass-through and the prompt is bit-for-bit identical to before.
    */
@@ -1116,13 +1075,14 @@ REGOLE DI RISPOSTA:
           if (topic) topicById.set(tid, topic);
         }
       }
-      const perceptsSection = buildPerceptsPrompt(rankedPercepts, topicById);
+      const perceptsSection = buildPerceptsPrompt(rankedPercepts, this.prompts, topicById);
       if (perceptsSection) extra.push(perceptsSection);
     }
 
     if (dominantTopic) {
       extra.push(buildTopicContextPrompt(
         dominantTopic,
+        this.prompts,
         [...this.topicParticipants.get(dominantTopic.id) ?? []],
       ));
     }
@@ -1131,17 +1091,17 @@ REGOLE DI RISPOSTA:
       const affordances = this.affordanceResolver.fromPercepts(
         rankedPercepts.map((r) => r.percept),
       );
-      const affordancesSection = buildAffordancesPrompt(affordances);
+      const affordancesSection = buildAffordancesPrompt(affordances, this.prompts);
       if (affordancesSection) extra.push(affordancesSection);
     }
 
     if (this.needsTracker) {
       const needs = this.needsTracker.get(this.id);
-      const needsSection = buildNeedsPrompt(needs);
+      const needsSection = buildNeedsPrompt(needs, this.prompts);
       if (needsSection) extra.push(needsSection);
 
       const dynamicGoals = this.needsTracker.dynamicGoals(this.id);
-      const goalsSection = buildDynamicGoalsPrompt(dynamicGoals);
+      const goalsSection = buildDynamicGoalsPrompt(dynamicGoals, this.prompts);
       if (goalsSection) extra.push(goalsSection);
     }
 

@@ -36,6 +36,7 @@ describe.skipIf(!apiKey)("Streaming integration — real LLM", () => {
     server = new WorldSimServer(
       {
         worldId: "streaming-real-test",
+        locale: "it",
         maxTicks: 3,
         tickIntervalMs: 100,
         llm: {

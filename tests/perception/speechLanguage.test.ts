@@ -14,7 +14,7 @@ async function talk(
   const adapterFactory: LLMAdapterFactory = () => {
     const chat = async (messages: AgentMessage[]) => {
       const text = messages.map((message) => message.content).join("\n");
-      const id = /Nome: (\w+)/.exec(text)?.[1];
+      const id = /Name: (\w+)/.exec(text)?.[1];
       if (!id) return { content: "[]" };
       prompts[id] = text;
       return { content: JSON.stringify(agents[id]!.says ?? { actionType: "observe", content: "ok" }) };
@@ -47,7 +47,7 @@ describe("language of the speech", () => {
       italo: { languages: ["it"] },
       bruna: { languages: ["it", "de-CH"] },
     });
-    expect(prompts["italo"]).toContain("greta dice: \"(non capisci la lingua)\"");
+    expect(prompts["italo"]).toContain("greta says: \"(you do not understand the language)\"");
     expect(prompts["italo"]).not.toMatch(/ernte/i);
     expect(prompts["bruna"]).toContain("die Ernte ist gut");
   });
@@ -58,7 +58,7 @@ describe("language of the speech", () => {
       italo: { languages: ["it"] },
     });
     expect(prompts["italo"]).toContain("il raccolto");
-    expect(prompts["greta"]).toContain("tra: de, it");
+    expect(prompts["greta"]).toContain("one of: de, it");
   });
 
   it("is understood by every listener when nothing says which one it is", async () => {
@@ -77,7 +77,7 @@ describe("language of the speech", () => {
       greta: { at: 9.0005, says },
       right: { at: 9.001, says },
     });
-    const participants = (id: string) => /Partecipanti: (.*)/.exec(prompts[id]!)?.[1];
+    const participants = (id: string) => /Participants: (.*)/.exec(prompts[id]!)?.[1];
     expect(participants("left")).toBe("greta");
     expect(participants("right")).toBe("greta");
     expect(participants("greta")?.split(", ").sort()).toEqual(["left", "right"]);

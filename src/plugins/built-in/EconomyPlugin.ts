@@ -5,6 +5,9 @@ import type { EntityRegistry } from "../../types/EntityTypes.js";
 import type { AgentTool, WorldSimPlugin } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import type { ConfigurablePlugin, PluginRuntimeContext } from "../capabilities/ConfigurablePlugin.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { economyTexts } from "./locales/economy.js";
 import type { FiniteResourcesPlugin } from "./FiniteResourcesPlugin.js";
 
 export interface EconomyOptions {
@@ -26,6 +29,8 @@ export interface EconomyOptions {
   onTransaction?: ((transaction: EconomyTransaction) => void) | undefined;
 }
 
+type EconomyTexts = (typeof economyTexts)[Locale];
+
 /** A change that can happen now, or why it cannot. */
 type Plan = string | { commit: () => Record<string, unknown> };
 
@@ -42,7 +47,8 @@ const LARGEST = 1e9;
 export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
   readonly name = "economy";
   readonly version = "1.0.0";
-  readonly tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn = perLocale((locale) => this.createTools(locale));
 
   private readonly ledger = new Ledger();
   private readonly offers = new Map<string, Map<string, number>>();
@@ -69,7 +75,10 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
         throw new Error(`EconomyPlugin: "${id}" takes from entities, so the plugin needs the "resources" option.`);
       }
     }
-    this.tools = this.createTools();
+  }
+
+  get tools(): AgentTool[] {
+    return this.toolsIn(DEFAULT_LOCALE);
   }
 
   onRuntimeReady({ agentRegistry, entityRegistry }: PluginRuntimeContext): void {
@@ -134,17 +143,17 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
 
   // ── What agents do ──────────────────────────────────────────────
 
-  private buy(agentId: string, { seller, good, quantity }: Record<string, unknown>): Plan {
+  private buy(agentId: string, { seller, good, quantity }: Record<string, unknown>, t: EconomyTexts): Plan {
     const from = this.holderFrom(seller);
     const amount = quantityFrom(quantity);
-    if (from === undefined) return `"${String(seller)}" non esiste.`;
-    if (from === agentId) return "Non puoi comprare da te.";
-    if (amount === undefined) return WRONG_QUANTITY;
+    if (from === undefined) return t.noHolder(String(seller));
+    if (from === agentId) return t.ownSeller;
+    if (amount === undefined) return t.wrongQuantity;
     const name = String(good);
     const price = this.priceInCents(name);
-    if (price === undefined) return `"${name}" non ha un prezzo al mercato.`;
+    if (price === undefined) return t.noPrice(name);
     const available = this.available(from, name);
-    if (available < amount) return `${from} non vende ${amount / THOUSANDTHS} di ${name}: ne offre ${available / THOUSANDTHS}.`;
+    if (available < amount) return t.notOffered(from, amount / THOUSANDTHS, name, available / THOUSANDTHS);
     // Rounded up: a very small quantity is not free.
     const cost = Math.ceil((price * amount) / THOUSANDTHS);
     const movements: Movement[] = [
@@ -154,7 +163,7 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
       { holder: agentId, asset: name, amount },
     ];
     if (this.ledger.shortage(movements)) {
-      return `Servono ${this.showMoney(cost)} e hai ${this.showMoney(this.ledger.held(agentId, MONEY))}.`;
+      return t.tooExpensive(this.showMoney(cost), this.showMoney(this.ledger.held(agentId, MONEY)));
     }
     return {
       commit: () => {
@@ -165,14 +174,14 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
     };
   }
 
-  private pay(agentId: string, { to, amount }: Record<string, unknown>): Plan {
+  private pay(agentId: string, { to, amount }: Record<string, unknown>, t: EconomyTexts): Plan {
     const holder = this.holderFrom(to);
     const cents = toUnits(amount, CENTS);
-    if (holder === undefined) return `"${String(to)}" non esiste.`;
-    if (holder === agentId) return "Non puoi pagare te.";
-    if (!cents) return "L'importo deve essere un numero maggiore di 0.";
+    if (holder === undefined) return t.noHolder(String(to));
+    if (holder === agentId) return t.ownReceiver;
+    if (!cents) return t.wrongAmount;
     const movements = [{ holder: agentId, asset: MONEY, amount: -cents }, { holder, asset: MONEY, amount: cents }];
-    if (this.ledger.shortage(movements)) return `Hai solo ${this.showMoney(this.ledger.held(agentId, MONEY))}.`;
+    if (this.ledger.shortage(movements)) return t.onlyMoney(this.showMoney(this.ledger.held(agentId, MONEY)));
     return {
       commit: () => {
         this.post(movements, { type: "payment", from: agentId, to: holder, money: cents / CENTS });
@@ -181,13 +190,13 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
     };
   }
 
-  private offer(agentId: string, { good, quantity }: Record<string, unknown>): Plan {
+  private offer(agentId: string, { good, quantity }: Record<string, unknown>, t: EconomyTexts): Plan {
     const name = String(good);
     const amount = toUnits(quantity, THOUSANDTHS);
-    if (amount === undefined) return "La quantità deve essere un numero, 0 per ritirare l'offerta.";
+    if (amount === undefined) return t.wrongOffer;
     const held = name === MONEY ? 0 : this.ledger.held(agentId, name);
-    if (held < amount) return `Hai solo ${held / THOUSANDTHS} di ${name}.`;
-    if (amount > 0 && this.priceInCents(name) === undefined) return `"${name}" non ha un prezzo al mercato.`;
+    if (held < amount) return t.onlyGoods(held / THOUSANDTHS, name);
+    if (amount > 0 && this.priceInCents(name) === undefined) return t.noPrice(name);
     return {
       commit: () => {
         if (!this.offers.has(agentId)) this.offers.set(agentId, new Map());
@@ -197,12 +206,12 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
     };
   }
 
-  private consume(agentId: string, { good, quantity }: Record<string, unknown>): Plan {
+  private consume(agentId: string, { good, quantity }: Record<string, unknown>, t: EconomyTexts): Plan {
     const name = String(good);
     const amount = quantityFrom(quantity);
-    if (amount === undefined) return WRONG_QUANTITY;
+    if (amount === undefined) return t.wrongQuantity;
     const held = name === MONEY ? 0 : this.ledger.held(agentId, name);
-    if (held < amount) return `Hai solo ${held / THOUSANDTHS} di ${name}.`;
+    if (held < amount) return t.onlyGoods(held / THOUSANDTHS, name);
     return {
       commit: () => {
         const goods = { [name]: amount / THOUSANDTHS };
@@ -212,22 +221,22 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
     };
   }
 
-  private produce(agentId: string, { recipe: id }: Record<string, unknown>): Plan {
+  private produce(agentId: string, { recipe: id }: Record<string, unknown>, t: EconomyTexts): Plan {
     const recipe = this.recipes.get(String(id));
     if (!recipe || (recipe.by && !recipe.by.includes(agentId))) {
-      return `Non sai fare "${String(id)}". Sai fare: ${this.recipesOf(agentId).map((one) => one.id).join(", ") || "niente"}.`;
+      return t.noRecipe(String(id), this.recipesOf(agentId).map((one) => one.id).join(", "));
     }
     const { inputs = {}, outputs, takes = {}, timesPerTick = 1 } = recipe;
     const key = JSON.stringify([agentId, recipe.id]);
     const known = this.uses.get(key);
     const count = known?.tick === this.tick ? known.count : 0;
-    if (count >= timesPerTick) return `"${recipe.id}" si può fare di nuovo più tardi.`;
+    if (count >= timesPerTick) return t.later(recipe.id);
     const used = goodsIn(inputs, "inputs").map(([asset, amount]) => ({ holder: agentId, asset, amount: -amount }));
     const missing = this.ledger.shortage(used);
-    if (missing) return `Servono ${missing.needed / THOUSANDTHS} di ${missing.asset} e ne hai ${missing.held / THOUSANDTHS}.`;
+    if (missing) return t.missing(missing.needed / THOUSANDTHS, missing.asset, missing.held / THOUSANDTHS);
     for (const [entityId, amount] of Object.entries(takes)) {
       const left = this.options.resources!.available(entityId);
-      if (left < amount) return `${entityId} non basta: servono ${amount}, restano ${left}.`;
+      if (left < amount) return t.notEnough(entityId, amount, left);
     }
     return {
       commit: () => {
@@ -244,11 +253,11 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
     };
   }
 
-  private viewAccount(agentId: string, { holder: asked }: Record<string, unknown>): Record<string, unknown> {
+  private viewAccount(agentId: string, { holder: asked }: Record<string, unknown>, t: EconomyTexts): Record<string, unknown> {
     const holder = asked === undefined || asked === "" ? agentId : this.holderFrom(asked);
     // The same answer for both, so that a refusal says nothing about the other.
     if (holder === undefined || (holder !== agentId && !this.options.mayKnow?.(agentId, holder))) {
-      return { error: "Non puoi conoscere i conti degli altri." };
+      return { error: t.private };
     }
     return { ...this.account(holder), currency: this.currency };
   }
@@ -317,7 +326,8 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
     }
   }
 
-  private createTools(): AgentTool[] {
+  private createTools(locale: Locale): AgentTool[] {
+    const t = economyTexts[locale];
     const agentOf = (ctx: WorldContext): string => String(ctx.metadata["currentAgentId"] ?? "");
     const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
     const read = (name: string, description: string, properties: Record<string, unknown>, run: (agentId: string, input: Record<string, unknown>) => unknown): AgentTool => ({
@@ -337,35 +347,33 @@ export class EconomyPlugin implements WorldSimPlugin, ConfigurablePlugin {
         return typeof planned === "string" ? { error: planned } : planned.commit();
       },
     });
-    const good = { type: "string", description: "Il nome del bene, come al mercato" };
-    const quantity = { type: "number", description: "Quante unità" };
+    const good = { type: "string", description: t.good };
+    const quantity = { type: "number", description: t.quantity };
     const tools = [
-      read("view_market", "Guarda prezzi e offerte del mercato, e che cosa sai produrre.", {}, (agentId) => this.viewMarket(agentId)),
-      read("view_account", "Guarda il tuo denaro e i tuoi beni.", {
-        holder: { type: "string", description: "Di chi, se hai il permesso. Vuoto: i tuoi" },
-      }, (agentId, input) => this.viewAccount(agentId, input)),
-      write("buy_goods", "Compra davvero un bene in vendita al prezzo di mercato. Dire che compri non ha effetto.", {
-        seller: { type: "string", description: "L'id di chi vende, come in view_market" }, good, quantity,
-      }, (agentId, input) => this.buy(agentId, input)),
-      write("offer_goods", "Metti in vendita una quantità dei tuoi beni al prezzo di mercato. 0 ritira l'offerta.", { good, quantity },
-        (agentId, input) => this.offer(agentId, input)),
-      write("pay_money", "Dai del denaro a qualcuno, per esempio un salario o un debito.", {
-        to: { type: "string", description: "L'id di chi lo riceve" },
-        amount: { type: "number", description: "Quanto denaro" },
-      }, (agentId, input) => this.pay(agentId, input)),
-      write("consume_goods", "Usa o mangia dei tuoi beni. Dopo non ci sono più.", { good, quantity },
-        (agentId, input) => this.consume(agentId, input)),
+      read("view_market", t.viewMarket, {}, (agentId) => this.viewMarket(agentId)),
+      read("view_account", t.viewAccount, {
+        holder: { type: "string", description: t.holder },
+      }, (agentId, input) => this.viewAccount(agentId, input, t)),
+      write("buy_goods", t.buyGoods, {
+        seller: { type: "string", description: t.seller }, good, quantity,
+      }, (agentId, input) => this.buy(agentId, input, t)),
+      write("offer_goods", t.offerGoods, { good, quantity },
+        (agentId, input) => this.offer(agentId, input, t)),
+      write("pay_money", t.payMoney, {
+        to: { type: "string", description: t.receiver },
+        amount: { type: "number", description: t.amount },
+      }, (agentId, input) => this.pay(agentId, input, t)),
+      write("consume_goods", t.consumeGoods, { good, quantity },
+        (agentId, input) => this.consume(agentId, input, t)),
     ];
     if (this.recipes.size > 0) {
-      tools.push(write("produce_goods", "Produci dei beni con ciò che hai.", {
-        recipe: { type: "string", description: "L'id della ricetta, come in view_market" },
-      }, (agentId, input) => this.produce(agentId, input)));
+      tools.push(write("produce_goods", t.produceGoods, {
+        recipe: { type: "string", description: t.recipe },
+      }, (agentId, input) => this.produce(agentId, input, t)));
     }
     return tools;
   }
 }
-
-const WRONG_QUANTITY = "La quantità deve essere un numero maggiore di 0.";
 
 /** A whole number of units, or undefined when it is not a usable amount. */
 function toUnits(value: unknown, unit: number): number | undefined {

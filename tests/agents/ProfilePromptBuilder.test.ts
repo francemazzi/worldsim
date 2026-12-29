@@ -6,11 +6,14 @@ import {
   buildRelationshipPrompt,
   buildPerceptsPrompt,
 } from "../../src/agents/ProfilePromptBuilder.js";
+import { promptsFor } from "../../src/prompts/index.js";
 import { AttentionPolicy } from "../../src/perception/AttentionPolicy.js";
 import type { Stimulus } from "../../src/types/StimulusTypes.js";
 import type { AgentProfile, AgentInternalState } from "../../src/types/AgentTypes.js";
 import type { MemoryEntry } from "../../src/types/MemoryTypes.js";
 import type { Relationship } from "../../src/types/GraphTypes.js";
+
+const en = promptsFor("en");
 
 describe("ProfilePromptBuilder", () => {
   describe("buildProfilePrompt", () => {
@@ -24,11 +27,11 @@ describe("ProfilePromptBuilder", () => {
         backstory: "20 anni di esperienza",
         skills: ["diagnosi", "chirurgia"],
       };
-      const result = buildProfilePrompt(profile);
-      expect(result).toContain("--- IDENTITA ---");
-      expect(result).toContain("Nome: Dr. Marco Rossi");
-      expect(result).toContain("Eta: 45");
-      expect(result).toContain("Professione: Medico");
+      const result = buildProfilePrompt(profile, en);
+      expect(result).toContain("--- IDENTITY ---");
+      expect(result).toContain("Name: Dr. Marco Rossi");
+      expect(result).toContain("Age: 45");
+      expect(result).toContain("Profession: Medico");
       expect(result).toContain("empatico, metodico");
       expect(result).toContain("curare i pazienti");
       expect(result).toContain("20 anni di esperienza");
@@ -41,12 +44,12 @@ describe("ProfilePromptBuilder", () => {
         personality: ["curiosa"],
         goals: ["esplorare"],
       };
-      const result = buildProfilePrompt(profile);
-      expect(result).toContain("Nome: Alice");
-      expect(result).not.toContain("Eta:");
-      expect(result).not.toContain("Professione:");
-      expect(result).not.toContain("Storia:");
-      expect(result).not.toContain("Competenze:");
+      const result = buildProfilePrompt(profile, en);
+      expect(result).toContain("Name: Alice");
+      expect(result).not.toContain("Age:");
+      expect(result).not.toContain("Profession:");
+      expect(result).not.toContain("Backstory:");
+      expect(result).not.toContain("Skills:");
     });
 
     it("renders customFields", () => {
@@ -56,7 +59,7 @@ describe("ProfilePromptBuilder", () => {
         goals: ["testare"],
         customFields: { hobby: "lettura", livello: 5 },
       };
-      const result = buildProfilePrompt(profile);
+      const result = buildProfilePrompt(profile, en);
       expect(result).toContain("hobby: lettura");
       expect(result).toContain("livello: 5");
     });
@@ -72,10 +75,10 @@ describe("ProfilePromptBuilder", () => {
         knowledge: { fatto1: "la terra è rotonda" },
         custom: {},
       };
-      const result = buildStatePrompt(state);
-      expect(result).toContain("--- STATO INTERNO ---");
-      expect(result).toContain("Umore: felice");
-      expect(result).toContain("Energia: 80/100");
+      const result = buildStatePrompt(state, en);
+      expect(result).toContain("--- INTERNAL STATE ---");
+      expect(result).toContain("Mood: felice");
+      expect(result).toContain("Energy: 80/100");
       expect(result).toContain("completare il progetto");
       expect(result).toContain("mondo: pacifico");
       expect(result).toContain("fatto1: la terra è rotonda");
@@ -90,15 +93,15 @@ describe("ProfilePromptBuilder", () => {
         knowledge: {},
         custom: {},
       };
-      const result = buildStatePrompt(state);
-      expect(result).not.toContain("Convinzioni:");
-      expect(result).not.toContain("Conoscenze:");
+      const result = buildStatePrompt(state, en);
+      expect(result).not.toContain("Beliefs:");
+      expect(result).not.toContain("Knowledge:");
     });
   });
 
   describe("buildMemoryPrompt", () => {
     it("returns empty string for no memories", () => {
-      expect(buildMemoryPrompt([])).toBe("");
+      expect(buildMemoryPrompt([], en)).toBe("");
     });
 
     it("formats memories with tick and type", () => {
@@ -120,8 +123,8 @@ describe("ProfilePromptBuilder", () => {
           timestamp: new Date(),
         },
       ];
-      const result = buildMemoryPrompt(memories);
-      expect(result).toContain("--- MEMORIA RECENTE ---");
+      const result = buildMemoryPrompt(memories, en);
+      expect(result).toContain("--- RECENT MEMORY ---");
       expect(result).toContain("[tick 3, action] spoke to Alice");
       expect(result).toContain("[tick 5, observation] Bob left the room");
     });
@@ -129,7 +132,7 @@ describe("ProfilePromptBuilder", () => {
 
   describe("buildRelationshipPrompt", () => {
     it("returns empty string for no relationships", () => {
-      expect(buildRelationshipPrompt([])).toBe("");
+      expect(buildRelationshipPrompt([], en)).toBe("");
     });
 
     it("formats relationships", () => {
@@ -150,11 +153,11 @@ describe("ProfilePromptBuilder", () => {
           since: 5,
         },
       ];
-      const result = buildRelationshipPrompt(rels);
-      expect(result).toContain("--- RELAZIONI ---");
-      expect(result).toContain("alice: tipo=trusts, forza=0.9, dal tick 1, ultima interazione tick 10");
-      expect(result).toContain("bob: tipo=knows, forza=0.3, dal tick 5");
-      expect(result).not.toContain("bob: tipo=knows, forza=0.3, dal tick 5, ultima");
+      const result = buildRelationshipPrompt(rels, en);
+      expect(result).toContain("--- RELATIONSHIPS ---");
+      expect(result).toContain("alice: type=trusts, strength=0.9, since tick 1, last interaction tick 10");
+      expect(result).toContain("bob: type=knows, strength=0.3, since tick 5");
+      expect(result).not.toContain("bob: type=knows, strength=0.3, since tick 5, last");
     });
   });
 
@@ -174,7 +177,7 @@ describe("ProfilePromptBuilder", () => {
         agentId: "bob", currentTick: 1,
         agentState: { mood: "calm", energy: 100, goals: [], beliefs: {}, knowledge: {}, custom: {} },
       });
-      expect(buildPerceptsPrompt([ranked!], undefined)).toContain(`a circa ${text} `);
+      expect(buildPerceptsPrompt([ranked!], en, undefined)).toContain(`about ${text} away`);
     });
   });
 });

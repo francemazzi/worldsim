@@ -11,6 +11,10 @@ import type {
   ChatHistoryPayload,
 } from "../../types/ChatTypes.js";
 import type { BaseAgent } from "../../agents/BaseAgent.js";
+import type { ConfigurablePlugin, PluginRuntimeContext } from "../capabilities/ConfigurablePlugin.js";
+import { DEFAULT_LOCALE } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { chatTexts } from "./locales/chat.js";
 
 export interface ChatPluginOptions {
   /** Max messages kept per session. Default: 50. */
@@ -36,7 +40,7 @@ interface ChatContext {
  *
  * Supports both non-streaming (`handleChat`) and streaming (`handleChatStream`) modes.
  */
-export class ChatPlugin implements WorldSimPlugin {
+export class ChatPlugin implements WorldSimPlugin, ConfigurablePlugin {
   readonly name = "chat";
   readonly version = "1.0.0";
 
@@ -46,6 +50,7 @@ export class ChatPlugin implements WorldSimPlugin {
   private maxHistory: number;
   private persistToMemory: boolean;
   private chatPromptSuffix: string;
+  private locale: Locale = DEFAULT_LOCALE;
 
   /** Callback set by WorldSimServer to resolve agents by id. */
   private agentResolver: ((id: string) => BaseAgent | undefined) | null = null;
@@ -61,6 +66,10 @@ export class ChatPlugin implements WorldSimPlugin {
   }
 
   // ─── Plugin hooks ──────────────────────────────────────────────────
+
+  onRuntimeReady({ config }: PluginRuntimeContext): void {
+    this.locale = config.locale ?? DEFAULT_LOCALE;
+  }
 
   async onBootstrap(ctx: WorldContext, rules: RulesContext): Promise<void> {
     this.worldContext = ctx;
@@ -277,7 +286,7 @@ export class ChatPlugin implements WorldSimPlugin {
         agentId,
         tick,
         type: "conversation",
-        content: `[Chat con utente] Utente: "${userMessage}" — ${ctx.agentName}: "${responseText}"`,
+        content: chatTexts[this.locale].memory(userMessage, ctx.agentName, responseText),
         timestamp: now,
       };
       this.memoryPersister([memoryEntry], this.worldContext.worldId).catch((err) => {
@@ -325,26 +334,7 @@ export class ChatPlugin implements WorldSimPlugin {
   }
 
   private buildChatSystemPrompt(agentName: string, simulationPrompt: string): string {
-    return `Sei ${agentName}, e una persona sta chattando direttamente con te.
-Rispondi come te stesso, in character, basandoti sulla tua personalità e stato attuale.
-Sii conversazionale, amichevole e autentico — come se parlassi con un amico.
-
-L'utente può chiederti di:
-- Come ti senti (umore, energia)
-- I tuoi obiettivi e cosa stai facendo
-- Le tue competenze e come migliorarle
-- Le tue abitudini e routine quotidiana
-- Le tue relazioni con gli altri
-
-Se l'utente suggerisce cambiamenti ai tuoi obiettivi, abitudini o competenze, puoi accettarli con entusiasmo.
-In quel caso, aggiungi alla fine della tua risposta (su una riga separata):
-[STATE_UPDATE: {"goals": ["..."], "custom": {"habits": ["..."]}}]
-Includi solo i campi che devono cambiare.
-
-${simulationPrompt}
-
---- MODALITÀ CHAT ---
-Rispondi naturalmente in 1-3 frasi, a meno che servano più dettagli.
-Non usare formato JSON. Parla come te stesso.${this.chatPromptSuffix ? `\n${this.chatPromptSuffix}` : ""}`;
+    const suffix = this.chatPromptSuffix ? `\n${this.chatPromptSuffix}` : "";
+    return chatTexts[this.locale].system(agentName, simulationPrompt, suffix);
   }
 }

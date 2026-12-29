@@ -22,6 +22,7 @@ export function localWorld(config: Partial<WorldConfig>, agents: AgentConfig[]) 
   const llm = { baseURL: `${OLLAMA}/v1`, apiKey: "world", model: MODEL, temperature: 0.6, maxTokens: 300 };
   const engine: WorldEngine = new WorldEngine({
     worldId: "local",
+    locale: "it",
     llm,
     ...config,
     adapterFactory: (own) => {
@@ -70,7 +71,7 @@ export function formatErrors(log: readonly WorldEvent[]) {
     invalid: count((e) => e.type === "action:invalid"),
     actions: count((e) => /^action:(executed|warned|blocked|undecided)$/.test(e.type)),
     undecided: count((e) => verdictOf(e) === "undecided"),
-    judged: count((e) => ["approved", "warned", "blocked", "undecided"].includes(verdictOf(e) ?? "")),
+    judged: count((e) => ["allowed", "warned", "blocked", "undecided"].includes(verdictOf(e) ?? "")),
     blocked: count((e) => e.type === "action:blocked"),
     errors: count((e) => e.type === "agent:error"),
   };

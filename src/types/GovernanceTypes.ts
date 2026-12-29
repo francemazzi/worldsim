@@ -8,7 +8,7 @@ import type { WorldContext } from "./WorldTypes.js";
 export type GovernanceMode = "observe" | "enforce";
 
 export interface GovernanceConfig {
-  /** Default: `observe`. From version 2.0, `enforce` in a world with a control agent. */
+  /** Default: `enforce` in a world with a control agent, `observe` in the others. */
   mode?: GovernanceMode | undefined;
   /** Rules written as code, for `enforce` mode. They run before any control agent is asked. */
   checks?: GovernanceCheck[] | undefined;

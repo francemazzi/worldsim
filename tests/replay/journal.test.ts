@@ -133,7 +133,7 @@ describe("the entries of a run", () => {
     const { entries } = await read(engine.getRunId());
     const first = ofType(entries, "model:call").find(({ subject }) => subject === "agent-0");
     expect(first).toMatchObject({ tick: 1, facts: { model: "mock-model", tools: ["look"], failed: false } });
-    expect(JSON.stringify(first!.content!["messages"])).toContain("--- STAT");
+    expect(JSON.stringify(first!.content!["messages"])).toContain("--- INTERNAL STATE");
     expect(ofType(entries, "tool:definition")[0]).toMatchObject({ facts: { tool: "look" }, content: { description: "Looks at a place" } });
     expect(ofType(entries, "tool:call")[0]).toMatchObject({ subject: "agent-0", facts: { tool: "look", failed: false }, content: { input: { at: "well" }, result: "no water" } });
     expect(ofType(entries, "message").find(({ tick }) => tick === 1)).toMatchObject({ subject: "agent-0", content: { content: expect.stringContaining("The well is dry") } });

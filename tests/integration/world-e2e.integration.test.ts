@@ -13,6 +13,7 @@ describe.skipIf(!apiKey)("WorldEngine E2E integration", () => {
 
     const engine = new WorldEngine({
       worldId: "e2e-test-world",
+      locale: "it",
       maxTicks: 3,
       tickIntervalMs: 0,
       llm: {
@@ -70,6 +71,7 @@ describe.skipIf(!apiKey)("WorldEngine E2E integration", () => {
 
     const engine = new WorldEngine({
       worldId: "e2e-pause-test",
+      locale: "it",
       maxTicks: 4,
       tickIntervalMs: 0,
       llm: {

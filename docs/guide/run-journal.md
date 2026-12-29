@@ -28,7 +28,7 @@ Every run has a `runId`, with or without a journal. The engine makes one, or tak
 
 A run writes a folder named after its `runId`, readable only by your user. A second run with the same `runId` is refused.
 
-- `manifest.json`: version of the engine, settings of the world and of the agents, plugins with their versions, and what the journal does not record. The version of the engine is also the version of the built-in prompts and plugins.
+- `manifest.json`: version of the engine, [language](./creating-scenarios.md#the-language-of-the-prompts) and version of the built-in prompts, whether verdicts block or are only recorded (`governanceMode`), settings of the world and of the agents, plugins with their versions, and what the journal does not record. The version of the engine is also the version of the built-in prompts and plugins.
 - `journal.jsonl`: one entry per line.
 
 | Entry | What it tells |

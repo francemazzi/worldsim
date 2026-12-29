@@ -50,6 +50,7 @@ export function createScenario(
     llm,
     adapterFactory: options.adapterFactory,
     rulesPath: plan.rules,
+    locale: plan.locale,
     interaction: plan.interaction,
     governance: plan.governance,
     ...options.engine,

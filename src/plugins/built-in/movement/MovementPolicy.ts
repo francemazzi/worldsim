@@ -1,6 +1,9 @@
 import type { Asset } from "../../../types/AssetTypes.js";
 import type { AgentProfile } from "../../../types/AgentTypes.js";
 import type { GeoLocation } from "../../../types/LocationTypes.js";
+import { DEFAULT_LOCALE } from "../../../prompts/locale.js";
+import type { Locale } from "../../../types/LocaleTypes.js";
+import { movementTexts } from "../locales/movement.js";
 
 export interface MovementRequest {
   agentId: string;
@@ -37,6 +40,8 @@ export interface DefaultMovementPolicyOptions {
    * Default: 1500 meters (≈ 15-20 minutes walk).
    */
   walkingRadiusMeters?: number | undefined;
+  /** The language of the reason. Default "en". */
+  locale?: Locale | undefined;
 }
 
 /**
@@ -57,6 +62,7 @@ export function defaultMovementPolicy(
   options: DefaultMovementPolicyOptions = {},
 ): MovementPolicy {
   const walkingRadiusMeters = options.walkingRadiusMeters ?? 1500;
+  const { tooFar } = movementTexts[options.locale ?? DEFAULT_LOCALE];
 
   return (req: MovementRequest): MovementDecision => {
     if (req.from == null) {
@@ -85,10 +91,7 @@ export function defaultMovementPolicy(
     const km = (req.distanceMeters / 1000).toFixed(2);
     return {
       allowed: false,
-      reason:
-        `Distanza di ${km} km troppo lunga a piedi (limite ${(
-          walkingRadiusMeters / 1000
-        ).toFixed(1)} km) e non possiedi alcun veicolo.`,
+      reason: tooFar(km, (walkingRadiusMeters / 1000).toFixed(1)),
     };
   };
 }

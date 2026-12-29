@@ -1,6 +1,9 @@
 import { worldRandom } from "../../engine/worldScope.js";
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { lifeSkillTexts, type LifeSkillTexts } from "./locales/lifeSkills.js";
 
 export type SkillCategory =
   | "movement"
@@ -35,33 +38,25 @@ function randFloat(min: number, max: number, decimals = 1): number {
 /*  movement                                                           */
 /* ------------------------------------------------------------------ */
 
-const movementTools: AgentTool[] = [
+const movementTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "walk_to",
     effect: "simulated-write",
-    description:
-      "Cammina verso una destinazione specifica. Consuma energia ma permette di esplorare il mondo.",
+    description: t.tools.walk_to.does,
     inputSchema: {
       type: "object",
       properties: {
-        destination: { type: "string", description: "Luogo di destinazione" },
+        destination: { type: "string", description: t.tools.walk_to.destination },
       },
       required: ["destination"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { destination } = input as { destination: string };
-      const observations = [
-        "Il sentiero e' tranquillo, si sentono gli uccelli cantare.",
-        "Un vento leggero accompagna il cammino.",
-        "Lungo la strada incontri un vecchio albero coperto di muschio.",
-        "Il sole filtra tra le nuvole illuminando il paesaggio.",
-        "Un ruscello scorre accanto al sentiero.",
-      ];
       return {
         arrived: true,
         location: destination,
         energyCost: 10,
-        observation: pick(...observations),
+        observation: pick(...t.walks),
         tick: ctx.tickCount,
       };
     },
@@ -69,30 +64,23 @@ const movementTools: AgentTool[] = [
   {
     name: "look_around",
     effect: "read",
-    description:
-      "Osserva l'ambiente circostante. Puoi specificare un focus per concentrarti su qualcosa di specifico.",
+    description: t.tools.look_around.does,
     inputSchema: {
       type: "object",
       properties: {
         focus: {
           type: "string",
-          description: "Elemento su cui concentrare l'attenzione (opzionale)",
+          description: t.tools.look_around.focus,
         },
       },
       required: [],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { focus } = input as { focus?: string };
-      const baseDetails = [
-        "Alberi e cespugli circondano l'area.",
-        "Si sente il rumore dell'acqua in lontananza.",
-        "Qualche persona cammina nelle vicinanze.",
-        "Un edificio antico domina la piazza.",
-      ];
-      const details = baseDetails.slice(0, randInt(2, 4));
+      const details = t.surroundings.slice(0, randInt(2, 4));
       const description = focus
-        ? `Osservando con attenzione ${focus}, noti dettagli interessanti.`
-        : "Ti guardi intorno con calma, assorbendo l'ambiente.";
+        ? t.lookedAt(focus)
+        : t.lookedAround;
       return {
         description,
         details,
@@ -106,20 +94,19 @@ const movementTools: AgentTool[] = [
 /*  social                                                             */
 /* ------------------------------------------------------------------ */
 
-const socialTools: AgentTool[] = [
+const socialTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "greet",
     effect: "simulated-write",
-    description:
-      "Saluta qualcuno. Puoi scegliere lo stile: formale, informale o caloroso.",
+    description: t.tools.greet.does,
     inputSchema: {
       type: "object",
       properties: {
-        target: { type: "string", description: "Persona da salutare" },
+        target: { type: "string", description: t.tools.greet.target },
         style: {
           type: "string",
           enum: ["formal", "casual", "warm"],
-          description: "Stile del saluto (opzionale, default: casual)",
+          description: t.tools.greet.style,
         },
       },
       required: ["target"],
@@ -130,13 +117,8 @@ const socialTools: AgentTool[] = [
         style?: "formal" | "casual" | "warm";
       };
       const s = style ?? "casual";
-      const messages: Record<string, string> = {
-        formal: `Buongiorno, ${target}. E' un piacere incontrarla.`,
-        casual: `Ciao ${target}! Come va?`,
-        warm: `${target}! Che bello vederti, come stai?`,
-      };
       return {
-        message: messages[s],
+        message: t.greetings[s](target),
         socialEffect: "+trust",
         tick: ctx.tickCount,
       };
@@ -145,14 +127,13 @@ const socialTools: AgentTool[] = [
   {
     name: "argue",
     effect: "simulated-write",
-    description:
-      "Discuti animatamente con qualcuno su un argomento, sostenendo una posizione precisa.",
+    description: t.tools.argue.does,
     inputSchema: {
       type: "object",
       properties: {
-        target: { type: "string", description: "Persona con cui discutere" },
-        topic: { type: "string", description: "Argomento della discussione" },
-        position: { type: "string", description: "La tua posizione" },
+        target: { type: "string", description: t.tools.argue.target },
+        topic: { type: "string", description: t.tools.argue.topic },
+        position: { type: "string", description: t.tools.argue.position },
       },
       required: ["target", "topic", "position"],
     },
@@ -166,9 +147,9 @@ const socialTools: AgentTool[] = [
       const effects =
         intensity === "heated"
           ? "-trust, +tension"
-          : "neutrale, +rispetto_reciproco";
+          : t.mildArgument;
       return {
-        argument: `Hai discusso con ${target} riguardo a "${topic}", sostenendo che ${position}.`,
+        argument: t.argued(target, topic, position),
         intensity,
         socialEffect: effects,
         tick: ctx.tickCount,
@@ -178,18 +159,17 @@ const socialTools: AgentTool[] = [
   {
     name: "compliment",
     effect: "simulated-write",
-    description:
-      "Fai un complimento a qualcuno su un argomento specifico. Rafforza il legame sociale.",
+    description: t.tools.compliment.does,
     inputSchema: {
       type: "object",
       properties: {
         target: {
           type: "string",
-          description: "Persona a cui fare il complimento",
+          description: t.tools.compliment.target,
         },
         subject: {
           type: "string",
-          description: "Argomento del complimento",
+          description: t.tools.compliment.subject,
         },
       },
       required: ["target", "subject"],
@@ -200,7 +180,7 @@ const socialTools: AgentTool[] = [
         subject: string;
       };
       return {
-        message: `Hai fatto un complimento a ${target} riguardo a ${subject}. Ha apprezzato molto.`,
+        message: t.complimented(target, subject),
         socialEffect: "+affinity",
         tick: ctx.tickCount,
       };
@@ -209,17 +189,16 @@ const socialTools: AgentTool[] = [
   {
     name: "insult",
     effect: "simulated-write",
-    description:
-      "Insulta qualcuno. Azione rischiosa che puo' danneggiare le relazioni sociali.",
+    description: t.tools.insult.does,
     inputSchema: {
       type: "object",
       properties: {
-        target: { type: "string", description: "Persona da insultare" },
-        subject: { type: "string", description: "Argomento dell'insulto" },
+        target: { type: "string", description: t.tools.insult.target },
+        subject: { type: "string", description: t.tools.insult.subject },
         severity: {
           type: "string",
           enum: ["mild", "harsh"],
-          description: "Gravita' dell'insulto",
+          description: t.tools.insult.severity,
         },
       },
       required: ["target", "subject", "severity"],
@@ -230,13 +209,13 @@ const socialTools: AgentTool[] = [
         subject: string;
         severity: "mild" | "harsh";
       };
-      const risk = severity === "harsh" ? "alto" : "moderato";
+      const risk = severity === "harsh" ? t.highRisk : t.moderateRisk;
       const effect =
         severity === "harsh"
           ? "-trust, -affinity, +hostility"
           : "-affinity, +tension";
       return {
-        message: `Hai insultato ${target} riguardo a ${subject}. L'atmosfera si e' fatta tesa.`,
+        message: t.insulted(target, subject),
         socialEffect: effect,
         risk,
         tick: ctx.tickCount,
@@ -246,16 +225,15 @@ const socialTools: AgentTool[] = [
   {
     name: "ask_question",
     effect: "simulated-write",
-    description:
-      "Fai una domanda a qualcuno. Stimola la conversazione e dimostra interesse.",
+    description: t.tools.ask_question.does,
     inputSchema: {
       type: "object",
       properties: {
         target: {
           type: "string",
-          description: "Persona a cui fare la domanda",
+          description: t.tools.ask_question.target,
         },
-        question: { type: "string", description: "La domanda da porre" },
+        question: { type: "string", description: t.tools.ask_question.question },
       },
       required: ["target", "question"],
     },
@@ -265,7 +243,7 @@ const socialTools: AgentTool[] = [
         question: string;
       };
       return {
-        question: `Hai chiesto a ${target}: "${question}"`,
+        question: t.asked(target, question),
         expectsResponse: true,
         tick: ctx.tickCount,
       };
@@ -274,15 +252,14 @@ const socialTools: AgentTool[] = [
   {
     name: "tell_story",
     effect: "simulated-write",
-    description:
-      "Racconta una storia su un argomento. Rafforza la coesione del gruppo e intrattiene.",
+    description: t.tools.tell_story.does,
     inputSchema: {
       type: "object",
       properties: {
-        topic: { type: "string", description: "Argomento della storia" },
+        topic: { type: "string", description: t.tools.tell_story.topic },
         audience: {
           type: "string",
-          description: "A chi racconti la storia (opzionale)",
+          description: t.tools.tell_story.audience,
         },
       },
       required: ["topic"],
@@ -292,15 +269,8 @@ const socialTools: AgentTool[] = [
         topic: string;
         audience?: string;
       };
-      const reactions = [
-        "Il pubblico ascolta rapito.",
-        "Qualcuno ride, altri annuiscono pensierosi.",
-        "Un silenzio attento accompagna le tue parole.",
-        "La storia suscita applausi e commenti entusiasti.",
-      ];
-      const target = audience ? ` a ${audience}` : "";
       return {
-        story: `Hai raccontato una storia su "${topic}"${target}. ${pick(...reactions)}`,
+        story: `${t.toldStory(topic, audience)} ${pick(...t.storyReactions)}`,
         socialEffect: "+group_cohesion",
         tick: ctx.tickCount,
       };
@@ -309,22 +279,21 @@ const socialTools: AgentTool[] = [
   {
     name: "gossip",
     effect: "simulated-write",
-    description:
-      "Diffondi un pettegolezzo su qualcuno. Puo' essere utile o pericoloso a seconda del contesto.",
+    description: t.tools.gossip.does,
     inputSchema: {
       type: "object",
       properties: {
         about: {
           type: "string",
-          description: "Persona oggetto del pettegolezzo",
+          description: t.tools.gossip.about,
         },
         content: {
           type: "string",
-          description: "Contenuto del pettegolezzo",
+          description: t.tools.gossip.content,
         },
         target: {
           type: "string",
-          description: "Persona a cui racconti il pettegolezzo (opzionale)",
+          description: t.tools.gossip.target,
         },
       },
       required: ["about", "content"],
@@ -335,10 +304,9 @@ const socialTools: AgentTool[] = [
         content: string;
         target?: string;
       };
-      const spreadRisk = pick("basso", "medio", "alto");
-      const dest = target ? ` a ${target}` : " in giro";
+      const spreadRisk = pick(...t.gossipRisks);
       return {
-        rumor: `Hai diffuso un pettegolezzo su ${about}${dest}: "${content}"`,
+        rumor: t.gossiped(about, content, target),
         socialEffect: "+intrigue, -trust_with_subject",
         risk: spreadRisk,
         tick: ctx.tickCount,
@@ -351,32 +319,24 @@ const socialTools: AgentTool[] = [
 /*  physical                                                           */
 /* ------------------------------------------------------------------ */
 
-const physicalTools: AgentTool[] = [
+const physicalTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "eat",
     effect: "simulated-write",
-    description:
-      "Mangia qualcosa per recuperare energia. Diversi cibi danno diversi benefici.",
+    description: t.tools.eat.does,
     inputSchema: {
       type: "object",
       properties: {
-        food: { type: "string", description: "Cibo da mangiare" },
+        food: { type: "string", description: t.tools.eat.food },
       },
       required: ["food"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { food } = input as { food: string };
       const energyRestored = randInt(15, 30);
-      const satisfactions = [
-        "Delizioso!",
-        "Soddisfacente.",
-        "Niente male.",
-        "Un pasto eccellente.",
-        "Semplice ma nutriente.",
-      ];
       return {
         energyRestored,
-        satisfaction: pick(...satisfactions),
+        satisfaction: pick(...t.meals),
         food,
         tick: ctx.tickCount,
       };
@@ -385,12 +345,11 @@ const physicalTools: AgentTool[] = [
   {
     name: "sleep",
     effect: "simulated-write",
-    description:
-      "Dormi per un certo numero di ore. Essenziale per recuperare energia e mantenere il buon umore.",
+    description: t.tools.sleep.does,
     inputSchema: {
       type: "object",
       properties: {
-        hours: { type: "number", description: "Numero di ore di sonno" },
+        hours: { type: "number", description: t.tools.sleep.hours },
       },
       required: ["hours"],
     },
@@ -401,7 +360,7 @@ const physicalTools: AgentTool[] = [
         energyRestored: h * 12,
         moodEffect: "calmer",
         hoursSlept: h,
-        description: `Hai dormito ${h} ore. Ti senti riposato e piu' sereno.`,
+        description: t.slept(h),
         tick: ctx.tickCount,
       };
     },
@@ -409,14 +368,13 @@ const physicalTools: AgentTool[] = [
   {
     name: "rest",
     effect: "simulated-write",
-    description:
-      "Riposati brevemente, magari con un'attivita' leggera. Recupera poca energia ma migliora l'umore.",
+    description: t.tools.rest.does,
     inputSchema: {
       type: "object",
       properties: {
         activity: {
           type: "string",
-          description: "Attivita' leggera durante il riposo (opzionale)",
+          description: t.tools.rest.activity,
         },
       },
       required: [],
@@ -425,8 +383,8 @@ const physicalTools: AgentTool[] = [
       const { activity } = input as { activity?: string };
       const energyRestored = randInt(5, 10);
       const desc = activity
-        ? `Ti sei riposato facendo ${activity}.`
-        : "Ti sei seduto e hai riposato un po'.";
+        ? t.restedWith(activity)
+        : t.rested;
       return {
         energyRestored,
         description: desc,
@@ -437,16 +395,15 @@ const physicalTools: AgentTool[] = [
   {
     name: "work",
     effect: "simulated-write",
-    description:
-      "Lavora su un compito specifico. La durata influisce sul risultato e sull'energia consumata.",
+    description: t.tools.work.does,
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Compito da svolgere" },
+        task: { type: "string", description: t.tools.work.task },
         duration: {
           type: "string",
           enum: ["short", "medium", "long"],
-          description: "Durata del lavoro",
+          description: t.tools.work.duration,
         },
       },
       required: ["task", "duration"],
@@ -461,11 +418,10 @@ const physicalTools: AgentTool[] = [
         medium: randInt(15, 25),
         long: randInt(30, 45),
       };
-      const qualities = ["sufficiente", "buono", "ottimo", "eccellente"];
       return {
-        result: `Hai lavorato su "${task}" per una sessione ${duration === "short" ? "breve" : duration === "medium" ? "media" : "lunga"}.`,
+        result: t.worked(task, t.durations[duration]),
         energyCost: costs[duration],
-        satisfaction: pick(...qualities),
+        satisfaction: pick(...t.workQualities),
         tick: ctx.tickCount,
       };
     },
@@ -473,23 +429,21 @@ const physicalTools: AgentTool[] = [
   {
     name: "exercise",
     effect: "simulated-write",
-    description:
-      "Fai esercizio fisico. Costa energia ma migliora la salute e l'umore a lungo termine.",
+    description: t.tools.exercise.does,
     inputSchema: {
       type: "object",
       properties: {
-        type: { type: "string", description: "Tipo di esercizio" },
+        type: { type: "string", description: t.tools.exercise.type },
       },
       required: ["type"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { type: exerciseType } = input as { type: string };
-      const moods = ["+energico", "+soddisfatto", "+motivato", "+rilassato"];
       return {
         energyCost: 20,
         healthEffect: "+fitness",
-        moodEffect: pick(...moods),
-        description: `Hai fatto ${exerciseType}. Ti senti meglio!`,
+        moodEffect: pick(...t.exerciseMoods),
+        description: t.exercised(exerciseType),
         tick: ctx.tickCount,
       };
     },
@@ -500,35 +454,29 @@ const physicalTools: AgentTool[] = [
 /*  farming                                                            */
 /* ------------------------------------------------------------------ */
 
-const farmingTools: AgentTool[] = [
+const farmingTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "plant",
     effect: "simulated-write",
-    description:
-      "Pianta un raccolto in un'area specifica. Il risultato dipende dalle condizioni del terreno e dal clima.",
+    description: t.tools.plant.does,
     inputSchema: {
       type: "object",
       properties: {
-        crop: { type: "string", description: "Tipo di coltura da piantare" },
-        area: { type: "string", description: "Area dove piantare" },
+        crop: { type: "string", description: t.tools.plant.crop },
+        area: { type: "string", description: t.tools.plant.area },
       },
       required: ["crop", "area"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { crop, area } = input as { crop: string; area: string };
       const harvestDays = randInt(30, 90);
-      const conditions = pick(
-        "ottime",
-        "buone",
-        "discrete",
-        "difficili",
-      );
+      const conditions = pick(...t.soils);
       return {
         planted: true,
         crop,
         area,
-        estimatedHarvest: `${harvestDays} giorni`,
-        conditions: `Condizioni del terreno: ${conditions}`,
+        estimatedHarvest: t.days(harvestDays),
+        conditions: t.soil(conditions),
         tick: ctx.tickCount,
       };
     },
@@ -536,25 +484,23 @@ const farmingTools: AgentTool[] = [
   {
     name: "harvest",
     effect: "simulated-write",
-    description:
-      "Raccogli un raccolto maturo. La quantita' e qualita' dipendono dalle cure prestate.",
+    description: t.tools.harvest.does,
     inputSchema: {
       type: "object",
       properties: {
-        crop: { type: "string", description: "Coltura da raccogliere" },
+        crop: { type: "string", description: t.tools.harvest.crop },
       },
       required: ["crop"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { crop } = input as { crop: string };
       const quantity = randInt(10, 100);
-      const qualities = ["scarsa", "discreta", "buona", "ottima", "eccellente"];
       return {
         harvested: true,
         crop,
         quantity: `${quantity} kg`,
-        quality: pick(...qualities),
-        description: `Hai raccolto ${quantity} kg di ${crop}.`,
+        quality: pick(...t.harvestQualities),
+        description: t.harvested(quantity, crop),
         tick: ctx.tickCount,
       };
     },
@@ -562,30 +508,24 @@ const farmingTools: AgentTool[] = [
   {
     name: "water_crops",
     effect: "simulated-write",
-    description:
-      "Irriga le colture in un'area specifica. L'acqua e' essenziale per la crescita.",
+    description: t.tools.water_crops.does,
     inputSchema: {
       type: "object",
       properties: {
-        area: { type: "string", description: "Area da irrigare" },
+        area: { type: "string", description: t.tools.water_crops.area },
       },
       required: ["area"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { area } = input as { area: string };
       const waterUsed = randInt(50, 200);
-      const conditions = pick(
-        "ben idratate",
-        "in ripresa",
-        "rigogliose",
-        "assetate",
-      );
+      const conditions = pick(...t.cropConditions);
       return {
         watered: true,
         area,
-        waterUsed: `${waterUsed} litri`,
+        waterUsed: t.litres(waterUsed),
         cropCondition: conditions,
-        description: `Hai irrigato ${area}. Le piante appaiono ${conditions}.`,
+        description: t.watered(area, conditions),
         tick: ctx.tickCount,
       };
     },
@@ -593,8 +533,7 @@ const farmingTools: AgentTool[] = [
   {
     name: "check_weather",
     effect: "read",
-    description:
-      "Controlla le condizioni meteo attuali. Utile per decidere quando seminare o raccogliere.",
+    description: t.tools.check_weather.does,
     inputSchema: {
       type: "object",
       properties: {},
@@ -602,25 +541,10 @@ const farmingTools: AgentTool[] = [
     },
     async execute(_input: unknown, ctx: WorldContext) {
       const temp = randInt(5, 38);
-      const conditionsList = [
-        "soleggiato",
-        "nuvoloso",
-        "parzialmente nuvoloso",
-        "ventoso",
-        "piovoso",
-        "nebbioso",
-      ];
-      const forecasts = [
-        "Previsto bel tempo per i prossimi giorni.",
-        "Possibili piogge domani.",
-        "Temperature in calo nei prossimi giorni.",
-        "Settimana stabile e soleggiata.",
-        "Rischio temporali nel pomeriggio.",
-      ];
       return {
         temperature: `${temp}°C`,
-        conditions: pick(...conditionsList),
-        forecast: pick(...forecasts),
+        conditions: pick(...t.skies),
+        forecast: pick(...t.forecasts),
         rainProbability: `${randInt(0, 100)}%`,
         tick: ctx.tickCount,
       };
@@ -629,19 +553,18 @@ const farmingTools: AgentTool[] = [
   {
     name: "tend_animals",
     effect: "simulated-write",
-    description:
-      "Prenditi cura degli animali della fattoria. Puoi dar loro da mangiare, mungerli o controllarli.",
+    description: t.tools.tend_animals.does,
     inputSchema: {
       type: "object",
       properties: {
         animal: {
           type: "string",
-          description: "Tipo di animale",
+          description: t.tools.tend_animals.animal,
         },
         action: {
           type: "string",
           enum: ["feed", "milk", "check"],
-          description: "Azione da compiere: dar da mangiare, mungere o controllare",
+          description: t.tools.tend_animals.action,
         },
       },
       required: ["animal", "action"],
@@ -652,17 +575,11 @@ const farmingTools: AgentTool[] = [
         action: "feed" | "milk" | "check";
       };
       const actionDescriptions: Record<string, string> = {
-        feed: `Hai dato da mangiare a ${animal}. Sembra soddisfatto.`,
-        milk: `Hai munto ${animal}. Produzione di ${randFloat(2, 8)} litri.`,
-        check: `Hai controllato ${animal}. Condizione: ${pick("sano", "un po' stanco", "in forma", "necessita attenzione")}.`,
+        feed: t.fed(animal),
+        milk: t.milked(animal, randFloat(2, 8)),
+        check: t.checked(animal, pick(...t.checkups)),
       };
-      const conditions = pick(
-        "in salute",
-        "sereno",
-        "affamato",
-        "energico",
-        "tranquillo",
-      );
+      const conditions = pick(...t.animalConditions);
       return {
         result: actionDescriptions[action],
         animalCondition: conditions,
@@ -676,22 +593,21 @@ const farmingTools: AgentTool[] = [
 /*  technology                                                         */
 /* ------------------------------------------------------------------ */
 
-const technologyTools: AgentTool[] = [
+const technologyTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "code",
     effect: "simulated-write",
-    description:
-      "Scrivi codice per un progetto. Simula una sessione di programmazione con possibili bug.",
+    description: t.tools.code.does,
     inputSchema: {
       type: "object",
       properties: {
         project: {
           type: "string",
-          description: "Nome del progetto",
+          description: t.tools.code.project,
         },
         task: {
           type: "string",
-          description: "Compito di programmazione da svolgere",
+          description: t.tools.code.task,
         },
       },
       required: ["project", "task"],
@@ -704,16 +620,16 @@ const technologyTools: AgentTool[] = [
       const progress = randInt(10, 100);
       const hasBugs = worldRandom() < 0.3;
       const result: Record<string, unknown> = {
-        result: `Hai lavorato su "${task}" nel progetto ${project}.`,
+        result: t.coded(task, project),
         progress: `${progress}%`,
         tick: ctx.tickCount,
       };
       if (hasBugs) {
-        result.bugsFound = randInt(1, 5);
-        result.description = `Trovati ${result.bugsFound} bug durante lo sviluppo. Servira' del debug.`;
+        const bugs = randInt(1, 5);
+        result.bugsFound = bugs;
+        result.description = t.bugs(bugs);
       } else {
-        result.description =
-          "Sessione produttiva, nessun bug critico trovato.";
+        result.description = t.noBugs;
       }
       return result;
     },
@@ -721,31 +637,23 @@ const technologyTools: AgentTool[] = [
   {
     name: "browse_internet",
     effect: "simulated-write",
-    description:
-      "Naviga su internet cercando informazioni su un argomento specifico.",
+    description: t.tools.browse_internet.does,
     inputSchema: {
       type: "object",
       properties: {
         query: {
           type: "string",
-          description: "Termine di ricerca",
+          description: t.tools.browse_internet.query,
         },
       },
       required: ["query"],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { query } = input as { query: string };
-      const results = [
-        `Articolo: "Guida completa a ${query}"`,
-        `Forum: Discussione su ${query} - opinioni varie`,
-        `Blog: Esperienza personale con ${query}`,
-        `Wikipedia: ${query} - pagina enciclopedica`,
-        `Video: Tutorial su ${query}`,
-      ];
-      const selected = results.slice(0, randInt(2, 5));
+      const selected = t.searchResults(query).slice(0, randInt(2, 5));
       return {
         results: selected,
-        summary: `Trovati ${selected.length} risultati rilevanti per "${query}".`,
+        summary: t.searched(selected.length, query),
         tick: ctx.tickCount,
       };
     },
@@ -753,37 +661,21 @@ const technologyTools: AgentTool[] = [
   {
     name: "check_email",
     effect: "simulated-write",
-    description:
-      "Controlla la posta elettronica. Restituisce un elenco di email simulate.",
+    description: t.tools.check_email.does,
     inputSchema: {
       type: "object",
       properties: {},
       required: [],
     },
     async execute(_input: unknown, ctx: WorldContext) {
-      const senders = [
-        "Mario Rossi",
-        "Lucia Bianchi",
-        "Ufficio Comunale",
-        "Newsletter Tecnologia",
-        "Giovanni Verdi",
-      ];
-      const subjects = [
-        "Riunione di domani",
-        "Proposta di collaborazione",
-        "Aggiornamento progetto",
-        "Invito evento",
-        "Fattura in allegato",
-      ];
       const count = randInt(1, 4);
-      const emails = Array.from({ length: count }, (_, i) => ({
-        from: senders[i % senders.length],
-        subject: subjects[i % subjects.length],
-        preview: `Anteprima del messaggio da ${senders[i % senders.length]}...`,
-      }));
+      const emails = Array.from({ length: count }, (_, i) => {
+        const from = t.senders[i % t.senders.length]!;
+        return { from, subject: t.emailSubjects[i % t.emailSubjects.length], preview: t.emailPreview(from) };
+      });
       return {
         emails,
-        description: `Hai ${count} email non lette.`,
+        description: t.unread(count),
         tick: ctx.tickCount,
       };
     },
@@ -791,18 +683,17 @@ const technologyTools: AgentTool[] = [
   {
     name: "build_app",
     effect: "simulated-write",
-    description:
-      "Costruisci un'applicazione o aggiungi una funzionalita'. Simula il processo di sviluppo software.",
+    description: t.tools.build_app.does,
     inputSchema: {
       type: "object",
       properties: {
         name: {
           type: "string",
-          description: "Nome dell'applicazione",
+          description: t.tools.build_app.name,
         },
         feature: {
           type: "string",
-          description: "Funzionalita' da implementare",
+          description: t.tools.build_app.feature,
         },
       },
       required: ["name", "feature"],
@@ -812,24 +703,11 @@ const technologyTools: AgentTool[] = [
         name: string;
         feature: string;
       };
-      const statuses = [
-        "in_progress",
-        "testing",
-        "review",
-        "quasi_completato",
-      ] as const;
-      const nextSteps = [
-        "Scrivere i test unitari",
-        "Fare code review",
-        "Ottimizzare le performance",
-        "Aggiornare la documentazione",
-        "Deploy in staging",
-      ];
       return {
         progress: `${randInt(20, 95)}%`,
-        status: pick(...statuses),
-        nextStep: pick(...nextSteps),
-        description: `Hai lavorato sull'app "${name}", funzionalita': "${feature}".`,
+        status: pick(...t.appStatuses),
+        nextStep: pick(...t.nextSteps),
+        description: t.builtApp(name, feature),
         tick: ctx.tickCount,
       };
     },
@@ -837,18 +715,17 @@ const technologyTools: AgentTool[] = [
   {
     name: "fix_device",
     effect: "simulated-write",
-    description:
-      "Ripara un dispositivo malfunzionante. Esegue una diagnosi e tenta la riparazione.",
+    description: t.tools.fix_device.does,
     inputSchema: {
       type: "object",
       properties: {
         device: {
           type: "string",
-          description: "Dispositivo da riparare",
+          description: t.tools.fix_device.device,
         },
         problem: {
           type: "string",
-          description: "Descrizione del problema",
+          description: t.tools.fix_device.problem,
         },
       },
       required: ["device", "problem"],
@@ -859,20 +736,13 @@ const technologyTools: AgentTool[] = [
         problem: string;
       };
       const fixed = worldRandom() > 0.2;
-      const diagnoses = [
-        "Componente usurato, sostituito con successo.",
-        "Problema software, risolto con aggiornamento.",
-        "Connessione allentata, riparata facilmente.",
-        "Danno hardware, necessita pezzo di ricambio.",
-        "Surriscaldamento, pulita la ventola.",
-      ];
       return {
         fixed,
         device,
-        diagnosis: pick(...diagnoses),
+        diagnosis: pick(...t.diagnoses),
         description: fixed
-          ? `Hai riparato ${device}. Problema: "${problem}" risolto.`
-          : `Non sei riuscito a riparare ${device}. Serve assistenza specializzata.`,
+          ? t.repaired(device, problem)
+          : t.notRepaired(device),
         tick: ctx.tickCount,
       };
     },
@@ -883,36 +753,28 @@ const technologyTools: AgentTool[] = [
 /*  spiritual                                                          */
 /* ------------------------------------------------------------------ */
 
-const spiritualTools: AgentTool[] = [
+const spiritualTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "pray",
     effect: "simulated-write",
-    description:
-      "Prega con un'intenzione specifica o in silenzio. Porta pace interiore e recupera energia spirituale.",
+    description: t.tools.pray.does,
     inputSchema: {
       type: "object",
       properties: {
         intention: {
           type: "string",
-          description: "Intenzione della preghiera (opzionale)",
+          description: t.tools.pray.intention,
         },
       },
       required: [],
     },
     async execute(input: unknown, ctx: WorldContext) {
       const { intention } = input as { intention?: string };
-      const experiences = [
-        "Un momento di profonda quiete interiore.",
-        "Senti una connessione con qualcosa di piu' grande.",
-        "Le preoccupazioni si allontanano per un istante.",
-        "Un senso di gratitudine pervade il cuore.",
-        "La mente si calma e trovi chiarezza.",
-      ];
       const desc = intention
-        ? `Hai pregato per ${intention}.`
-        : "Hai pregato in silenzio.";
+        ? t.prayedFor(intention)
+        : t.prayed;
       return {
-        experience: pick(...experiences),
+        experience: pick(...t.prayers),
         moodEffect: "+peace",
         energyEffect: 10,
         description: desc,
@@ -923,18 +785,17 @@ const spiritualTools: AgentTool[] = [
   {
     name: "counsel",
     effect: "simulated-write",
-    description:
-      "Offri consiglio e guida spirituale a una persona su un problema specifico.",
+    description: t.tools.counsel.does,
     inputSchema: {
       type: "object",
       properties: {
         person: {
           type: "string",
-          description: "Persona a cui offrire consiglio",
+          description: t.tools.counsel.person,
         },
         issue: {
           type: "string",
-          description: "Problema o questione da affrontare",
+          description: t.tools.counsel.issue,
         },
       },
       required: ["person", "issue"],
@@ -944,16 +805,10 @@ const spiritualTools: AgentTool[] = [
         person: string;
         issue: string;
       };
-      const advices = [
-        "Hai ascoltato con empatia e offerto una prospettiva nuova.",
-        "Hai condiviso una parabola che ha illuminato la situazione.",
-        "Hai suggerito di riflettere con calma prima di agire.",
-        "Hai incoraggiato a cercare il bene anche nelle difficolta'.",
-      ];
       return {
-        advice: pick(...advices),
+        advice: pick(...t.advice),
         socialEffect: "+trust",
-        description: `Hai consigliato ${person} riguardo a "${issue}".`,
+        description: t.advised(person, issue),
         tick: ctx.tickCount,
       };
     },
@@ -961,19 +816,18 @@ const spiritualTools: AgentTool[] = [
   {
     name: "organize_event",
     effect: "simulated-write",
-    description:
-      "Organizza un evento comunitario o spirituale. Coinvolge i partecipanti e rafforza la comunita'.",
+    description: t.tools.organize_event.does,
     inputSchema: {
       type: "object",
       properties: {
         eventType: {
           type: "string",
-          description: "Tipo di evento da organizzare",
+          description: t.tools.organize_event.eventType,
         },
         participants: {
           type: "array",
           items: { type: "string" },
-          description: "Lista dei partecipanti (opzionale)",
+          description: t.tools.organize_event.participants,
         },
       },
       required: ["eventType"],
@@ -988,10 +842,10 @@ const spiritualTools: AgentTool[] = [
         : randInt(10, 50);
       return {
         planned: true,
-        details: `Evento "${eventType}" organizzato con cura.`,
+        details: t.eventDetails(eventType),
         attendanceEstimate: estimate,
         participants: participants ?? [],
-        description: `Hai organizzato un evento di tipo "${eventType}". Partecipanti stimati: ${estimate}.`,
+        description: t.organized(eventType, estimate),
         tick: ctx.tickCount,
       };
     },
@@ -999,15 +853,14 @@ const spiritualTools: AgentTool[] = [
   {
     name: "meditate",
     effect: "simulated-write",
-    description:
-      "Medita per ritrovare la calma e la chiarezza mentale. La durata influisce sull'effetto.",
+    description: t.tools.meditate.does,
     inputSchema: {
       type: "object",
       properties: {
         duration: {
           type: "string",
           enum: ["short", "medium", "long"],
-          description: "Durata della meditazione",
+          description: t.tools.meditate.duration,
         },
       },
       required: ["duration"],
@@ -1016,21 +869,10 @@ const spiritualTools: AgentTool[] = [
       const { duration } = input as {
         duration: "short" | "medium" | "long";
       };
-      const clarityLevels: Record<string, string> = {
-        short: "leggera chiarezza",
-        medium: "buona chiarezza mentale",
-        long: "profonda lucidita' e serenita'",
-      };
-      const durationLabel =
-        duration === "short"
-          ? "breve"
-          : duration === "medium"
-            ? "media"
-            : "lunga";
       return {
-        clarity: clarityLevels[duration],
+        clarity: t.clarity[duration],
         moodEffect: "+serene",
-        description: `Hai meditato per una sessione ${durationLabel}. ${clarityLevels[duration]}.`,
+        description: t.meditated(t.durations[duration], t.clarity[duration]),
         tick: ctx.tickCount,
       };
     },
@@ -1038,18 +880,17 @@ const spiritualTools: AgentTool[] = [
   {
     name: "bless",
     effect: "simulated-write",
-    description:
-      "Benedici una persona o un'occasione. Gesto di grande significato spirituale e sociale.",
+    description: t.tools.bless.does,
     inputSchema: {
       type: "object",
       properties: {
         target: {
           type: "string",
-          description: "Persona o cosa da benedire",
+          description: t.tools.bless.target,
         },
         occasion: {
           type: "string",
-          description: "Occasione della benedizione (opzionale)",
+          description: t.tools.bless.occasion,
         },
       },
       required: ["target"],
@@ -1059,17 +900,11 @@ const spiritualTools: AgentTool[] = [
         target: string;
         occasion?: string;
       };
-      const blessings = [
-        "Che la pace sia con te.",
-        "Che la luce guidi il tuo cammino.",
-        "Che la grazia ti accompagni sempre.",
-        "Che tu possa trovare cio' che cerchi.",
-      ];
       const desc = occasion
-        ? `Hai benedetto ${target} per l'occasione: ${occasion}.`
-        : `Hai benedetto ${target}.`;
+        ? t.blessedFor(target, occasion)
+        : t.blessed(target);
       return {
-        blessing: pick(...blessings),
+        blessing: pick(...t.blessings),
         socialEffect: "+reverence",
         description: desc,
         tick: ctx.tickCount,
@@ -1082,23 +917,22 @@ const spiritualTools: AgentTool[] = [
 /*  academic                                                           */
 /* ------------------------------------------------------------------ */
 
-const academicTools: AgentTool[] = [
+const academicTools = (t: LifeSkillTexts): AgentTool[] => [
   {
     name: "study",
     effect: "simulated-write",
-    description:
-      "Studia un argomento per approfondire le conoscenze. La durata influisce sulla comprensione.",
+    description: t.tools.study.does,
     inputSchema: {
       type: "object",
       properties: {
         subject: {
           type: "string",
-          description: "Materia o argomento da studiare",
+          description: t.tools.study.subject,
         },
         duration: {
           type: "string",
           enum: ["short", "medium", "long"],
-          description: "Durata della sessione di studio",
+          description: t.tools.study.duration,
         },
       },
       required: ["subject", "duration"],
@@ -1109,23 +943,17 @@ const academicTools: AgentTool[] = [
         duration: "short" | "medium" | "long";
       };
       const comprehensionMap: Record<string, string> = {
-        short: pick("superficiale", "basilare"),
-        medium: pick("buona", "discreta"),
-        long: pick("approfondita", "eccellente"),
+        short: pick(...t.comprehension.short),
+        medium: pick(...t.comprehension.medium),
+        long: pick(...t.comprehension.long),
       };
       const energyCosts: Record<string, number> = {
         short: randInt(5, 10),
         medium: randInt(15, 25),
         long: randInt(30, 40),
       };
-      const durationLabel =
-        duration === "short"
-          ? "breve"
-          : duration === "medium"
-            ? "media"
-            : "lunga";
       return {
-        learned: `Hai studiato "${subject}" in una sessione ${durationLabel}.`,
+        learned: t.studied(subject, t.durations[duration]),
         comprehension: comprehensionMap[duration],
         energyCost: energyCosts[duration],
         tick: ctx.tickCount,
@@ -1135,19 +963,18 @@ const academicTools: AgentTool[] = [
   {
     name: "research",
     effect: "simulated-write",
-    description:
-      "Conduci una ricerca su un argomento usando un metodo specifico: letteratura, sperimentale o sondaggio.",
+    description: t.tools.research.does,
     inputSchema: {
       type: "object",
       properties: {
         topic: {
           type: "string",
-          description: "Argomento della ricerca",
+          description: t.tools.research.topic,
         },
         method: {
           type: "string",
           enum: ["literature", "experimental", "survey"],
-          description: "Metodo di ricerca",
+          description: t.tools.research.method,
         },
       },
       required: ["topic", "method"],
@@ -1157,29 +984,11 @@ const academicTools: AgentTool[] = [
         topic: string;
         method: "literature" | "experimental" | "survey";
       };
-      const methodLabels: Record<string, string> = {
-        literature: "revisione della letteratura",
-        experimental: "metodo sperimentale",
-        survey: "indagine tramite sondaggio",
-      };
-      const significances = [
-        "marginale",
-        "interessante",
-        "significativa",
-        "molto rilevante",
-        "potenzialmente rivoluzionaria",
-      ];
-      const findings = [
-        `Emergono nuove connessioni tra ${topic} e fenomeni correlati.`,
-        `I dati confermano l'ipotesi iniziale su ${topic}.`,
-        `Risultati contrastanti richiedono ulteriori approfondimenti su ${topic}.`,
-        `Scoperta una tendenza inaspettata nello studio di ${topic}.`,
-      ];
       return {
-        findings: pick(...findings),
-        significance: pick(...significances),
-        method: methodLabels[method],
-        description: `Ricerca su "${topic}" condotta con ${methodLabels[method]}.`,
+        findings: pick(...t.findings(topic)),
+        significance: pick(...t.significances),
+        method: t.methods[method],
+        description: t.researched(topic, t.methods[method]),
         tick: ctx.tickCount,
       };
     },
@@ -1187,18 +996,17 @@ const academicTools: AgentTool[] = [
   {
     name: "take_notes",
     effect: "simulated-write",
-    description:
-      "Prendi appunti su un argomento. Utile per organizzare le idee e ricordare informazioni importanti.",
+    description: t.tools.take_notes.does,
     inputSchema: {
       type: "object",
       properties: {
         content: {
           type: "string",
-          description: "Contenuto degli appunti",
+          description: t.tools.take_notes.content,
         },
         category: {
           type: "string",
-          description: "Categoria degli appunti (opzionale)",
+          description: t.tools.take_notes.category,
         },
       },
       required: ["content"],
@@ -1208,11 +1016,11 @@ const academicTools: AgentTool[] = [
         content: string;
         category?: string;
       };
-      const cat = category ?? "generale";
+      const cat = category ?? t.generalCategory;
       const words = content.split(/\s+/).length;
       return {
         saved: true,
-        summary: `Appunti salvati (${words} parole, categoria: ${cat}).`,
+        summary: t.notesSaved(words, cat),
         category: cat,
         tick: ctx.tickCount,
       };
@@ -1221,18 +1029,17 @@ const academicTools: AgentTool[] = [
   {
     name: "present_findings",
     effect: "simulated-write",
-    description:
-      "Presenta i risultati di una ricerca o studio a un pubblico. Genera reazioni e domande.",
+    description: t.tools.present_findings.does,
     inputSchema: {
       type: "object",
       properties: {
         topic: {
           type: "string",
-          description: "Argomento della presentazione",
+          description: t.tools.present_findings.topic,
         },
         audience: {
           type: "string",
-          description: "Pubblico a cui presenti",
+          description: t.tools.present_findings.audience,
         },
       },
       required: ["topic", "audience"],
@@ -1242,33 +1049,18 @@ const academicTools: AgentTool[] = [
         topic: string;
         audience: string;
       };
-      const reactions = [
-        "Il pubblico applaude con entusiasmo.",
-        "Reazione mista: alcuni convinti, altri scettici.",
-        "Grande interesse, molte domande dal pubblico.",
-        "Accoglienza positiva e richiesta di approfondimenti.",
-        "Standing ovation! La presentazione ha colpito nel segno.",
-      ];
-      const questionPool = [
-        `Come hai raccolto i dati su ${topic}?`,
-        "Quali sono le implicazioni pratiche?",
-        "Hai considerato approcci alternativi?",
-        "Puoi approfondire la metodologia?",
-        `Come si collega ${topic} alla ricerca precedente?`,
-        "Quali sono i limiti dello studio?",
-      ];
       const numQuestions = randInt(1, 3);
       const questions: string[] = [];
-      const available = [...questionPool];
+      const available = t.talkQuestions(topic);
       for (let i = 0; i < numQuestions && available.length > 0; i++) {
         const idx = Math.floor(worldRandom() * available.length);
         questions.push(available.splice(idx, 1)[0] as string);
       }
       return {
-        reaction: pick(...reactions),
+        reaction: pick(...t.talkReactions),
         questions,
         socialEffect: "+academic_standing",
-        description: `Hai presentato "${topic}" a ${audience}.`,
+        description: t.presented(topic, audience),
         tick: ctx.tickCount,
       };
     },
@@ -1276,34 +1068,24 @@ const academicTools: AgentTool[] = [
 ];
 
 /* ------------------------------------------------------------------ */
-/*  cooking (placeholder — no tools specified in prompt, but category  */
-/*  exists in the type)                                                */
-/* ------------------------------------------------------------------ */
-
-const cookingTools: AgentTool[] = [];
-
-/* ------------------------------------------------------------------ */
-/*  crafting (placeholder — no tools specified in prompt, but category */
-/*  exists in the type)                                                */
-/* ------------------------------------------------------------------ */
-
-const craftingTools: AgentTool[] = [];
-
-/* ------------------------------------------------------------------ */
 /*  Skill-tools map                                                    */
 /* ------------------------------------------------------------------ */
 
-const SKILL_TOOLS: Record<SkillCategory, AgentTool[]> = {
-  movement: movementTools,
-  social: socialTools,
-  physical: physicalTools,
-  farming: farmingTools,
-  technology: technologyTools,
-  spiritual: spiritualTools,
-  academic: academicTools,
-  cooking: cookingTools,
-  crafting: craftingTools,
-};
+/** Cooking and crafting have no tools yet. */
+const skillTools = perLocale((locale): Record<SkillCategory, AgentTool[]> => {
+  const t = lifeSkillTexts[locale];
+  return {
+    movement: movementTools(t),
+    social: socialTools(t),
+    physical: physicalTools(t),
+    farming: farmingTools(t),
+    technology: technologyTools(t),
+    spiritual: spiritualTools(t),
+    academic: academicTools(t),
+    cooking: [],
+    crafting: [],
+  };
+});
 
 /* ------------------------------------------------------------------ */
 /*  Plugin class                                                       */
@@ -1314,23 +1096,25 @@ export class LifeSkillsPlugin implements WorldSimPlugin {
   readonly version = "1.0.0";
   readonly parallel = true;
 
-  private _tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn: (locale: Locale) => AgentTool[];
 
   constructor(categories?: SkillCategory[]) {
-    const cats =
-      categories ?? (Object.keys(SKILL_TOOLS) as SkillCategory[]);
-    this._tools = cats.flatMap((c) => SKILL_TOOLS[c] ?? []);
+    this.toolsIn = perLocale((locale) => {
+      const tools = skillTools(locale);
+      return (categories ?? (Object.keys(tools) as SkillCategory[])).flatMap((c) => tools[c] ?? []);
+    });
   }
 
   get tools(): AgentTool[] {
-    return this._tools;
+    return this.toolsIn(DEFAULT_LOCALE);
   }
 
-  static getToolsForSkills(skills: SkillCategory[]): AgentTool[] {
-    return skills.flatMap((s) => SKILL_TOOLS[s] ?? []);
+  static getToolsForSkills(skills: SkillCategory[], locale: Locale = DEFAULT_LOCALE): AgentTool[] {
+    return skills.flatMap((s) => skillTools(locale)[s] ?? []);
   }
 
   static getToolNamesForSkills(skills: SkillCategory[]): string[] {
-    return skills.flatMap((s) => (SKILL_TOOLS[s] ?? []).map((t) => t.name));
+    return LifeSkillsPlugin.getToolsForSkills(skills).map((t) => t.name);
   }
 }

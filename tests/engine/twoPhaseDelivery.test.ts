@@ -186,7 +186,7 @@ describe("two agents that want the last unit", () => {
     await engine.start();
     expect(resources.available("well")).toBe(0);
     expect(Object.keys(told).sort()).toEqual(ids);
-    const winners = ids.filter((id) => !/respinta|Error|error/.test(told[id]!));
+    const winners = ids.filter((id) => !/rejected|Error|error/.test(told[id]!));
     expect(winners).toHaveLength(1);
     return { winner: winners[0]!, told, engine };
   }
@@ -194,7 +194,7 @@ describe("two agents that want the last unit", () => {
   it.each(["observe", "enforce"] as const)("have one winner, and all are told (%s)", async (mode) => {
     const { winner, told, engine } = await race({ governance: { mode } });
     const losers = ids.filter((id) => id !== winner);
-    for (const id of losers) expect(told[id]).toMatch(mode === "enforce" ? /respinta/ : /[Ee]rror/);
+    for (const id of losers) expect(told[id]).toMatch(mode === "enforce" ? /rejected/ : /[Ee]rror/);
     if (mode === "enforce") {
       expect(engine.getEventLog().filter(({ type }) => type === "action:blocked").map(({ agentId }) => agentId).sort()).toEqual(losers);
     }

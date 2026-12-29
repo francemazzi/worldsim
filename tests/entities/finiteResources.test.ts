@@ -24,7 +24,7 @@ const well = (quantity: number, overrides: Partial<Entity> = {}): Entity => ({
   id: "well", kind: "object", name: "Pozzo", state: { quantity }, affordances: [{ verb: "drink", consumes: 1 }], ...overrides,
 });
 const drink = { entityId: "well", verb: "drink" };
-const SAYS_IT_DRINKS = '{"actionType":"interact","content":"Bevo acqua dal pozzo."}';
+const SAYS_IT_DRINKS = '{"actionType":"interact","content":"I drink water from the well."}';
 const OBSERVES = '{"actionType":"observe","content":"ok"}';
 
 interface Options {
@@ -106,14 +106,14 @@ describe("drinking from a well", () => {
     const { quantity, satisfied, heard } = await run({ entities: [well(0)], use: drink });
     expect(quantity()).toBe(0);
     expect(satisfied["a"]).toBe(0);
-    expect(heard[0]).toContain("Pozzo non basta");
+    expect(heard[0]).toContain("Pozzo does not have enough");
   });
 
   it.each(["observe", "enforce"] as const)("gives one unit to exactly one of two agents in %s mode", async (mode) => {
     const { quantity, satisfied, heard } = await run({ agents: ["a", "b"], use: drink, config: { governance: { mode } } });
     expect(quantity()).toBe(0);
     expect(Object.values(satisfied).filter((amount) => amount > 0)).toHaveLength(1);
-    expect(heard.filter((text) => text.includes("non basta"))).toHaveLength(1);
+    expect(heard.filter((text) => text.includes("does not have enough"))).toHaveLength(1);
   });
 
   it("checks again when it takes the unit, after the action was allowed", async () => {
@@ -165,9 +165,9 @@ describe("preconditions", () => {
     ["a state of the actor nobody checks", { entities: ripe({}, { actor: ["hands_free"] }) }, "hands_free"],
     ["a state of the actor that is met", { entities: ripe({}, { actor: ["hands_free"] }), resources: { actorMeets: () => true } }, undefined],
     ["a check of your own", { entities: [well(3)], resources: { check: ({ agentId }) => `${agentId} no` } }, "a no"],
-    ["a well too far away", { entities: [well(3, { position: { latitude: 46, longitude: 9 } })], agent: at(near) }, "lontano"],
+    ["a well too far away", { entities: [well(3, { position: { latitude: 46, longitude: 9 } })], agent: at(near) }, "too far away"],
     ["a well close by", { entities: [well(3, { position: near })], agent: at(near) }, undefined],
-    ["an unknown entity", { entities: [well(3)], use: { entityId: "sea", verb: "drink" } }, "non esiste"],
+    ["an unknown entity", { entities: [well(3)], use: { entityId: "sea", verb: "drink" } }, "does not exist"],
     ["a verb it does not offer", { entities: [well(3)], use: { entityId: "well", verb: "sell" } }, "sell"],
   ])("handles %s", async (_what, options, error) => {
     const { quantity, heard } = await run({ use: drink, ...options });

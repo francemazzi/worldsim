@@ -11,6 +11,7 @@ describe.skipIf(!apiKey || !tavilyKey)("MCP Tavily — journalist agent", () => 
   it("agent uses Tavily MCP to search real news", async () => {
     const engine = new WorldEngine({
       worldId: "mcp-tavily-test",
+      locale: "it",
       maxTicks: 1,
       tickIntervalMs: 0,
       llm: {

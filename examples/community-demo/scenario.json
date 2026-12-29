@@ -1,6 +1,7 @@
 {
   "name": "Villaggio del Sole — Razionamento Idrico",
   "description": "Un piccolo villaggio italiano affronta una crisi idrica. Un giornalista locale scopre dalle previsioni meteo che non pioverà per settimane. Una contadina osserva che il pozzo si sta prosciugando. Le notizie si diffondono nel villaggio attraverso la fiducia tra le persone. Al tick 4 il sindaco annuncia il razionamento.",
+  "locale": "it",
   "maxTicks": 6,
   "tickIntervalMs": 2000,
   "rules": { "json": ["./rules/community-rules.json"] },

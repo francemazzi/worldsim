@@ -45,8 +45,8 @@ describe("a belief", () => {
     await engine.start();
     const known = heard("bruno", "The well is dry");
     const base = { subject: "well", claim: "it is dry" };
-    expect(await beliefs.believe("carla", { ...base, evidenceIds: [known] })).toEqual({ error: `Non hai mai sentito né visto: ${known}.` });
-    expect(await beliefs.believe("bruno", { ...base, evidenceIds: [known, "invented"] })).toEqual({ error: "Non hai mai sentito né visto: invented." });
+    expect(await beliefs.believe("carla", { ...base, evidenceIds: [known] })).toEqual({ error: `You never heard or saw: ${known}.` });
+    expect(await beliefs.believe("bruno", { ...base, evidenceIds: [known, "invented"] })).toEqual({ error: "You never heard or saw: invented." });
     expect(await beliefs.believe("bruno", { ...base, evidenceIds: [] })).toHaveProperty("error");
     expect(await beliefs.believe("bruno", { ...base, evidenceIds: [known], contradicts: ["carla/belief/1"] })).toHaveProperty("error");
     for (const input of [undefined, {}, { ...base, evidenceIds: "x" }, { ...base, subject: 1, evidenceIds: [known] }]) {
@@ -147,7 +147,7 @@ describe("the way of a claim", () => {
       adapterFactory: ({ model }) => {
         const answer: LLMAdapter["chat"] = async (messages) => {
           if (messages.at(-1)!.role === "tool") return observe;
-          const heard = /\[stimolo: ([^\]]+)\] [^"]*(ada|bruno)[^"]*dice: "([^"]+)"/.exec(messages.map(({ content }) => content).join("\n"));
+          const heard = /\[stimulus: ([^\]]+)\] [^"]*(ada|bruno)[^"]*says: "([^"]+)"/.exec(messages.map(({ content }) => content).join("\n"));
           const mine = engineAndPlugin.beliefs.beliefsOf(model)[0];
           if (heard && heard[2] !== model && !mine && model !== "ada") {
             return { content: "", toolCalls: [{ id: "1", name: "form_belief", arguments: { subject: "bridge", claim: heard[3], evidenceIds: [heard[1]] } }] };
@@ -176,7 +176,7 @@ describe("the way of a claim", () => {
     ]);
     expect(steps[0]!.evidence!.tick).toBeGreaterThan(steps[1]!.evidence!.tick);
     // The prompt shows it at the next turn.
-    expect(engine.getAgent("carla")!.getInternalState().beliefs["bridge"]).toBe("They close the bridge on Monday (certezza 30%)");
+    expect(engine.getAgent("carla")!.getInternalState().beliefs["bridge"]).toBe("They close the bridge on Monday (certainty 30%)");
   });
 
   it("ends when two agents only repeat each other", async () => {
@@ -245,7 +245,7 @@ describe("the beliefs of earlier versions", () => {
 
     const [clean] = beliefs.beliefsOf("ada");
     await beliefs.believe("ada", { subject: "well", claim: "dirty", evidenceIds: [heard("ada", "The well is dirty")], contradicts: [clean!.id] });
-    expect(engine.getAgent("ada")!.getInternalState().beliefs["well"]).toBe("clean (certezza 41%)");
+    expect(engine.getAgent("ada")!.getInternalState().beliefs["well"]).toBe("clean (certainty 41%)");
     expect(beliefs.beliefsOf("bruno")).toEqual([]);
   });
 });

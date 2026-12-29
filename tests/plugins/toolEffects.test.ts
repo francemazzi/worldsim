@@ -46,7 +46,7 @@ async function run(tools: AgentTool[], config: Partial<WorldConfig> = {}, agent:
         if (model === "governor") {
           const actions = messages.at(-1)!.content.split("\n").flatMap((line) => (line.startsWith("{") ? [JSON.parse(line)] : []));
           asked.push(...actions.map((action) => action.payload.toolName ?? action.actionType));
-          return { content: JSON.stringify(actions.map(({ actionId }) => ({ actionId, verdict: blocks ? "blocked" : "approved", reason: "r" }))) };
+          return { content: JSON.stringify(actions.map(({ actionId }) => ({ actionId, verdict: blocks ? "blocked" : "allowed", reason: "r" }))) };
         }
         prompts.push(messages.map((message) => message.content).join("\n"));
         if (model === "a" && turn++ === 0 && available.length > 0) {

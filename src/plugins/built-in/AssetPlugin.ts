@@ -1,37 +1,43 @@
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import type { AssetStore, Venue } from "../../types/AssetTypes.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { assetTexts } from "./locales/assets.js";
 
 export interface AssetPluginOptions {
   assetStore: AssetStore;
 }
 
-function conditionLabel(c: number | undefined): string {
-  if (c == null) return "";
-  if (c > 0.8) return "ottima";
-  if (c > 0.6) return "buona";
-  if (c > 0.4) return "discreta";
-  if (c > 0.2) return "scarsa";
-  return "pessima";
-}
+function buildTools(store: AssetStore, locale: Locale): AgentTool[] {
+  const t = assetTexts[locale];
+  const { keys: k } = t;
+  const conditionLabel = (c: number): string => t.conditions[c > 0.8 ? 4 : c > 0.6 ? 3 : c > 0.4 ? 2 : c > 0.2 ? 1 : 0]!;
 
-function buildTools(store: AssetStore): AgentTool[] {
+  /** The resource to consume, or why that is not possible. */
+  const findResource = async (assetId: string, amount: number) => {
+    const asset = await store.getAsset(assetId);
+    if (!asset) return { problem: t.noResource(assetId) };
+    if (asset.quantity == null) return { problem: t.notConsumable(asset.name) };
+    if (asset.quantity < amount) return { problem: t.notEnough(asset.name, asset.quantity, amount) };
+    return { asset };
+  };
+
   return [
     {
       name: "check_my_assets",
       effect: "read",
-      description:
-        "Controlla le tue proprietà, risorse, veicoli e oggetti. Include anche i beni della tua famiglia e le risorse della comunità.",
+      description: t.checkMyAssets,
       inputSchema: {
         type: "object",
         properties: {
           includeFamily: {
             type: "boolean",
-            description: "Includere i beni della famiglia (default: true)",
+            description: t.includeFamily,
           },
           includeCommunity: {
             type: "boolean",
-            description: "Includere le risorse della comunità (default: false)",
+            description: t.includeCommunity,
           },
         },
         required: [],
@@ -60,29 +66,29 @@ function buildTools(store: AssetStore): AgentTool[] {
         }
 
         return {
-          proprietàPersonali: personal.map((a) => ({
-            nome: a.name,
-            tipo: a.type,
-            ...(a.quantity != null ? { quantità: a.quantity } : {}),
-            ...(a.value != null ? { valore: `€${a.value.toLocaleString()}` } : {}),
-            ...(a.condition != null ? { condizione: conditionLabel(a.condition) } : {}),
-            ...(a.description ? { descrizione: a.description } : {}),
+          [k.personal]: personal.map((a) => ({
+            [k.name]: a.name,
+            [k.type]: a.type,
+            ...(a.quantity != null ? { [k.quantity]: a.quantity } : {}),
+            ...(a.value != null ? { [k.value]: t.money(a.value) } : {}),
+            ...(a.condition != null ? { [k.condition]: conditionLabel(a.condition) } : {}),
+            ...(a.description ? { [k.description]: a.description } : {}),
           })),
           ...(familyAssets ? {
-            famiglia: {
-              nome: familyAssets.household,
-              beni: familyAssets.assets.map((a) => ({
-                nome: a.name,
-                tipo: a.type,
-                ...(a.value != null ? { valore: `€${a.value.toLocaleString()}` } : {}),
+            [k.family]: {
+              [k.name]: familyAssets.household,
+              [k.property]: familyAssets.assets.map((a) => ({
+                [k.name]: a.name,
+                [k.type]: a.type,
+                ...(a.value != null ? { [k.value]: t.money(a.value) } : {}),
               })),
             },
           } : {}),
           ...(community ? {
-            comunitarie: community.map((a) => ({
-              nome: a.name,
-              tipo: a.type,
-              ...(a.condition != null ? { condizione: conditionLabel(a.condition) } : {}),
+            [k.community]: community.map((a) => ({
+              [k.name]: a.name,
+              [k.type]: a.type,
+              ...(a.condition != null ? { [k.condition]: conditionLabel(a.condition) } : {}),
             })),
           } : {}),
         };
@@ -92,15 +98,14 @@ function buildTools(store: AssetStore): AgentTool[] {
     {
       name: "check_venues",
       effect: "read",
-      description:
-        "Vedi i luoghi disponibili nella zona: bar, negozi, uffici, parchi, chiese, palestre. Puoi filtrare per tipo.",
+      description: t.checkVenues,
       inputSchema: {
         type: "object",
         properties: {
           venueType: {
             type: "string",
             enum: ["bar", "restaurant", "office", "shop", "gym", "park", "church", "school", "home", "event_space"],
-            description: "Tipo di luogo (opzionale, senza filtro mostra tutti)",
+            description: t.venueType,
           },
         },
         required: [],
@@ -112,14 +117,14 @@ function buildTools(store: AssetStore): AgentTool[] {
         );
 
         return {
-          luoghi: venues.map((v) => ({
+          [k.places]: venues.map((v) => ({
             id: v.id,
-            nome: v.name,
-            tipo: v.venueType,
-            proprietario: v.owner,
-            ...(v.capacity ? { capienza: v.capacity } : {}),
-            ...(v.openHours ? { orario: v.openHours } : {}),
-            presenti: v.currentVisitors?.length ?? 0,
+            [k.name]: v.name,
+            [k.type]: v.venueType,
+            [k.owner]: v.owner,
+            ...(v.capacity ? { [k.capacity]: v.capacity } : {}),
+            ...(v.openHours ? { [k.hours]: v.openHours } : {}),
+            [k.present]: v.currentVisitors?.length ?? 0,
           })),
         };
       },
@@ -128,12 +133,11 @@ function buildTools(store: AssetStore): AgentTool[] {
     {
       name: "go_to_venue",
       effect: "simulated-write",
-      description:
-        "Vai in un luogo (bar, negozio, ufficio, parco, etc.). Vedrai chi è già presente e potrai interagire con loro.",
+      description: t.goToVenue,
       inputSchema: {
         type: "object",
         properties: {
-          venueId: { type: "string", description: "ID del luogo dove andare" },
+          venueId: { type: "string", description: t.venueId },
         },
         required: ["venueId"],
       },
@@ -143,14 +147,14 @@ function buildTools(store: AssetStore): AgentTool[] {
 
         const venue = await store.getAsset(venueId);
         if (!venue || venue.type !== "venue") {
-          return { errore: `Luogo '${venueId}' non trovato.` };
+          return { [k.error]: t.noVenue(venueId) };
         }
         const v = venue as Venue;
 
         // Check capacity
         const visitors = v.currentVisitors ?? [];
         if (v.capacity && visitors.length >= v.capacity) {
-          return { errore: `${v.name} è pieno (capienza: ${v.capacity}).` };
+          return { [k.error]: t.fullVenue(v.name, v.capacity) };
         }
 
         // Leave current venue first
@@ -162,12 +166,10 @@ function buildTools(store: AssetStore): AgentTool[] {
         const others = updatedVisitors.filter((id) => id !== agentId);
 
         return {
-          arrivatoA: v.name,
-          tipo: v.venueType,
-          personePresenti: others.length > 0 ? others : "nessuno",
-          nota: others.length > 0
-            ? `Sei arrivato a ${v.name}. Ci sono ${others.length} persone qui.`
-            : `Sei arrivato a ${v.name}. Il posto è vuoto al momento.`,
+          [k.arrivedAt]: v.name,
+          [k.type]: v.venueType,
+          [k.people]: others.length > 0 ? others : t.nobody,
+          [k.note]: t.arrived(v.name, others.length),
         };
       },
     },
@@ -175,7 +177,7 @@ function buildTools(store: AssetStore): AgentTool[] {
     {
       name: "leave_venue",
       effect: "simulated-write",
-      description: "Esci dal luogo in cui ti trovi attualmente.",
+      description: t.leaveVenue,
       inputSchema: {
         type: "object",
         properties: {},
@@ -186,19 +188,18 @@ function buildTools(store: AssetStore): AgentTool[] {
         const currentVenue = await store.getAgentCurrentVenue(agentId);
 
         if (!currentVenue) {
-          return { nota: "Non sei in nessun luogo particolare." };
+          return { [k.note]: t.nowhere };
         }
 
         await store.leaveAllVenues(agentId);
-        return { uscitoDa: currentVenue.name, nota: `Hai lasciato ${currentVenue.name}.` };
+        return { [k.left]: currentVenue.name, [k.note]: t.leftVenue(currentVenue.name) };
       },
     },
 
     {
       name: "who_is_here",
       effect: "read",
-      description:
-        "Guarda chi è presente nel luogo in cui ti trovi. Utile per sapere con chi puoi interagire.",
+      description: t.whoIsHere,
       inputSchema: {
         type: "object",
         properties: {},
@@ -209,17 +210,17 @@ function buildTools(store: AssetStore): AgentTool[] {
         const currentVenue = await store.getAgentCurrentVenue(agentId);
 
         if (!currentVenue) {
-          return { nota: "Non sei in nessun luogo particolare. Usa 'go_to_venue' per andare da qualche parte." };
+          return { [k.note]: t.nowhereHint };
         }
 
         const visitors = await store.getVenueVisitors(currentVenue.id);
         const others = visitors.filter((id) => id !== agentId);
 
         return {
-          luogo: currentVenue.name,
-          tipo: currentVenue.venueType,
-          personePresenti: others.length > 0 ? others : "nessuno",
-          totale: others.length,
+          [k.place]: currentVenue.name,
+          [k.type]: currentVenue.venueType,
+          [k.people]: others.length > 0 ? others : t.nobody,
+          [k.total]: others.length,
         };
       },
     },
@@ -227,52 +228,36 @@ function buildTools(store: AssetStore): AgentTool[] {
     {
       name: "use_resource",
       effect: "simulated-write",
-      description:
-        "Usa/consuma una risorsa che possiedi (es. acqua dal pozzo, soldi, carburante). Specifica la quantità.",
+      description: t.useResource,
       inputSchema: {
         type: "object",
         properties: {
-          assetId: { type: "string", description: "ID della risorsa da usare" },
-          amount: { type: "number", description: "Quantità da consumare" },
+          assetId: { type: "string", description: t.assetId },
+          amount: { type: "number", description: t.amount },
         },
         required: ["assetId", "amount"],
       },
       async validate(input: unknown) {
         const { assetId, amount } = input as { assetId: string; amount: number };
-        const found = await findResource(store, assetId, amount);
-        return "errore" in found ? found.errore : undefined;
+        return (await findResource(assetId, amount)).problem;
       },
       async execute(input: unknown, _ctx: WorldContext) {
         const { assetId, amount } = input as { assetId: string; amount: number };
-        const found = await findResource(store, assetId, amount);
-        if ("errore" in found) return { errore: found.errore };
-        const { asset } = found;
+        const { asset, problem } = await findResource(assetId, amount);
+        if (!asset) return { [k.error]: problem };
 
         const result = await store.consumeResource(assetId, amount);
         return {
-          risorsa: asset.name,
-          consumato: amount,
-          rimanente: result.remaining,
-          nota: result.remaining < 20
-            ? `Attenzione: ${asset.name} sta finendo! Rimane solo ${result.remaining}.`
-            : `Hai usato ${amount} di ${asset.name}. Ne rimangono ${result.remaining}.`,
+          [k.resource]: asset.name,
+          [k.used]: amount,
+          [k.remaining]: result.remaining,
+          [k.note]: result.remaining < 20
+            ? t.runningOut(asset.name, result.remaining)
+            : t.usedSome(asset.name, amount, result.remaining),
         };
       },
     },
   ];
-}
-
-/** The resource to consume, or why that is not possible. */
-async function findResource(store: AssetStore, assetId: string, amount: number) {
-  const asset = await store.getAsset(assetId);
-  if (!asset) return { errore: `Risorsa '${assetId}' non trovata.` };
-  if (asset.quantity == null) return { errore: `'${asset.name}' non è una risorsa consumabile.` };
-  if (asset.quantity < amount) {
-    return {
-      errore: `Non hai abbastanza ${asset.name}. Disponibile: ${asset.quantity}, richiesto: ${amount}.`,
-    };
-  }
-  return { asset };
 }
 
 export class AssetPlugin implements WorldSimPlugin {
@@ -280,13 +265,14 @@ export class AssetPlugin implements WorldSimPlugin {
   readonly version = "1.0.0";
   readonly parallel = true;
 
-  private _tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn: (locale: Locale) => AgentTool[];
 
   constructor(options: AssetPluginOptions) {
-    this._tools = buildTools(options.assetStore);
+    this.toolsIn = perLocale((locale) => buildTools(options.assetStore, locale));
   }
 
   get tools(): AgentTool[] {
-    return this._tools;
+    return this.toolsIn(DEFAULT_LOCALE);
   }
 }
