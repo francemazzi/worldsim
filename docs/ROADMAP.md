@@ -100,7 +100,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-020 | Privacy checks before execution | AUD-033 | ADR 007, RM-006 (done in `enforce` mode, `observe` still redacts afterwards) | M | doing | Without consent, nothing is executed, published or stored |
 | RM-021 | Guardrails for tools | AUD-034 | ADR 016 | M | todo | Arguments are validated; time, size and destination limits apply; results are not re-broadcast as speech |
 | RM-077 | Studio charts that can be read. New views over time stay with RM-040 | [Studio review](#studio-review) | RM-073 | M | todo | Every chart has a legend and shows its values on hover and as a table; colours can be told apart by people with colour blindness; with 10 agents one can be followed without the others in the way; names of relationships do not overlap; text is sharp on high-density screens |
-| RM-078 | An address for each Studio page | [Studio review](#studio-review) | RM-060 | S | todo | Reloading or opening a copied address gives the same page, run and agent, and the back button works; the address never holds the token |
+| RM-078 | An address for each Studio page | [Studio review](#studio-review) | RM-060 | S | done | Reloading or opening a copied address gives the same page, run and agent, and the back button works; the address never holds the token |
 
 ## Later — what sets WorldSim apart
 
@@ -123,7 +123,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 
 ## Studio review
 
-RM-076 to RM-079 are proposals of 2026-12-28 that the maintainer has not confirmed. RM-073, RM-074, RM-075 and RM-080, found in the same review, are done. All eight come from the code at `8639f70` and from one run, not repeated, of the `community-demo` scenario: 10 agents and 8 ticks, with scripted replies instead of a model. Conversations, Semantic Search and an active perception layer were not tried.
+RM-076, RM-077 and RM-079 are proposals of 2026-12-28 that the maintainer has not confirmed. RM-073, RM-074, RM-075, RM-078 and RM-080, found in the same review, are done. All eight come from the code at `8639f70` and from one run, not repeated, of the `community-demo` scenario: 10 agents and 8 ticks, with scripted replies instead of a model. Conversations, Semantic Search and an active perception layer were not tried.
 
 | Item | What was found |
 |---|---|
@@ -133,10 +133,10 @@ RM-076 to RM-079 are proposals of 2026-12-28 that the maintainer has not confirm
 | RM-075 | None of the 11 menu entries could be reached with the keyboard, and pages had no headings. White on the [primary button](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/style.css#L274) had a contrast of 2.53:1 (WCAG formula, `#ffffff` on `#58a6ff`). In a window of 375 px the menu left 155 px to the page. Tests cover the keyboard, the structure and the colours of the stylesheet. The width was measured once by hand in a browser, on 17 views of the same scenario with 12 ticks, and no real screen reader was tried |
 | RM-076 | The Report page has an English title and [Italian tabs](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L1676) |
 | RM-077 | The heatmap has no legend, and no chart gives a value when pointed at. The energy chart draws one line for each agent, two of them in [similar greens](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L2292). The graph writes [the type on every relationship](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L515). Canvases ignore the pixel density of the screen |
-| RM-078 | The address is the same on every page, so reloading goes back to the dashboard |
+| RM-078 | The address was the same on every page, so reloading went back to the dashboard. The filters of the event log, the text of a search and the runs chosen for a comparison are still not in the address |
 | RM-079 | The dashboard gives most of its first screen to totals. The event log shows internal names, such as `action:executed`, and in this run it showed the IDs of agents instead of their names |
 
-Suggested order: RM-076, then RM-078, RM-077 and RM-079.
+Suggested order: RM-076, then RM-077 and RM-079.
 
 ## Exploring — not committed
 

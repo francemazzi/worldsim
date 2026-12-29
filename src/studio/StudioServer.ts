@@ -20,7 +20,7 @@ import { registerWorldApi, type WorldAction } from "./api/worldApi.js";
 import { createScenario } from "../scenario/createScenario.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
-import { MultiWorldRegistry, type BranchOrigin, type RunOrigin, type StudioRun } from "./MultiWorldRegistry.js";
+import { MultiWorldRegistry, type BranchOrigin, type RunOrigin, type RunQuery, type StudioRun } from "./MultiWorldRegistry.js";
 import { forPage, LiveUpdates, numberedLog } from "./LiveUpdates.js";
 import { withRun } from "./withRun.js";
 import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
@@ -314,9 +314,10 @@ export class StudioServer {
   private setupSocketHandlers(): void {
     this.io.on("connection", (socket) => {
       const fail = (message: string): void => { socket.emit("error", { message }); };
-      const sendSnapshot = (worldId?: string): void => {
-        const run = this.worldRegistry.resolve({ worldId });
+      const sendSnapshot = ({ worldId, runId }: RunQuery = {}): void => {
+        const run = this.worldRegistry.resolve({ worldId, runId });
         if (run) socket.emit("world:snapshot", this.buildSnapshot(run));
+        else if (runId !== undefined) fail(`Unknown run "${runId}"`);
         else if (worldId !== undefined) fail(`Unknown world "${worldId}"`);
       };
       const command = (worldId: string | undefined, act: (engine: WorldEngine) => void): void => {
@@ -344,7 +345,7 @@ export class StudioServer {
       socket.on("unsubscribe:agent", (agentId) => socket.leave(`agent:${agentId}`));
       socket.on("subscribe:world", (worldId) => socket.join(`world:${worldId}`));
       socket.on("unsubscribe:world", (worldId) => socket.leave(`world:${worldId}`));
-      socket.on("request:snapshot", (request) => sendSnapshot(request?.worldId));
+      socket.on("request:snapshot", (request) => sendSnapshot(request ?? {}));
     });
   }
 
