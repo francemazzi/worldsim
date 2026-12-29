@@ -58,6 +58,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-020 | 2026-12-28 | ADR 021 is accepted: WorldSim stays one package, lint keeps domains and Studio out of the core, and the PDF reader is optional from 2.0. The maintainer asked the coding agent to choose on their behalf | Issue [69](https://github.com/francemazzi/worldsim/issues/69) |
 | D-021 | 2026-12-28 | The balanced emergence study runs on two models of different vendors on a local computer, at no cost, and its chart is published next to the old one. This follows D-015: paid models still need a budget. The maintainer then asked to put it in the README too | Issues [64](https://github.com/francemazzi/worldsim/issues/64), [10](https://github.com/francemazzi/worldsim/issues/10) |
 | D-022 | 2026-12-29 | Studio is in English only, with the text that it writes about a run: the reasons of the archetypes and the narrative. Agents keep the language of their prompts, which ADR 012 decides (was OQ-011) | Maintainer |
+| D-023 | 2026-12-29 | The coding agent, not a person, judges the sample of sentences in the rumour study, and the study says so. Issue 62 had asked for a human review | Maintainer, [issue 62](https://github.com/francemazzi/worldsim/issues/62) |
 
 ## Open questions
 
