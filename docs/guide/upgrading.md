@@ -53,7 +53,20 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
 
 ## From 1.9 to 2.0
 
-2.0 is not released yet. This list grows until it is.
+Look for what applies to your world:
+
+| If your world | Then |
+|---|---|
+| has a control agent | its blocked actions no longer take effect. Set `governance: { mode: "observe" }` to only record verdicts |
+| is in Italian | set `locale: "it"` |
+| uses Redis, Neo4j or pgvector | set `worldId` and pass `store.scoped({ worldId })` |
+| has agents with tools | expect more tool calls, with their real effects, from models that used to write them as text |
+| loads rules from PDF files | run `npm install pdf-parse` |
+| counts on replies in the same tick | raise `maxTicks`: they now come in the next one |
+| is part of an experiment with repetitions | give each repetition its own `seed` |
+| is read by code that looks for the verdict `approved` | look for `allowed` |
+
+Do not compare results of 2.0 with those of earlier versions: prompts and the delivery of messages have changed. In detail:
 
 - **A control agent now blocks.** In a world with an agent whose `role` is `"control"`, an action that it blocks, or on which it gives no usable verdict, has no effect. Before, verdicts were only recorded. To keep that, set `governance: { mode: "observe" }`. Expect more model calls and longer ticks, because each turn waits for its verdict. Look at the `action:blocked` events of a short run: many with the verdict `undecided` mean that the governance model does not answer in the required format, which happens with some small models: give the control agent another one with its own `llm`. Mock control agents in tests must give a verdict for each action. Worlds without a control agent do not change. See [the two modes](./creating-scenarios.md#governance-watch-or-decide).
 - **The verdict `approved` is now `allowed`**, in the event log, in the report and in `evaluateActions()`. Code that compares it needs the new word. An answer of a model that says `approved` is still read as `allowed`.

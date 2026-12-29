@@ -223,6 +223,6 @@ It shows what was in front of the model, not how the model reasoned. In a journa
 
 ## What it is not
 
-The journal does not record assets, or what plugins keep to themselves. The manifest lists these limits. Until 2.0 the format can change between minor versions: 1.9 writes format 1, and this version reads and writes format 2. The reader refuses the ones it does not know.
+The journal does not record assets, or what plugins keep to themselves. The manifest lists these limits. 1.9 writes format 1. 2.0 reads and writes format 2, and minor versions no longer change it. The reader refuses the formats it does not know.
 
 The cost is in [Scaling](../scaling.md#the-run-journal).

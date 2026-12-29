@@ -78,7 +78,7 @@ The engine, perception layer, plugins, stores, Studio, reports and first federat
 
 **Version 1.9** contains, without breaking existing worlds ([D-014](./DECISIONS.md)): the simulated clock (RM-063), the run journal (first part of RM-010), the economy plugin (RM-032 on the base of RM-030) and beliefs (RM-031).
 
-**Version 2.0** contains, as decided so far:
+**Version 2.0** contains:
 
 - the changes in default behaviour: message delivery (RM-004), enforcing governance (RM-006), English prompts (RM-016) and refusing databases without a scope (RM-053, [D-024](./DECISIONS.md));
 - replay (RM-010), checkpoints (RM-037), forks (RM-033), branch comparison, also in Studio (RM-034), and the irrigation demo (RM-042).
@@ -103,6 +103,7 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-021 | Guardrails for tools | AUD-034 | ADR 016 | M | todo | Arguments are validated; time, size and destination limits apply; results are not re-broadcast as speech |
 | RM-077 | Studio charts that can be read. New views over time stay with RM-040 | [Studio review](#studio-review) | RM-073 | M | done | Every chart has a legend and shows its values on hover and as a table; colours can be told apart by people with colour blindness; with 10 agents one can be followed without the others in the way; names of relationships do not overlap; text is sharp on high-density screens |
 | RM-078 | An address for each Studio page | [Studio review](#studio-review) | RM-060 | S | done | Reloading or opening a copied address gives the same page, run and agent, and the back button works; the address never holds the token |
+| RM-085 | Needs in units of time: `changePerHour`, and sleep hours as times of day | [D-025](./DECISIONS.md) | ADR 017, RM-063 | M | todo | A scenario can use the new names, one with the old names gives the same run as before, and giving both for the same need is an error |
 
 ## Later — what sets WorldSim apart
 

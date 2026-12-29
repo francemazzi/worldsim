@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-12-28
 - **Supersedes**: —
-- **Related**: [issue 29](https://github.com/francemazzi/worldsim/issues/29), RM-062, RM-063, [ADR 009](./009-reproducible-runs.md)
+- **Related**: [issue 29](https://github.com/francemazzi/worldsim/issues/29), RM-062, RM-063, RM-085, [ADR 009](./009-reproducible-runs.md)
 
 ## Context
 
@@ -27,6 +27,8 @@ A tick has no declared length. Different parts of the code assume different ones
 
 
 Option 2 in 1.x and option 3 in 2.0. Values of the world use simulated time: hourly limits, needs, sleep, how long messages wait, how old a memory is. Telemetry, timeouts and the limits of the model provider keep real time.
+
+**Note, 2026-12-30** ([D-025](../DECISIONS.md)): option 3 does not ship in 2.0. The new names come in a 2.x version (RM-085), beside the old ones, which keep working, so no scenario breaks.
 
 ## Consequences
 
