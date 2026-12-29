@@ -1,6 +1,6 @@
 {
   "name": "worldsim",
-  "version": "2.0.0-alpha.0",
+  "version": "2.0.0",
   "description": "Simulate a company, a community or a team of AI agents, change one thing and see how the group reacts. Multi-agent simulation engine for TypeScript",
   "engines": {
     "node": ">=22"

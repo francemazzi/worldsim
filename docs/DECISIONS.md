@@ -24,7 +24,7 @@ The one place to look up what is decided, what is proposed and what is still ope
 | [014](./adr/014-memory-and-beliefs.md) | Agent memory and beliefs | **Accepted** | RM-031 |
 | [015](./adr/015-quality-gates-and-releases.md) | Quality gates and releases | **Accepted** | RM-002, RM-017 |
 | [016](./adr/016-trust-boundaries.md) | Trust boundaries | **Accepted** | RM-003 |
-| [017](./adr/017-simulated-clock.md) | How long a tick lasts | **Accepted** | RM-063 |
+| [017](./adr/017-simulated-clock.md) | How long a tick lasts | **Accepted** | RM-063, RM-085 |
 | [018](./adr/018-short-api.md) | A short API for running and comparing worlds | **Accepted** | RM-068 |
 | [019](./adr/019-resuming-connected-worlds.md) | Resuming connected worlds together | **Accepted** | RM-069 |
 | [020](./adr/020-hybrid-populations.md) | Populations that mix models and rules | **Accepted** | RM-070 |
@@ -61,6 +61,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-022 | 2026-12-29 | Studio is in English only, with the text that it writes about a run: the reasons of the archetypes and the narrative. Agents keep the language of their prompts, which ADR 012 decides (was OQ-011) | Maintainer |
 | D-023 | 2026-12-29 | The coding agent, not a person, judges the sample of sentences in the rumour study, and the study says so. Issue 62 had asked for a human review | Maintainer, [issue 62](https://github.com/francemazzi/worldsim/issues/62) |
 | D-024 | 2026-12-29 | From 2.0 the engine refuses a database store without a scope, and does not give it the scope of its world: data saved before would disappear without an error, and other readers of the same store would look in another place (was OQ-008) | Maintainer |
+| D-025 | 2026-12-30 | Rates per hour for needs (`changePerHour`) and sleep hours as times of day come in a 2.x version, as new names beside the old ones, which keep working. ADR 017 had them in 2.0 in place of the old names. Version 2.0.0 keeps `decayPerTick`, `regenPerTick` and `sleepCycle` | Maintainer, [ADR 017](./adr/017-simulated-clock.md) |
 
 ## Open questions
 

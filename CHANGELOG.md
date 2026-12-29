@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
-This is the work towards 2.0, which changes default behaviour. Read
-[upgrading to 2.0](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md#from-19-to-20).
+## [2.0.0] - 2026-12-30
+
+A run can be repeated, resumed, branched and compared, because the speed of the model no longer changes the
+outcome. Some defaults change, so existing worlds can behave in another way or need a small edit: read
+[upgrading to 2.0](https://github.com/francemazzi/worldsim/blob/main/docs/guide/upgrading.md#from-19-to-20)
+first. Breaking changes come first under "Changed".
 
 ### Added
 
@@ -22,6 +26,12 @@ This is the work towards 2.0, which changes default behaviour. Read
   several runs side by side with `--at-once`, goes on from the runs already in its folder, and says in how many
   runs the first person told the news. A model checked the meaning of 14 sentences, and the counts did not change
   ([#62](https://github.com/francemazzi/worldsim/issues/62)).
+- An emergence study with two local models of different vendors, in all six balanced ways to give them to four
+  roles, with repetitions and runs without the shock. Living with the other model made no visible difference.
+  `evaluation/emergence` runs it again with your models. See
+  [The emergence study](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-emergence-study)
+  ([#64](https://github.com/francemazzi/worldsim/issues/64),
+  [#10](https://github.com/francemazzi/worldsim/issues/10)).
 - Populations that mix models and rules. With `AgentConfig.policy` a function decides in place of the model, and
   the agent perceives and acts under the same rules as the others. `AgentConfig.promotion` gives an agent a
   stronger model for some ticks, within the limits of `WorldConfig.promotions`. See
@@ -90,11 +100,6 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Changed
 
-- The README, the home page of the docs and the package description present WorldSim as a simulator of groups:
-  a company, a public policy, a team of AI agents or a team of people. The village is one of the examples.
-  The code example is a support team with a tool.
-- `npx worldsim demo` runs an office, in English, where the launch date changes. The Italian village is now
-  `npx worldsim demo village`. Both also run with `--offline`.
 - **Breaking:** in a world with a control agent, actions that it blocks no longer take effect, and neither do
   actions without a usable verdict. Set `governance: { mode: "observe" }` to only record verdicts, as before. See
   [Governance: watch or decide](https://github.com/francemazzi/worldsim/blob/main/docs/guide/creating-scenarios.md#governance-watch-or-decide).
@@ -105,6 +110,26 @@ This is the work towards 2.0, which changes default behaviour. Read
 - **Breaking:** prompts, tools and tool results are in English. They were in Italian in every world. Set
   `locale: "it"` to keep them. The fields of the results of the built-in tools are in English too, and so are
   the options of `observe_environment`.
+- **Breaking:** `pdf-parse` is an optional peer dependency. Worlds with rules in PDF files need
+  `npm install pdf-parse`, and the error says so. A first installation takes about 100 MB instead of 186
+  ([#69](https://github.com/francemazzi/worldsim/issues/69)).
+- **Breaking:** what agents say and do during a tick is noticed in the next one, in every mode, and each
+  message is read once. Agents think at the same time and act one at a time, in an order drawn from
+  `WorldConfig.seed` or set by `AgentConfig.priority`. The speed of the model and
+  `maxConcurrentAgents` no longer change the outcome
+  ([#48](https://github.com/francemazzi/worldsim/issues/48)).
+- **Breaking:** the chances of the life skills are drawn from `WorldConfig.seed`, and IDs come from tick,
+  agent and count instead of the clock, so that a run can be repeated. Give each repetition of an
+  experiment its own seed. Plugins can use the new `worldRandom()` and `worldNow()`
+  ([#55](https://github.com/francemazzi/worldsim/issues/55)).
+- **Breaking:** the journal has format 2. Journals of 1.9 are read with 1.9.
+- **Breaking:** `getMessages()` of `MessageBus` returns what the agent has not read, not everything published in
+  that tick. Its option `onPrivateMessageExpired` is called `onMessageExpired`.
+- The README, the home page of the docs and the package description present WorldSim as a simulator of groups:
+  a company, a public policy, a team of AI agents or a team of people. The village is one of the examples.
+  The code example is a support team with a tool.
+- `npx worldsim demo` runs an office, in English, where the launch date changes. The Italian village is now
+  `npx worldsim demo village`. Both also run with `--offline`.
 - Events in Studio read as sentences with the names of the agents. An agent, and the reasons of an action, open
   beside the page instead of in place of it. Addresses from before still work.
 - The mood heatmap of Studio colours how pleasant a mood is, with the values that the report uses, and writes
@@ -113,22 +138,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 - Studio is in English only. The report page had Italian sections, titles and messages. The `rationale` of an
   archetype, also in the JSON report and in the CSV, and what `generateNarrative()` writes are in English too,
   with the quotes of the agents as they said them.
-- **Breaking:** `pdf-parse` is an optional peer dependency. Worlds with rules in PDF files need
-  `npm install pdf-parse`, and the error says so. A first installation takes 102 MB instead of 186
-  ([#69](https://github.com/francemazzi/worldsim/issues/69)).
 - Messages to other worlds leave at the end of the tick. A tick that fails sends none
   ([#70](https://github.com/francemazzi/worldsim/issues/70)).
-- **Breaking:** what agents say and do during a tick is noticed in the next one, in every mode, and each
-  message is read once. Agents think at the same time and act one at a time, in an order drawn from
-  `WorldConfig.seed` or set by `AgentConfig.priority`. The speed of the model and
-  `maxConcurrentAgents` no longer change the outcome
-  ([#48](https://github.com/francemazzi/worldsim/issues/48)).
 - Messages wait for an agent that is paused. `messageRouting.speechTtlTicks` and `maxUnread` limit them.
-- **Breaking:** the chances of the life skills are drawn from `WorldConfig.seed`, and IDs come from tick,
-  agent and count instead of the clock, so that a run can be repeated. Give each repetition of an
-  experiment its own seed. Plugins can use the new `worldRandom()` and `worldNow()`
-  ([#55](https://github.com/francemazzi/worldsim/issues/55)).
-- **Breaking:** the journal has format 2. Journals of 1.9 are read with 1.9.
 - In `enforce` mode `validate` is asked again before the action takes effect when others acted in the
   meantime, so two agents cannot both be allowed to take the last unit.
 
@@ -152,6 +164,7 @@ This is the work towards 2.0, which changes default behaviour. Read
   one that the guide says.
 - An answer that came late could show the report of a run under the name of another one in Studio.
 - The page of an agent in Studio showed the agent that was open before until the new one had loaded.
+- The dashboard of Studio could count 0 agents during a whole run, when it opened while the world was starting.
 - When one of several runs of the same world ended, Studio showed the one on screen as ended too.
 - In the report of Studio, the mood heatmap showed each mood under the tick before its own, without tick 0,
   and cut off the end of long runs. The energy chart had the same shift. Both now show every tick under its
