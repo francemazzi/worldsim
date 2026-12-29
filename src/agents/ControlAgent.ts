@@ -133,7 +133,8 @@ export class ControlAgent extends BaseAgent {
    * Evaluates actions against hard rules. The result has one entry per action,
    * in the same order. It is empty if the agent does not work in this tick.
    * @param samplingRate - Fraction of non-safe actions to evaluate (0.0-1.0). Default 1.0.
-   *   The others are reported as `not_evaluated`. Useful at scale to reduce LLM calls.
+   *   The others are reported as `not_evaluated`. Saves tokens, and requests only above
+   *   `EVAL_CHUNK_SIZE` actions.
    */
   async evaluateActions(
     actions: AgentAction[],

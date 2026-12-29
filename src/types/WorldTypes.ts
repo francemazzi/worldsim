@@ -129,7 +129,8 @@ export interface WorldConfig {
   /**
    * Fraction of non-safe actions evaluated by ControlAgent per tick (0.0-1.0).
    * The others are logged with the verdict `not_evaluated`. Default: 1.0 (evaluate all).
-   * Set to 0.1-0.3 at scale to reduce ControlAgent LLM calls by 70-90%.
+   * A lower rate saves tokens. It saves requests only when a tick has more than 20 actions to
+   * evaluate, because each request reads up to 20. Violations among the others are not seen.
    * Ignored in `enforce` mode, where every action needs a verdict.
    */
   controlSamplingRate?: number | undefined;
