@@ -32,7 +32,8 @@ export function registerGraphApi(router: StudioRouter, withRun: WithRun): void {
     for (const agentId of agentIds) {
       const rels = await store.getRelationships({ agentId });
       for (const rel of rels) {
-        const key = [rel.from, rel.to, rel.type].sort().join("|");
+        // Both of its agents have it. What the other one feels is a relationship of its own.
+        const key = JSON.stringify([rel.from, rel.to, rel.type]);
         if (!seen.has(key)) {
           seen.add(key);
           relationships.push({

@@ -506,66 +506,294 @@ describe("the page of Studio", () => {
     });
   });
 
-  describe("the charts of the report", () => {
+  describe("the charts", () => {
     const WIDTH = 1000;
     const HEIGHT = 280;
-    /** What the charts draw on their canvases, in the order of the page: moods, energy, actions. */
-    async function report(totalTicks: number, moods: Record<number, string>) {
-      const studio = await open();
-      const { window } = page;
-      const charts: { texts: any[]; cells: any[]; outlines: any[]; points: any[] }[] = [];
-      window.Element.prototype.getBoundingClientRect = () => ({ width: WIDTH, height: HEIGHT });
-      window.HTMLCanvasElement.prototype.getContext = () => {
-        const chart = { texts: [] as any[], cells: [] as any[], outlines: [] as any[], points: [] as any[] };
-        charts.push(chart);
-        let path: any[] = [];
-        return {
-          beginPath() { path = []; },
-          moveTo(x: number, y: number) { path.push({ x, y }); },
-          lineTo(x: number, y: number) { path.push({ x, y }); },
-          stroke() { if (this.lineWidth === 1.5) chart.points.push(...path); },
-          fillText(text: string, x: number, y: number) { chart.texts.push({ text, x, y }); },
-          fillRect(x: number, y: number, w: number, h: number) { chart.cells.push({ x, y, w, h, color: this.fillStyle }); },
-          strokeRect(x: number, y: number, w: number, h: number) { chart.outlines.push({ x, y, w, h }); },
-          measureText: () => ({ width: 10 }),
-        } as any;
+    const TEN = Array.from({ length: 10 }, (_, i) => ({ id: `a${i}`, name: `Agent ${i}` }));
+    /** Every chart has something to draw. Of the agents, each has its own energy: 90, 80, ... */
+    function fullReport(agents = TEN, totalTicks = 4) {
+      const one = reportOf(totalTicks, { 0: "calm", 2: "angry" });
+      return {
+        ...one,
+        agents: agents.map(({ id, name }, i) => ({
+          ...one.agents[0]!, agentId: id, name, actions: { speak: 2, observe: 1, tool_call: 1 }, totalActions: 4,
+          energyTrajectory: Array.from({ length: totalTicks + 1 }, (_, tick) => ({ tick, energy: 90 - (i % 10) * 10 })),
+        })),
+        network: { centrality: [], density: [{ tick: 0, value: 0.1 }, { tick: 4, value: 0.4 }], reciprocity: 0, communities: [], homophily: [], relationshipChanges: [], sociogramFinal: { edges: [] } },
+        dialogue: { conversationStats: { total: 1, avgTurns: 1 }, voiceGini: 0, responseRate: [], avgMessageChars: [], voiceByAgent: [{ agentId: "a0", speaks: 4 }, { agentId: "a1", speaks: 1 }], speakMatrix: [{ from: "a0", to: "*", count: 12 }, { from: "a1", to: "a0", count: 1 }] },
+        archetypes: { perAgent: [{ agentId: "a0", archetype: "skeptic", score: 1, rationale: "", subScores: { compliant: 0, skeptic: 1, resistant: 0, apathetic: 0 } }], moodVarianceByTick: [{ tick: 1, variance: 0.25 }], emotionalContagion: [{ tick: 0, correlationNeighbors: 0.5 }, { tick: 1, correlationNeighbors: -0.5 }] },
       };
-      serveReport(reportOf(totalTicks, moods));
-      await studio.go("report");
-      const [mood, energy] = charts.slice(-3) as [typeof charts[0], typeof charts[0]];
-      const under = (cells: any[], tick: number) => {
-        const { x } = mood.texts.find((label) => label.text === `T${tick}`);
-        return cells.filter((cell) => cell.x <= x && x <= cell.x + cell.w);
-      };
-      return { mood, energy, under };
     }
 
-    it("draws the mood of each tick, from tick 0, under its own label", async () => {
-      const { mood, under } = await report(3, { 0: "happy", 1: "angry", 2: "curious", 3: "Neutral" });
-      expect([0, 1, 2, 3].map((tick) => under(mood.cells, tick).map((cell) => cell.color)))
-        .toEqual([["#3fb950"], ["#f85149"], ["#bc8cff"], ["#8b949e"]]);
-      expect(mood.cells).toHaveLength(4);
+    /** Studio with canvases that remember what is drawn on them. A letter is 6 px wide. */
+    async function charts(report: unknown, { density = 1 } = {}) {
+      const studio = await open();
+      const { window } = page;
+      window.devicePixelRatio = density;
+      window.Element.prototype.getBoundingClientRect = () => ({ width: WIDTH, height: HEIGHT, left: 0, top: 0 });
+      window.HTMLCanvasElement.prototype.getContext = function () {
+        const drawn = { texts: [] as any[], cells: [] as any[], outlines: [] as any[], lines: [] as any[], scale: [] as number[] };
+        this.drawn = drawn;
+        let path: any[] = [];
+        const known: Record<string, unknown> = {
+          beginPath: () => { path = []; },
+          moveTo: (x: number, y: number) => { path.push({ x, y }); },
+          lineTo: (x: number, y: number) => { path.push({ x, y }); },
+          stroke: () => { drawn.lines.push({ points: path, color: known["strokeStyle"], width: known["lineWidth"] }); },
+          fillText: (text: string, x: number, y: number) => { drawn.texts.push({ text, x, y, color: known["fillStyle"] }); },
+          fillRect: (x: number, y: number, w: number, h: number) => { drawn.cells.push({ x, y, w, h, color: known["fillStyle"] }); },
+          strokeRect: (x: number, y: number, w: number, h: number) => { drawn.outlines.push({ x, y, w, h }); },
+          clearRect: () => { drawn.texts.length = drawn.cells.length = drawn.lines.length = 0; },
+          measureText: (text: string) => ({ width: text.length * 6 }),
+          scale: (x: number, y: number) => { drawn.scale.push(x, y); },
+        };
+        return new Proxy(known, { get: (all, name: string) => all[name] ?? (() => {}) });
+      };
+      serveReport(report);
+      await studio.go("report");
+      const { document } = studio;
+      const canvas = (id: string) => document.querySelector(`#${id} canvas`);
+      return {
+        ...studio, canvas,
+        section: (name: string) => studio.click(`[data-report-subtab=${name}]`),
+        drawn: (id: string) => canvas(id).drawn,
+        /** What it says about a place of a chart. */
+        at: (id: string, x: number, y: number, type = "pointermove"): string[] | null => {
+          canvas(id).dispatchEvent(new window.MouseEvent(type, { clientX: x, clientY: y, bubbles: true }));
+          const tip = document.getElementById("tip");
+          return tip && [...tip.children].map((line: any) => line.textContent);
+        },
+        values: async (id: string) => {
+          const button = document.querySelector(`[data-values=${id}]`);
+          if (button.getAttribute("aria-expanded") === "false") await studio.click(`[data-values=${id}]`);
+          const table = document.querySelector(`[data-values=${id}] ~ .values-table table`);
+          return [...table.rows].map((row: any) => [...row.cells].map((cell: any) => cell.textContent));
+        },
+      };
+    }
+
+    /** The mood chart and what is drawn under the label of a tick. */
+    async function moods(totalTicks: number, words: Record<number, string>) {
+      const studio = await charts(reportOf(totalTicks, words));
+      const mood = studio.drawn("mood-heatmap");
+      const under = (cells: any[], tick: number) => {
+        const { x } = mood.texts.find((label: any) => label.text === `T${tick}`);
+        return cells.filter((cell) => cell.x <= x && x <= cell.x + cell.w);
+      };
+      return { ...studio, mood, under };
+    }
+    const colorIn = (html: string, name: string) => new RegExp(`background:(#\\w+)"></span>${name}<`).exec(html)?.[1];
+
+    it("draws the mood of each tick, from tick 0, under its own label and in the colour of the legend", async () => {
+      const { mood, under, document } = await moods(4, { 0: "happy", 1: "angry", 2: "curious", 3: "Hopeful", 4: "worried" });
+      const legend = document.querySelector("#page .legend").innerHTML;
+      const names = ["Very pleasant", "Very unpleasant", "Neutral", "Pleasant", "Unpleasant"];
+      expect([0, 1, 2, 3, 4].map((tick) => under(mood.cells, tick).map((cell) => cell.color))).toEqual(names.map((name) => [colorIn(legend, name)]));
+      expect(new Set(mood.cells.map((cell: any) => cell.color)).size).toBe(5);
+      expect(mood.texts.map((label: any) => label.text)).toEqual(expect.arrayContaining(["happy", "angry", "curious", "Hopeful", "worried"]));
     });
 
     it("does not draw a missing or an unknown mood as a neutral one", async () => {
-      const { mood, under } = await report(3, { 0: "neutro", 2: "sospettoso", 3: "arrabbiata" });
-      expect([0, 1, 2, 3].map((tick) => under(mood.cells, tick).map((cell) => cell.color)))
-        .toEqual([["#8b949e"], [], [], ["#f85149"]]);
+      const { mood, under, at } = await moods(3, { 0: "neutro", 2: "sospettoso", 3: "arrabbiata" });
+      expect([0, 1, 2, 3].map((tick) => under(mood.cells, tick).length)).toEqual([1, 0, 0, 1]);
       expect([0, 1, 2, 3].map((tick) => under(mood.outlines, tick).length)).toEqual([0, 0, 1, 0]);
+      const x = (tick: number) => mood.texts.find((label: any) => label.text === `T${tick}`).x;
+      expect(at("mood-heatmap", x(1), 40)).toEqual(["Anna, tick 1", "No mood recorded"]);
+      expect(at("mood-heatmap", x(2), 40)).toEqual(["Anna, tick 2", "sospettoso"]);
     });
 
     it("keeps every tick of a long run inside the mood chart", async () => {
-      const { mood } = await report(600, Object.fromEntries(Array.from({ length: 601 }, (_, tick) => [tick, "calm"])));
+      const { mood } = await moods(600, Object.fromEntries(Array.from({ length: 601 }, (_, tick) => [tick, "calm"])));
       expect(mood.cells).toHaveLength(601);
-      expect(mood.cells.every(({ x, w }) => w > 0 && x + w <= WIDTH)).toBe(true);
+      expect(mood.cells.every(({ x, w }: any) => w > 0 && x + w <= WIDTH)).toBe(true);
     });
 
     it("draws the energy of each tick, from tick 0, above its own label", async () => {
-      const { energy } = await report(4, {});
-      const at = (text: string) => energy.texts.find((label) => label.text === text);
-      expect(energy.points.map(({ x }) => x)).toEqual(["T0", "T1", "T2", "T3", "T4"].map((text) => at(text).x));
+      const studio = await charts(reportOf(4, {}));
+      const { texts, lines } = studio.drawn("energy-chart");
+      const at = (text: string) => texts.find((label: any) => label.text === text);
+      const { points } = lines.find((one: any) => one.points.length === 5);
+      expect(points.map(({ x }: any) => x)).toEqual(["T0", "T1", "T2", "T3", "T4"].map((text) => at(text).x));
       // The labels of the scale are written 3 px below their line.
-      expect(energy.points.map(({ y }) => y)).toEqual(["100", "75", "50", "25", "0"].map((text) => at(text).y - 3));
+      expect(points.map(({ y }: any) => y)).toEqual(["100", "75", "50", "25", "0"].map((text) => at(text).y - 3));
+    });
+
+    it("all have a legend, and say their values under the pointer and in a table", async () => {
+      const studio = await charts(fullReport());
+      const { document } = studio;
+      const found: Record<string, unknown> = {};
+      const read = async (chart: string, id: string, x: number, y: number) => {
+        const card = document.getElementById(chart).closest(".card");
+        expect(card.querySelector(".legend").textContent.trim(), chart).not.toBe("");
+        const rows = await studio.values(id);
+        found[id] = { at: studio.at(chart, x, y), head: rows[0], first: rows[1], rows: rows.length - 1 };
+      };
+      await read("mood-heatmap", "mood", 130, 60);
+      await read("energy-chart", "energy", 52, 20);
+      await read("action-bars", "actions", 130, 15);
+      await studio.section("network");
+      await read("density-chart", "density", 950, 100);
+      await studio.section("dialogue");
+      await read("voice-chart", "voice", 150, 15);
+      await read("speak-heatmap", "speakers", 140, 90);
+      await studio.section("archetypes");
+      await read("moodVariance-chart", "moodVariance", 500, 100);
+      await read("contagion-chart", "contagion", 60, 100);
+      const names = TEN.map(({ name }) => name);
+      expect(found).toEqual({
+        mood: { at: ["Agent 1, tick 0", "calm"], head: ["Tick", ...names], first: ["T0", ...names.map(() => "calm")], rows: 5 },
+        energy: { at: ["Tick 0", "Agent 0: 90"], head: ["Tick", ...names], first: ["T0", "90", "80", "70", "60", "50", "40", "30", "20", "10", "0"], rows: 5 },
+        actions: {
+          at: ["Agent 0: 4 actions", "speak: 2", "observe: 1", "interact: 0", "tool call: 1", "finish: 0"],
+          head: ["Agent", "speak", "observe", "interact", "tool call", "finish", "total"], first: ["Agent 0", "2", "1", "0", "1", "0", "4"], rows: 10,
+        },
+        density: { at: ["Tick 4", "Density: 40.0%"], head: ["Tick", "Density"], first: ["T0", "10.0%"], rows: 2 },
+        voice: { at: ["a0", "4 messages"], head: ["Agent", "Messages"], first: ["a0", "4"], rows: 2 },
+        speakers: { at: ["a0 to everyone", "12 messages"], head: ["From", "To", "Messages"], first: ["a0", "everyone", "12"], rows: 2 },
+        moodVariance: { at: ["Tick 1", "Variance: 0.25"], head: ["Tick", "Variance"], first: ["T1", "0.25"], rows: 1 },
+        contagion: { at: ["Tick 0", "Correlation r: 0.50"], head: ["Tick", "Correlation r"], first: ["T0", "0.50"], rows: 2 },
+      });
+    });
+
+    it("say nothing any more once the pointer leaves, Escape is pressed or the page changes", async () => {
+      const studio = await charts(fullReport());
+      const { document } = studio;
+      const shown = () => studio.at("mood-heatmap", 130, 60) !== null && document.querySelectorAll(".chart-mark").length === 1;
+      const gone = () => !document.getElementById("tip") && !document.querySelector(".chart-mark");
+      expect(shown()).toBe(true);
+      studio.at("mood-heatmap", 0, 0, "pointerleave");
+      expect(gone()).toBe(true);
+      expect(shown()).toBe(true);
+      document.body.dispatchEvent(new page.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(gone()).toBe(true);
+      expect(shown()).toBe(true);
+      await studio.go("agents");
+      expect(gone()).toBe(true);
+    });
+
+    it("follow up to three of many agents, each always in the same colour", async () => {
+      const studio = await charts(fullReport());
+      const lines = () => studio.drawn("energy-chart").lines.filter((one: any) => one.points.length === 5);
+      const thick = () => Object.fromEntries(lines().filter((one: any) => one.width > 2).map((one: any) => [Math.round(one.points[0].y), one.color]));
+      const follow = (i: number) => studio.click(`[data-follow=a${i}]`);
+      const followed = () => [...studio.document.querySelectorAll("[data-follow][aria-pressed=true]")].map((el: any) => el.textContent.trim());
+      expect(lines()).toHaveLength(10);
+      expect(new Set(lines().map((one: any) => one.color)).size).toBe(1);
+
+      await follow(3);
+      const [[y, color]] = Object.entries(thick()) as [[string, string]];
+      expect(followed()).toEqual(["Agent 3"]);
+      expect(lines().at(-1).color).toBe(color);
+      expect(new Set(lines().map((one: any) => one.color)).size).toBe(2);
+      expect(studio.drawn("energy-chart").texts.map((label: any) => label.text)).toContain("Agent 3");
+      expect(studio.at("energy-chart", 52, 20)).toEqual(["Tick 0", "Agent 0: 90", "Agent 3: 60"]);
+
+      await follow(5);
+      await follow(7);
+      expect(thick()[y]).toBe(color);
+      expect(new Set(Object.values(thick())).size).toBe(3);
+      const before = thick();
+      await follow(3);
+      await follow(9);
+      expect(followed()).toEqual(["Agent 5", "Agent 7", "Agent 9"]);
+      expect(thick()).toMatchObject(Object.fromEntries(Object.entries(before).filter(([at]) => at !== y)));
+      await follow(1);
+      expect(followed()).toEqual(["Agent 1", "Agent 7", "Agent 9"]);
+      expect(new Set(Object.values(thick())).size).toBe(3);
+    });
+
+    it("give a few agents a colour each, without a choice", async () => {
+      const studio = await charts(fullReport(TEN.slice(0, 3)));
+      expect(studio.document.querySelector("[data-follow]")).toBeNull();
+      const colors = studio.drawn("energy-chart").lines.filter((one: any) => one.points.length === 5).map((one: any) => one.color);
+      expect(new Set(colors).size).toBe(3);
+      expect(["Agent 0", "Agent 1", "Agent 2"].map((name) => colorIn(studio.document.getElementById("page").innerHTML, name))).toEqual(colors);
+    });
+
+    it("keep a table open, and bounded with many agents and ticks", async () => {
+      const agents = Array.from({ length: 1000 }, (_, i) => ({ id: `a${i}`, name: `Agent ${i}` }));
+      const studio = await charts(fullReport(agents, 500));
+      const rows = await studio.values("mood");
+      expect([rows.length, rows[0]!.length]).toEqual([101, 11]);
+      await studio.click('[data-list="moodAgents"]', "Next");
+      expect((await studio.values("mood"))[0]![1]).toBe("Agent 10");
+      await studio.click('[data-list="moodValues"]', "Next");
+      expect((await studio.values("mood"))[1]![0]).toBe("T100");
+      expect(studio.nodes()).toBeLessThan(5000);
+      await studio.click("[data-values=mood]");
+      expect(studio.document.querySelector(".values-table")).toBeNull();
+    });
+
+    it.each([1, 2, 3])("have as many dots as the screen: %d for each pixel", async (density) => {
+      const studio = await charts(fullReport(), { density });
+      const canvas = studio.canvas("energy-chart");
+      expect([canvas.width, canvas.height, canvas.style.width, canvas.style.height]).toEqual([WIDTH * density, HEIGHT * density, "1000px", "280px"]);
+      expect(canvas.drawn.scale).toEqual([density, density]);
+    });
+
+    describe("of relationships", () => {
+      const clash = (a: any, b: any) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      async function graph(relationships: unknown[]) {
+        const studio = await charts(fullReport());
+        const answer = page.window.fetch;
+        const nodes = TEN.map((n) => ({ ...n, role: n.id === "a9" ? "control" : "person", status: "running" }));
+        page.window.fetch = async (url: string) =>
+          url.startsWith("/api/graph") ? { status: 200, ok: true, json: async () => ({ nodes, relationships }) } : answer(url);
+        // It comes to rest at once.
+        page.window.requestAnimationFrame = (run: () => void) => setTimeout(run, 0);
+        await studio.go("graph");
+        await vi.waitFor(() => expect(studio.drawn("graph-canvas").texts.length).toBeGreaterThan(TEN.length), 5000);
+        const placeOf = (name: string) => {
+          const label = studio.drawn("graph-canvas").texts.find(({ text }: any) => text === name);
+          return [label.x, label.y - 32] as const;
+        };
+        /** The names of the relationships, each with the ground that it is written on. */
+        const names = () => {
+          const { texts, cells } = studio.drawn("graph-canvas");
+          return texts.filter(({ text }: any) => !text.startsWith("Agent")).map((label: any) => ({
+            ...label, ...cells.find((cell: any) => cell.x < label.x && label.x < cell.x + cell.w && cell.y < label.y && label.y < cell.y + cell.h),
+          }));
+        };
+        return { ...studio, placeOf, names };
+      }
+      const everyone = TEN.flatMap((a) => TEN.filter((b) => b !== a).map((b) => ({ from: a.id, to: b.id, type: "friend", strength: 0.5 })));
+
+      it("write no name over another one or over an agent", async () => {
+        const studio = await graph(everyone);
+        const names = studio.names();
+        expect(names.length).toBeGreaterThan(3);
+        names.forEach((a: any, i: number) => {
+          expect(a.w).toBeGreaterThan(a.text.length * 6);
+          for (const b of names.slice(i + 1)) expect(clash(a, b), `${a.text}, ${b.text}`).toBe(false);
+          for (const { name } of TEN) {
+            const [x, y] = studio.placeOf(name);
+            expect(clash(a, { x: x - 18, y: y - 18, w: 36, h: 36 }), `${a.text}, ${name}`).toBe(false);
+          }
+        });
+      });
+
+      it("draw one line for two agents, and say what each feels", async () => {
+        const studio = await graph([
+          { from: "a0", to: "a1", type: "trusts", strength: 0.9 },
+          { from: "a1", to: "a0", type: "fears", strength: 0.2 },
+          { from: "a2", to: "a3", type: "knows", strength: 0.5 },
+        ]);
+        expect(studio.drawn("graph-canvas").lines.filter((one: any) => one.points.length === 2)).toHaveLength(2);
+        expect(studio.names().map(({ text }: any) => text).sort()).toEqual(["knows", "trusts, fears"]);
+        expect(studio.document.querySelector("#page .legend").textContent).toContain("control agent");
+        const says = ["Agent 0 to Agent 1: trusts, 0.90", "Agent 1 to Agent 0: fears, 0.20"];
+        const [[ax, ay], [bx, by]] = [studio.placeOf("Agent 0"), studio.placeOf("Agent 1")];
+        expect(studio.at("graph-canvas", (ax + bx) / 2, (ay + by) / 2)).toEqual(["Agent 0 and Agent 1", ...says]);
+        expect(studio.at("graph-canvas", ax, ay)).toEqual(["Agent 0, running", ...says]);
+        // Only what is about it has a name.
+        expect(studio.names().map(({ text }: any) => text)).toEqual(["trusts, fears"]);
+        studio.at("graph-canvas", 0, 0, "pointerleave");
+        expect(studio.names()).toHaveLength(2);
+        expect(await studio.values("graph")).toEqual([
+          ["From", "To", "Relationship", "Strength"],
+          ["Agent 0", "Agent 1", "trusts", "0.90"], ["Agent 1", "Agent 0", "fears", "0.20"], ["Agent 2", "Agent 3", "knows", "0.50"],
+        ]);
+      });
     });
   });
 });

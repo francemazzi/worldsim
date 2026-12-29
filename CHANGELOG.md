@@ -73,9 +73,16 @@ This is the work towards 2.0, which changes default behaviour. Read
   shows any run, also when a later one has the same world. `request:snapshot` and
   `/api/worlds/:worldId/report/live` accept a `runId`. See
   [Addresses](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#addresses).
+- Each chart of Studio has a legend, says its values under the pointer and shows them as a table with
+  **Show values**. In the energy chart you choose up to three agents to follow, and the others stay in grey.
+  Pointing at an agent of the relationship graph leaves only its own relationships in view. See
+  [Reading the charts](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#reading-the-charts).
 
 ### Changed
 
+- The mood heatmap of Studio colours how pleasant a mood is, with the values that the report uses, and writes
+  the mood where there is room. Before, several moods had the same colour or two similar ones. The colours of
+  every chart can be told apart with the common kinds of colour blindness.
 - Studio is in English only. The report page had Italian sections, titles and messages. The `rationale` of an
   archetype, also in the JSON report and in the CSV, and what `generateNarrative()` writes are in English too,
   with the quotes of the agents as they said them.
@@ -116,6 +123,10 @@ This is the work towards 2.0, which changes default behaviour. Read
   and cut off the end of long runs. The energy chart had the same shift. Both now show every tick under its
   own label. A mood that was not recorded is left empty, and one without a colour of its own is only
   outlined: both used to look neutral.
+- `/api/graph` left out one of two relationships of the same type between the same agents, such as how much
+  Bruno trusts Anna when Anna trusts Bruno. It now returns both.
+- In the relationship graph of Studio, the names of the relationships were written over each other and over the
+  agents. Text in the charts was blurred on high-density screens.
 
 ## [1.9.1] - 2026-12-28
 

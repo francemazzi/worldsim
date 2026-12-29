@@ -51,6 +51,9 @@
     narrativeLoading: false,
     reportSubTab: "overview",
     reportRunId: null,
+    /** The charts with their values open, and the agents that the energy chart follows, each with its colour. */
+    openValues: [],
+    followed: [],
     tuningAgents: [],
     // Filters
     eventTypeFilter: "",
@@ -179,21 +182,21 @@
   /** Events kept while the newest ones are on screen. */
   const MAX_EVENTS = 1000;
 
-  function pageOf(list, items) {
+  function pageOf(list, items, size = PAGE_ROWS) {
     const first = state.firstRow[list] || 0;
-    return items.slice(first, first + PAGE_ROWS);
+    return items.slice(first, first + size);
   }
 
-  function renderPager(list, total, more = false) {
-    if (total <= PAGE_ROWS && !more) return "";
+  function renderPager(list, total, more = false, { size = PAGE_ROWS, unit = "" } = {}) {
+    if (total <= size && !more) return "";
     const first = state.firstRow[list] || 0;
-    const last = Math.min(first + PAGE_ROWS, total);
+    const last = Math.min(first + size, total);
     const what = list.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
     return `
       <div class="pager">
-        <button class="btn btn-sm" id="${list}-previous" aria-label="Previous ${what}" data-list="${list}" data-first="${Math.max(0, first - PAGE_ROWS)}" ${first === 0 ? "disabled" : ""}>Previous</button>
-        <span>${first + 1}–${last} of ${total}${more ? "+" : ""}</span>
-        <button class="btn btn-sm" id="${list}-next" aria-label="Next ${what}" data-list="${list}" data-first="${first + PAGE_ROWS}" ${last >= total && !more ? "disabled" : ""}>Next</button>
+        <button class="btn btn-sm" id="${list}-previous" aria-label="Previous ${what}" data-list="${list}" data-first="${Math.max(0, first - size)}" ${first === 0 ? "disabled" : ""}>Previous</button>
+        <span>${unit}${first + 1}–${last} of ${total}${more ? "+" : ""}</span>
+        <button class="btn btn-sm" id="${list}-next" aria-label="Next ${what}" data-list="${list}" data-first="${first + size}" ${last >= total && !more ? "disabled" : ""}>Next</button>
       </div>
     `;
   }
@@ -357,6 +360,7 @@
     state.graph = null;
     state.report = null;
     state.narrative = null;
+    state.followed = [];
     agentDetail = null;
     requestSnapshot();
   }
@@ -514,23 +518,85 @@
     render({ redraw: true });
   }
 
+  /** All the relationships between the same two agents are one line of the graph, whatever their directions. */
+  function linesOfGraph({ nodes, relationships }) {
+    const known = new Set(nodes.map((n) => n.id));
+    const lines = new Map();
+    for (const relationship of relationships) {
+      const { from, to } = relationship;
+      if (!known.has(from) || !known.has(to) || from === to) continue;
+      const key = JSON.stringify([from, to].sort());
+      if (!lines.has(key)) lines.set(key, { ends: [from, to], relationships: [] });
+      lines.get(key).relationships.push(relationship);
+    }
+    return [...lines.values()].map((one) => ({
+      ...one,
+      strength: Math.max(...one.relationships.map(strengthOf)),
+      name: [...new Set(one.relationships.map((r) => r.type))].join(", "),
+    })).sort((a, b) => b.strength - a.strength);
+  }
+  const strengthOf = (relationship) => relationship.strength ?? 0.5;
+
+  const STATUS_COLORS = { running: "#3fb950", paused: "#d29922", stopped: "#f85149" };
+  /** A shape for each status, so that the colour is not all there is. */
+  function drawStatus(ctx, status, x, y) {
+    ctx.fillStyle = STATUS_COLORS[status] ?? INK.muted;
+    ctx.beginPath();
+    if (status === "running") {
+      ctx.moveTo(x - 4, y - 5);
+      ctx.lineTo(x + 6, y);
+      ctx.lineTo(x - 4, y + 5);
+    } else if (status === "paused") {
+      ctx.rect(x - 4, y - 5, 3, 10);
+      ctx.rect(x + 1, y - 5, 3, 10);
+    } else if (status === "stopped") {
+      ctx.rect(x - 4, y - 4, 8, 8);
+    } else {
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+
+  function graphLegend() {
+    const mark = (text, color) => `<span class="legend-mark" style="color:${color}" aria-hidden="true">${text}</span>`;
+    return legend([
+      [mark("○", "#58a6ff"), "person"],
+      [mark("□", "#bc8cff"), "control agent"],
+      [mark("▶", "#3fb950"), "running"],
+      [mark("❚❚", "#d29922"), "paused"],
+      [mark("■", "#f85149"), "stopped"],
+      [mark("●", "#8b949e"), "idle"],
+    ], "The thicker the line, the stronger the relationship. Point at an agent to see only its own.");
+  }
+
+  function graphValues() {
+    const { nodes, relationships } = state.graph;
+    const names = new Map(nodes.map((n) => [n.id, n.name]));
+    const nameOf = (id) => names.get(id) ?? id;
+    return {
+      head: ["From", "To", "Relationship", "Strength"],
+      rows: relationships.map((r) => [nameOf(r.from), nameOf(r.to), r.type, strengthOf(r).toFixed(2)]),
+    };
+  }
+
   function renderGraph() {
     const container = document.getElementById("graph-canvas");
     if (!container || !state.graph) return;
 
-    const canvas = addCanvas(container, `Graph of ${state.graph.nodes.length} agents and ${state.graph.relationships.length} relationships. The page of each agent lists its own.`, 0);
-    const rect = canvas;
-    const ctx = canvas.getContext("2d");
+    const chart = addCanvas(container, `Graph of ${plural(state.graph.nodes.length, "agent")} and ${plural(state.graph.relationships.length, "relationship")}. Show values has them as a table.`, 0);
+    const { canvas, ctx, width, height } = chart;
     const nodes = state.graph.nodes.map((n, i) => ({
       ...n,
-      x: rect.width / 2 + Math.cos((i / state.graph.nodes.length) * Math.PI * 2) * 180,
-      y: rect.height / 2 + Math.sin((i / state.graph.nodes.length) * Math.PI * 2) * 180,
+      x: width / 2 + Math.cos((i / state.graph.nodes.length) * Math.PI * 2) * 180,
+      y: height / 2 + Math.sin((i / state.graph.nodes.length) * Math.PI * 2) * 180,
       vx: 0,
       vy: 0,
     }));
-    const edges = state.graph.relationships;
-
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const edges = linesOfGraph(state.graph).map((edge) => ({ ...edge, a: nodeMap.get(edge.ends[0]), b: nodeMap.get(edge.ends[1]) }));
+
+    // How long a relationship would like to be: enough to read what is around it.
+    const rest = Math.max(120, Math.min(width, height) * 0.42);
 
     // Simple force simulation
     function simulate() {
@@ -551,14 +617,11 @@
       }
 
       // Attraction along edges
-      for (const edge of edges) {
-        const a = nodeMap.get(edge.from);
-        const b = nodeMap.get(edge.to);
-        if (!a || !b) continue;
+      for (const { a, b, strength } of edges) {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = (dist - 120) * 0.005 * (edge.strength || 0.5);
+        const force = (dist - rest) * 0.005 * strength;
         a.vx += (dx / dist) * force;
         a.vy += (dy / dist) * force;
         b.vx -= (dx / dist) * force;
@@ -567,76 +630,112 @@
 
       // Center gravity
       for (const node of nodes) {
-        node.vx += (rect.width / 2 - node.x) * 0.001;
-        node.vy += (rect.height / 2 - node.y) * 0.001;
+        node.vx += (width / 2 - node.x) * 0.001;
+        node.vy += (height / 2 - node.y) * 0.001;
         node.vx *= 0.9;
         node.vy *= 0.9;
         // Inside, with room for the name.
-        node.x = Math.min(Math.max(node.x + node.vx, 40), rect.width - 40);
-        node.y = Math.min(Math.max(node.y + node.vy, 24), rect.height - 40);
+        node.x = Math.min(Math.max(node.x + node.vx, 40), width - 40);
+        node.y = Math.min(Math.max(node.y + node.vy, 24), height - 40);
       }
     }
+
+    /** The agent under the pointer: only what is about it stands out. */
+    let pointed = null;
+    let settled = false;
 
     function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, width, height);
+      const own = (edge) => !pointed || edge.a === pointed || edge.b === pointed;
+      const near = new Set(pointed ? edges.filter(own).flatMap(({ a, b }) => [a, b]) : nodes).add(pointed);
 
-      // Draw edges
       for (const edge of edges) {
-        const a = nodeMap.get(edge.from);
-        const b = nodeMap.get(edge.to);
-        if (!a || !b) continue;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = `rgba(88, 166, 255, ${(edge.strength || 0.5) * 0.6})`;
-        ctx.lineWidth = Math.max(1, (edge.strength || 0.5) * 3);
-        ctx.stroke();
-
-        // Edge label
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        ctx.fillStyle = "#8b949e";
-        ctx.font = "10px -apple-system, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(edge.type, mx, my - 4);
+        const { a, b, strength } = edge;
+        line(ctx, [[a.x, a.y], [b.x, b.y]], {
+          color: own(edge) ? `rgba(88, 166, 255, ${0.35 + strength * 0.5})` : "#21262d",
+          width: Math.max(1, strength * 4),
+        });
       }
 
-      // Draw nodes
       for (const node of nodes) {
-        const color = node.role === "control" ? "#bc8cff" : "#58a6ff";
-        const statusColor = node.status === "running" ? "#3fb950" :
-          node.status === "paused" ? "#d29922" :
-          node.status === "stopped" ? "#f85149" : "#8b949e";
-
-        // Node circle
+        ctx.globalAlpha = near.has(node) ? 1 : 0.35;
         ctx.beginPath();
-        ctx.arc(node.x, node.y, 18, 0, Math.PI * 2);
+        if (node.role === "control") ctx.rect(node.x - 16, node.y - 16, 32, 32);
+        else ctx.arc(node.x, node.y, 18, 0, Math.PI * 2);
         ctx.fillStyle = "#161b22";
         ctx.fill();
-        ctx.strokeStyle = color;
+        ctx.strokeStyle = node.role === "control" ? "#bc8cff" : "#58a6ff";
         ctx.lineWidth = 2;
         ctx.stroke();
+        drawStatus(ctx, node.status, node.x, node.y);
+        // On a ground of its own, or the lines would cross it.
+        ctx.font = FONT;
+        const half = ctx.measureText(node.name).width / 2 + 2;
+        ctx.fillStyle = INK.dark;
+        ctx.fillRect(node.x - half, node.y + 21, 2 * half, 15);
+        write(ctx, node.name, node.x, node.y + 32, { color: INK.text, align: "center" });
+      }
+      ctx.globalAlpha = 1;
 
-        // Status dot
-        ctx.beginPath();
-        ctx.arc(node.x + 12, node.y - 12, 5, 0, Math.PI * 2);
-        ctx.fillStyle = statusColor;
-        ctx.fill();
-
-        // Label
-        ctx.fillStyle = "#e6edf3";
-        ctx.font = "12px -apple-system, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(node.name, node.x, node.y + 32);
+      // The names of the relationships, the strongest first, each where it covers nothing. One without room is left out.
+      if (!settled) return;
+      ctx.font = FONT;
+      const taken = nodes.flatMap(({ x, y, name }) => {
+        const half = ctx.measureText(name).width / 2 + 2;
+        return [[x - 20, y - 20, x + 20, y + 20], [x - half, y + 20, x + half, y + 36]];
+      });
+      for (const edge of edges.filter(own)) {
+        const { a, b } = edge;
+        const text = short(edge.name, 24);
+        const half = ctx.measureText(text).width / 2 + 3;
+        for (const part of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+          const [x, y] = [a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part];
+          const box = [x - half, y - 8, x + half, y + 8];
+          if (box[0] < 0 || box[2] > width || taken.some((other) => box[0] < other[2] && other[0] < box[2] && box[1] < other[3] && other[1] < box[3])) continue;
+          taken.push(box);
+          ctx.fillStyle = INK.dark;
+          ctx.fillRect(box[0], box[1], 2 * half, 16);
+          write(ctx, text, x, y + 4, { align: "center" });
+          break;
+        }
       }
     }
+
+    const describe = (r) => `${nodeMap.get(r.from).name} to ${nodeMap.get(r.to).name}: ${r.type}, ${strengthOf(r).toFixed(2)}`;
+    const some = (list) => [...list.slice(0, 8), ...(list.length > 8 ? [`and ${list.length - 8} more`] : [])];
+    const farFrom = ({ a, b }, x, y) => {
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const part = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(a.x + dx * part - x, a.y + dy * part - y);
+    };
+    const point = (node) => {
+      if (node === pointed) return;
+      pointed = node;
+      draw();
+    };
+    explain(chart, (x, y) => {
+      const node = nodes.find((n) => Math.hypot(n.x - x, n.y - y) <= 22) ?? null;
+      point(node);
+      if (node) {
+        const own = edges.filter(({ a, b }) => a === node || b === node).flatMap((edge) => edge.relationships);
+        return { lines: [`${node.name}, ${node.status ?? "idle"}`, ...some(own.map(describe))] };
+      }
+      const edge = edges.find((one) => farFrom(one, x, y) <= 6);
+      return edge ? { lines: [edge.ends.map((id) => nodeMap.get(id).name).join(" and "), ...some(edge.relationships.map(describe))] } : null;
+    });
+    canvas.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") point(null);
+    });
 
     let frame = 0;
     function loop() {
+      // Another canvas took its place.
+      if (!canvas.isConnected) return;
       simulate();
-      draw();
       frame++;
-      if (frame < 200) requestAnimationFrame(loop);
+      settled = frame >= 200;
+      draw();
+      if (!settled) requestAnimationFrame(loop);
     }
     loop();
   }
@@ -741,6 +840,7 @@
     const typed = typedText();
     const changed = setPart("page", renderPage());
     if (changed) {
+      hideTip();
       if (paintedPage === state.page) restoreText(typed);
       attachHandlers();
       document.title = `${document.getElementById("page-title").textContent.trim()} - WorldSim Studio`;
@@ -810,29 +910,41 @@
   const CHART_WIDTH = 480;
   const listed = (items) => items.slice(0, 20).join(", ") + (items.length > 20 ? ` and ${items.length - 20} more` : "");
 
+  /** More dots than this on a side, and a browser may draw nothing at all. */
+  const MAX_DOTS = 16_384;
+
   /** An empty canvas in place of what the container has. `label` is all that a screen reader gets of it. */
   function addCanvas(container, label, minWidth = CHART_WIDTH) {
-    const { width, height } = container.getBoundingClientRect();
+    hideTip();
+    const box = container.getBoundingClientRect();
     const scrolled = container.scrollLeft;
     const canvas = document.createElement("canvas");
     // Without the border.
-    const room = container.clientWidth || width;
-    canvas.width = Math.max(room, minWidth);
+    const room = container.clientWidth || box.width;
+    const width = Math.max(room, minWidth);
     // Before the height is read: the scroll bar takes some of it.
-    container.style.overflowX = canvas.width > room ? "scroll" : "hidden";
-    canvas.height = container.clientHeight || height;
+    container.style.overflowX = width > room ? "scroll" : "hidden";
+    const height = container.clientHeight || box.height;
+    // As many dots as the screen has, so that text is sharp.
+    const density = Math.min(devicePixelRatio || 1, Math.max(1, MAX_DOTS / Math.max(width, height)));
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", label);
     container.replaceChildren(canvas);
     container.scrollLeft = scrolled;
-    if (canvas.width > room) {
+    if (width > room) {
       container.tabIndex = 0;
       container.setAttribute("role", "region");
       container.setAttribute("aria-label", container.closest(".card").querySelector("h2").textContent);
     } else {
       for (const name of ["tabindex", "role", "aria-label"]) container.removeAttribute(name);
     }
-    return canvas;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(density, density);
+    return { container, canvas, ctx, width, height };
   }
 
   function drawCharts() {
@@ -843,9 +955,15 @@
       drawEnergyChart();
       drawActionBars();
     }
-    if (state.reportSubTab === "network") drawNetworkViews();
-    if (state.reportSubTab === "dialogue") drawDialogueViews();
-    if (state.reportSubTab === "archetypes") drawArchetypeViews();
+    if (state.reportSubTab === "network" && state.report.network) drawLine("density");
+    if (state.reportSubTab === "dialogue" && state.report.dialogue) {
+      drawVoiceBars();
+      drawMatrix();
+    }
+    if (state.reportSubTab === "archetypes" && state.report.archetypes) {
+      drawLine("moodVariance");
+      drawLine("contagion");
+    }
   }
 
   function renderNav() {
@@ -1504,10 +1622,12 @@
     return `
       <h1 class="section-title" id="page-title">Relationship Graph</h1>
       <div class="section-subtitle">Force-directed visualization of agent relationships</div>
+      ${state.graph ? graphLegend() : ""}
       <div class="graph-container" id="graph-canvas">
         ${!state.graph ? '<div class="empty-state"><div class="empty-state-text">Loading graph...</div></div>' : ""}
       </div>
-      ${state.graph ? `<div style="margin-top:12px;font-size:13px;color:var(--text-muted)">${state.graph.nodes.length} nodes &middot; ${state.graph.relationships.length} edges</div>` : ""}
+      ${state.graph ? `<div style="margin-top:12px;font-size:13px;color:var(--text-muted)">${plural(state.graph.nodes.length, "agent")} &middot; ${plural(state.graph.relationships.length, "relationship")}</div>
+      ${chartValues("graph", "Relationship Graph", graphValues)}` : ""}
     `;
   }
 
@@ -1954,6 +2074,7 @@
   function renderOverviewSubTab(r) {
     const s = r.summary;
     const topTools = computeTopTools(r);
+    const agents = reportAgents(r);
     return `
       <div class="stats-row">
         <div class="stat-card"><div class="stat-value">${s.totalTicks}</div><div class="stat-label">Ticks</div></div>
@@ -1971,21 +2092,33 @@
           <h2 class="card-title">Mood Heatmap</h2>
           <span class="badge">agents x ticks</span>
         </div>
-        <div class="chart-container" id="mood-heatmap" style="height:${Math.max(200, r.agents.filter(a => a.role !== "control").length * 32 + 60)}px"></div>
+        ${legend([
+          ...MOOD_STEPS.map(({ color, name }) => [swatch(color), name]),
+          ['<span class="swatch swatch-empty"></span>', "Other"],
+        ], "How the report counts each mood. It does not know the other ones. An empty cell has no mood.")}
+        <div class="chart-container" id="mood-heatmap" style="height:${Math.max(100, agents.length * 28 + 44)}px"></div>
+        ${chartValues("mood", "Mood Heatmap", () => agentsByTick("mood", r, (a) => a.moodTrajectory.map((s) => [s.tick, s.mood])))}
       </div>
 
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">Energy Over Time</h2>
         </div>
+        ${energyLegend(agents)}
         <div class="chart-container" id="energy-chart" style="height:280px"></div>
+        ${chartValues("energy", "Energy Over Time", () => agentsByTick("energy", r, (a) => a.energyTrajectory.map((s) => [s.tick, s.energy])))}
       </div>
 
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">Action Distribution</h2>
         </div>
-        <div class="chart-container" id="action-bars" style="height:${Math.max(180, r.agents.filter(a => a.role !== "control").length * 36 + 40)}px"></div>
+        ${legend(ACTIONS.map(({ color, name }) => [swatch(color), name]), "Actions in the whole run")}
+        <div class="chart-container" id="action-bars" style="height:${Math.max(80, agents.length * 28 + 22)}px"></div>
+        ${chartValues("actions", "Action Distribution", () => ({
+          head: ["Agent", ...ACTIONS.map(({ name }) => name), "total"],
+          rows: agents.map((a) => [a.name, ...ACTIONS.map(({ key }) => a.actions[key] || 0), a.totalActions]),
+        }))}
       </div>
 
       <div class="card">
@@ -2049,7 +2182,7 @@
           ${exportButton("agents", "agents")}
         </div>
         <div class="agent-report-grid">
-          ${pageOf("reportAgents", r.agents.filter(a => a.role !== "control")).map((a) => {
+          ${pageOf("reportAgents", agents).map((a) => {
             const lastMood = a.moodTrajectory.length ? a.moodTrajectory[a.moodTrajectory.length - 1].mood : "?";
             const lastEnergy = a.energyTrajectory.length ? a.energyTrajectory[a.energyTrajectory.length - 1].energy : 0;
             return `
@@ -2070,7 +2203,7 @@
               </div>
             `;
           }).join("")}
-          ${renderPager("reportAgents", r.agents.filter(a => a.role !== "control").length)}
+          ${renderPager("reportAgents", agents.length)}
         </div>
       </div>
     `;
@@ -2156,8 +2289,8 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><h2 class="card-title">Density over time</h2></div>
-        <div class="chart-container" id="density-chart" style="height:240px"></div>
+        <div class="card-header"><h2 class="card-title">${LINES.density.title}</h2></div>
+        ${lineChart("density", r)}
       </div>
     `;
   }
@@ -2181,7 +2314,9 @@
           <h2 class="card-title">Messages by agent</h2>
           ${exportButton("voice", "voice")}
         </div>
-        <div class="chart-container" id="voice-chart" style="height:${Math.max(180, d.voiceByAgent.length * 28 + 40)}px"></div>
+        ${legend([[swatch(SERIES_COLOR), "Messages"]], "A message to several agents counts once")}
+        <div class="chart-container" id="voice-chart" style="height:${Math.max(80, d.voiceByAgent.length * 24 + 22)}px"></div>
+        ${chartValues("voice", "Messages by agent", () => ({ head: ["Agent", "Messages"], rows: d.voiceByAgent.map((v) => [v.agentId, v.speaks]) }))}
       </div>
 
       <div class="card">
@@ -2189,7 +2324,9 @@
           <h2 class="card-title">Who speaks to whom</h2>
           ${exportButton("speakMatrix", "speakMatrix")}
         </div>
+        ${matrixLegend(d.speakMatrix)}
         <div class="chart-container" id="speak-heatmap" style="height:${Math.max(220, (new Set(d.speakMatrix.map(e => e.from)).size + 1) * 26 + 80)}px"></div>
+        ${chartValues("speakers", "Who speaks to whom", () => ({ head: ["From", "To", "Messages"], rows: d.speakMatrix.map((e) => [e.from, receiver(e.to), e.count]) }))}
       </div>
 
       <div class="card">
@@ -2297,17 +2434,17 @@
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Mood variance over time</h2>
+          <h2 class="card-title">${LINES.moodVariance.title}</h2>
           ${exportButton("moodVariance", "moodVariance")}
         </div>
-        <div class="chart-container" id="mood-variance-chart" style="height:240px"></div>
+        ${lineChart("moodVariance", r)}
       </div>
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Emotional contagion (correlation with neighbours)</h2>
+          <h2 class="card-title">${LINES.contagion.title}</h2>
         </div>
-        <div class="chart-container" id="contagion-chart" style="height:240px"></div>
+        ${lineChart("contagion", r)}
       </div>
     `;
   }
@@ -2374,222 +2511,369 @@
   }
 
   // ── Chart drawing ───────────────────────────────────────────────────
-  // The words of src/analysis/moodValence.ts, and a few more.
-  const MOOD_COLORS = {
-    neutral: "#8b949e", neutro: "#8b949e", neutra: "#8b949e",
-    happy: "#3fb950", felice: "#3fb950", contento: "#3fb950", contenta: "#3fb950",
-    sad: "#6e7681", triste: "#6e7681",
-    angry: "#f85149", arrabbiato: "#f85149", arrabbiata: "#f85149", furioso: "#f85149", furiosa: "#f85149",
-    anxious: "#d29922", ansioso: "#d29922", ansiosa: "#d29922", preoccupato: "#d29922",
-    excited: "#58a6ff", eccitato: "#58a6ff", eccitata: "#58a6ff", entusiasta: "#58a6ff",
-    frustrated: "#f0883e", frustrato: "#f0883e", frustrata: "#f0883e",
-    calm: "#56d364", calmo: "#56d364", calma: "#56d364", sereno: "#56d364", serena: "#56d364",
-    curious: "#bc8cff", curioso: "#bc8cff", curiosa: "#bc8cff",
-    worried: "#d29922", preoccupata: "#d29922",
-    determined: "#58a6ff", determinato: "#58a6ff", determinata: "#58a6ff",
-    hopeful: "#56d364", speranzoso: "#56d364", speranzosa: "#56d364",
-    resigned: "#6e7681", rassegnato: "#6e7681", rassegnata: "#6e7681",
-    irritated: "#f0883e", irritato: "#f0883e", irritata: "#f0883e",
-    thoughtful: "#bc8cff", riflessivo: "#bc8cff", riflessiva: "#bc8cff",
-    optimistic: "#3fb950", ottimista: "#3fb950",
-    pessimistic: "#6e7681", pessimista: "#6e7681",
+  // The colours of a set can be told apart with every kind of colour blindness: tests/studio/contrast.test.ts
+  // checks it. `ink` is for what is written on the colour.
+  const INK = { muted: "#8b949e", text: "#e6edf3", dark: "#0d1117", light: "#ffffff" };
+  /** From unpleasant to pleasant. */
+  const MOOD_STEPS = [
+    { name: "Very unpleasant", color: "#ffb77c", ink: INK.dark },
+    { name: "Unpleasant", color: "#c4620e", ink: INK.dark },
+    { name: "Neutral", color: "#7d8590", ink: INK.dark },
+    { name: "Pleasant", color: "#1f6feb", ink: INK.light },
+    { name: "Very pleasant", color: "#a5d6ff", ink: INK.dark },
+  ];
+  const ACTIONS = [
+    { key: "speak", name: "speak", color: "#388bfd" },
+    { key: "observe", name: "observe", color: "#a5d6ff" },
+    { key: "interact", name: "interact", color: "#f2cc60" },
+    { key: "tool_call", name: "tool call", color: "#d28e05" },
+    { key: "finish", name: "finish", color: "#a04a00" },
+  ];
+  /** From few to many. */
+  const COUNT_STEPS = [
+    { color: "#1b3a63", ink: INK.light },
+    { color: "#2163b5", ink: INK.light },
+    { color: "#388bfd", ink: INK.dark },
+    { color: "#79c0ff", ink: INK.dark },
+    { color: "#cae8ff", ink: INK.dark },
+  ];
+  /** One for each agent that is followed. More could not all be told apart. */
+  const FOLLOW_COLORS = ["#58a6ff", "#f0883e", "#e6edf3"];
+  /** Everyone else in the energy chart, once someone is followed. */
+  const BEHIND_COLOR = "#484f58";
+  const SERIES_COLOR = "#58a6ff";
+
+  // As in src/analysis/moodValence.ts, which gives the numbers of the report.
+  const MOOD_VALENCE = {
+    neutral: 0, neutro: 0, neutra: 0, thoughtful: 0.1, riflessivo: 0.1, riflessiva: 0.1, curious: 0.2, curioso: 0.2, curiosa: 0.2,
+    happy: 0.8, felice: 0.8, contento: 0.7, contenta: 0.7, excited: 0.9, eccitato: 0.9, eccitata: 0.9, entusiasta: 0.9,
+    calm: 0.5, calmo: 0.5, calma: 0.5, sereno: 0.6, serena: 0.6, hopeful: 0.6, speranzoso: 0.6, speranzosa: 0.6,
+    optimistic: 0.7, ottimista: 0.7, determined: 0.5, determinato: 0.5, determinata: 0.5,
+    sad: -0.6, triste: -0.6, angry: -0.9, arrabbiato: -0.9, arrabbiata: -0.9, furioso: -1, furiosa: -1,
+    anxious: -0.5, ansioso: -0.5, ansiosa: -0.5, preoccupato: -0.4, preoccupata: -0.4, worried: -0.4,
+    frustrated: -0.6, frustrato: -0.6, frustrata: -0.6, irritated: -0.4, irritato: -0.4, irritata: -0.4,
+    pessimistic: -0.5, pessimista: -0.5, resigned: -0.3, rassegnato: -0.3, rassegnata: -0.3,
   };
+  function moodStep(mood) {
+    const valence = MOOD_VALENCE[mood.toLowerCase()];
+    if (valence === undefined) return null;
+    return MOOD_STEPS[valence < -0.7 ? 0 : valence < -0.2 ? 1 : valence <= 0.2 ? 2 : valence <= 0.7 ? 3 : 4];
+  }
+
+  const reportAgents = (r) => r.agents.filter((a) => a.role !== "control");
+  const short = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+  const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  /** A message without a receiver of its own is for everyone. */
+  const receiver = (id) => (id === "*" ? "everyone" : id);
+
+  // ── What goes with a chart: a legend and its values ─────────────────
+  const swatch = (color) => `<span class="swatch" style="background:${color}"></span>`;
+  /** `items` are pairs of a mark and what it means. `note` says what the chart measures. */
+  function legend(items, note = "") {
+    return `
+      <div class="legend">
+        ${items.map(([mark, name]) => `<span class="legend-item">${mark}${esc(name)}</span>`).join("")}
+        ${note ? `<span class="legend-note">${esc(note)}</span>` : ""}
+      </div>
+    `;
+  }
+
+  /** A button, and once it is pressed the numbers behind a chart. `table` is asked for them only then. */
+  function chartValues(id, name, table) {
+    const open = state.openValues.includes(id);
+    const what = open ? "Hide values" : "Show values";
+    const button = `<button class="btn btn-sm btn-quiet chart-values" data-values="${id}" aria-expanded="${open}" aria-label="${what}: ${esc(name)}">${what}</button>`;
+    if (!open) return button;
+    const { head, rows, pager = "" } = table();
+    return `
+      ${button}
+      <div class="values-table" ${scrolls(`Values: ${name}`)}>
+        <table class="data-table">
+          <thead><tr>${head.map((cell) => `<th scope="col">${esc(cell)}</th>`).join("")}</tr></thead>
+          <tbody>
+            ${pageOf(`${id}Values`, rows).map(([first, ...cells]) => `
+              <tr><th scope="row">${esc(first)}</th>${cells.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+      ${pager}
+      ${renderPager(`${id}Values`, rows.length)}
+    `;
+  }
+
+  const TABLE_AGENTS = 10;
+  /** A row for each tick and a column for each agent. `read` gives what an agent had at each tick. */
+  function agentsByTick(id, r, read) {
+    const agents = reportAgents(r);
+    const shown = pageOf(`${id}Agents`, agents, TABLE_AGENTS);
+    const values = shown.map((a) => new Map(read(a)));
+    return {
+      head: ["Tick", ...shown.map((a) => a.name)],
+      rows: Array.from({ length: r.summary.totalTicks + 1 }, (_, tick) => [`T${tick}`, ...values.map((of) => of.get(tick) ?? "–")]),
+      pager: renderPager(`${id}Agents`, agents.length, false, { size: TABLE_AGENTS, unit: "Agents " }),
+    };
+  }
+
+  /** The agents with a colour of their own in the energy chart. A few all have one, among many they are chosen. */
+  function followedAmong(agents) {
+    if (agents.length <= FOLLOW_COLORS.length) return new Map(agents.map((a, i) => [a.agentId, FOLLOW_COLORS[i]]));
+    return new Map(state.followed.map(({ agentId, color }) => [agentId, color]));
+  }
+
+  function follow(agentId) {
+    const others = state.followed.filter((followed) => followed.agentId !== agentId);
+    if (others.length < state.followed.length) {
+      state.followed = others;
+      return;
+    }
+    // Who is still followed keeps the same colour.
+    const kept = others.slice(1 - FOLLOW_COLORS.length);
+    const color = FOLLOW_COLORS.find((free) => kept.every((followed) => followed.color !== free));
+    state.followed = [...kept, { agentId, color }];
+  }
+
+  function energyLegend(agents) {
+    const followed = followedAmong(agents);
+    if (agents.length <= FOLLOW_COLORS.length) return legend(agents.map((a) => [swatch(followed.get(a.agentId)), a.name]), "Energy from 0 to 100");
+    return `
+      ${legend([[swatch(followed.size ? BEHIND_COLOR : INK.muted), followed.size ? "everyone else" : "everyone"]], `Energy from 0 to 100. Choose up to ${FOLLOW_COLORS.length} agents to follow.`)}
+      <div class="legend" role="group" aria-label="Agents to follow">
+        ${pageOf("energyLegend", agents).map((a) => `
+          <button class="btn btn-sm btn-quiet follow" data-follow="${esc(a.agentId)}" aria-pressed="${followed.has(a.agentId)}">${swatch(followed.get(a.agentId) ?? "transparent")}${esc(a.name)}</button>
+        `).join("")}
+      </div>
+      ${renderPager("energyLegend", agents.length)}
+    `;
+  }
+
+  // ── What is under the pointer ───────────────────────────────────────
+  function hideTip() {
+    document.getElementById("tip")?.remove();
+    document.querySelector(".chart-mark")?.remove();
+  }
+
+  /**
+   * Says what is under the pointer. `find` takes a place on the canvas and gives the lines to show, the first one as
+   * a title, and the box to mark.
+   */
+  function explain({ canvas, container }, find) {
+    const show = (event) => {
+      const { left, top } = canvas.getBoundingClientRect();
+      const found = find(event.clientX - left, event.clientY - top);
+      hideTip();
+      if (!found) return;
+      if (found.box) {
+        const mark = document.createElement("div");
+        mark.className = "chart-mark";
+        const [x, y, width, height] = found.box;
+        Object.assign(mark.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+        container.append(mark);
+      }
+      const tip = document.createElement("div");
+      tip.id = "tip";
+      // The table is for those who do not use a pointer.
+      tip.setAttribute("aria-hidden", "true");
+      tip.append(...found.lines.map((line) => {
+        const row = document.createElement("div");
+        row.textContent = line;
+        return row;
+      }));
+      document.body.append(tip);
+      // On the other side of the pointer where the window ends.
+      const place = (at, size, room) => Math.max(4, at + 14 + size > room ? at - 14 - size : at + 14);
+      tip.style.left = `${place(event.clientX, tip.offsetWidth, innerWidth)}px`;
+      tip.style.top = `${place(event.clientY, tip.offsetHeight, innerHeight)}px`;
+    };
+    canvas.addEventListener("pointermove", show);
+    canvas.addEventListener("pointerdown", show);
+    canvas.addEventListener("pointerleave", (event) => {
+      // A finger that is lifted leaves too, before anything could be read.
+      if (event.pointerType !== "touch") hideTip();
+    });
+  }
+  addEventListener("scroll", hideTip, true);
+  addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideTip();
+  });
+  addEventListener("pointerdown", (event) => {
+    if (event.target.tagName !== "CANVAS") hideTip();
+  });
+
+  const FONT = "11px -apple-system, BlinkMacSystemFont, sans-serif";
+  function write(ctx, text, x, y, { color = INK.muted, align = "left" } = {}) {
+    ctx.font = FONT;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(text, x, y);
+  }
+  /** As much of a word as there is room for, or nothing when it would say too little. */
+  function fitting(ctx, text, room) {
+    ctx.font = FONT;
+    for (let max = text.length; max >= Math.min(5, text.length); max--) {
+      if (ctx.measureText(short(text, max)).width <= room) return short(text, max);
+    }
+    return "";
+  }
+  function line(ctx, points, { color = "#30363d", width = 1 } = {}) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
+  }
+
+  /** The container of a chart, or nothing when there is nothing to draw. It says so in place of the chart. */
+  function chartRoom(id, items, nothing = "No data.") {
+    const container = document.getElementById(id);
+    if (!container) return null;
+    if (items?.length) return container;
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-text">${nothing}</div></div>`;
+    return null;
+  }
 
   function drawMoodHeatmap() {
-    const container = document.getElementById("mood-heatmap");
-    if (!container || !state.report) return;
+    const agents = reportAgents(state.report);
+    const container = chartRoom("mood-heatmap", agents);
+    if (!container) return;
 
-    const agents = state.report.agents.filter((a) => a.role !== "control");
-    if (agents.length === 0) return;
-
-    const canvas = addCanvas(container, `Mood of ${agents.length} agents from tick 0 to tick ${state.report.summary.totalTicks}. The per-agent summary has the last one.`);
-    const ctx = canvas.getContext("2d");
-    const labelWidth = 120;
-    const topMargin = 30;
-    const cellH = Math.min(28, (canvas.height - topMargin - 10) / agents.length);
     const maxTick = state.report.summary.totalTicks;
-    const chartW = canvas.width - labelWidth - 20;
+    const chart = addCanvas(container, `Mood of ${plural(agents.length, "agent")} from tick 0 to tick ${maxTick}. Show values has them as a table.`);
+    const { ctx, width, height } = chart;
+    const left = 120;
+    const top = 30;
+    const cellH = Math.min(28, (height - top - 10) / agents.length);
     // A run is measured before its first tick, as tick 0, and at the end of each one.
-    const cellW = chartW / (maxTick + 1);
+    const cellW = (width - left - 20) / (maxTick + 1);
     const gap = cellW > 4 ? 1 : 0;
 
-    // Header ticks
-    ctx.fillStyle = "#8b949e";
-    ctx.font = "10px -apple-system, sans-serif";
-    ctx.textAlign = "center";
     const tickStep = Math.max(1, Math.floor(maxTick / 15));
-    for (let t = 0; t <= maxTick; t += tickStep) {
-      ctx.fillText("T" + t, labelWidth + t * cellW + cellW / 2, topMargin - 8);
-    }
+    for (let t = 0; t <= maxTick; t += tickStep) write(ctx, `T${t}`, left + t * cellW + cellW / 2, top - 8, { align: "center" });
 
-    // Rows
-    for (let i = 0; i < agents.length; i++) {
-      const a = agents[i];
-      const y = topMargin + i * cellH;
-
-      // Label
-      ctx.fillStyle = "#e6edf3";
-      ctx.font = "11px -apple-system, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText(a.name.length > 14 ? a.name.slice(0, 13) + "..." : a.name, labelWidth - 8, y + cellH / 2 + 4);
-
-      // Cells
-      const moodMap = new Map(a.moodTrajectory.map((s) => [s.tick, s.mood]));
-      for (let t = 0; t <= maxTick; t++) {
-        const mood = moodMap.get(t);
-        if (!mood) continue;
-        const x = labelWidth + t * cellW + gap;
-        const color = MOOD_COLORS[mood.toLowerCase()];
-        ctx.globalAlpha = 0.85;
-        if (color) {
-          ctx.fillStyle = color;
+    const moods = agents.map((a) => new Map(a.moodTrajectory.map((s) => [s.tick, s.mood])));
+    agents.forEach((a, i) => {
+      const y = top + i * cellH;
+      write(ctx, short(a.name, 16), left - 8, y + cellH / 2 + 4, { color: INK.text, align: "right" });
+      for (const [t, mood] of moods[i]) {
+        if (!mood || t > maxTick) continue;
+        const x = left + t * cellW + gap;
+        const step = moodStep(mood);
+        if (step) {
+          ctx.fillStyle = step.color;
           ctx.fillRect(x, y + 1, cellW - 2 * gap, cellH - 2);
         } else {
-          // A mood without a colour of its own is only outlined.
-          ctx.strokeStyle = "#8b949e";
+          // A mood that is not in the list is only outlined.
+          ctx.strokeStyle = INK.muted;
+          ctx.lineWidth = 1;
           ctx.strokeRect(x + 0.5, y + 1.5, cellW - 2 * gap - 1, cellH - 3);
         }
-        ctx.globalAlpha = 1.0;
+        const word = cellH >= 16 ? fitting(ctx, mood, cellW - 8) : "";
+        if (word) {
+          write(ctx, word, x + cellW / 2 - gap, y + cellH / 2 + 4, { color: step ? step.ink : INK.text, align: "center" });
+        }
       }
-    }
+    });
+
+    explain(chart, (x, y) => {
+      const i = Math.floor((y - top) / cellH);
+      const t = Math.floor((x - left) / cellW);
+      if (!agents[i] || t < 0 || t > maxTick) return null;
+      return { lines: [`${agents[i].name}, tick ${t}`, moods[i].get(t) || "No mood recorded"], box: [left + t * cellW, top + i * cellH, cellW, cellH] };
+    });
   }
 
   function drawEnergyChart() {
-    const container = document.getElementById("energy-chart");
-    if (!container || !state.report) return;
+    const agents = reportAgents(state.report);
+    const container = chartRoom("energy-chart", agents);
+    if (!container) return;
 
-    const agents = state.report.agents.filter((a) => a.role !== "control");
-    if (agents.length === 0) return;
-
-    const canvas = addCanvas(container, `Energy of ${agents.length} agents from tick 0 to tick ${state.report.summary.totalTicks}. The per-agent summary has the last value.`);
-    const ctx = canvas.getContext("2d");
-    const leftMargin = 50;
-    const bottomMargin = 30;
-    const topMargin = 20;
-    const chartW = canvas.width - leftMargin - 20;
-    const chartH = canvas.height - topMargin - bottomMargin;
     const maxTick = Math.max(1, state.report.summary.totalTicks);
+    const followed = followedAmong(agents);
+    const chart = addCanvas(container, `Energy of ${plural(agents.length, "agent")} from tick 0 to tick ${state.report.summary.totalTicks}. Show values has them as a table.`);
+    const { ctx, width, height } = chart;
+    const left = 50;
+    const top = 20;
+    const chartW = width - left - (followed.size ? 120 : 20);
+    const chartH = height - top - 30;
+    const xOf = (tick) => left + (tick / maxTick) * chartW;
+    const yOf = (energy) => top + chartH - (energy / 100) * chartH;
 
-    // Axes
-    ctx.strokeStyle = "#30363d";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(leftMargin, topMargin);
-    ctx.lineTo(leftMargin, topMargin + chartH);
-    ctx.lineTo(leftMargin + chartW, topMargin + chartH);
-    ctx.stroke();
-
-    // Y-axis labels
-    ctx.fillStyle = "#8b949e";
-    ctx.font = "10px -apple-system, sans-serif";
-    ctx.textAlign = "right";
     for (let v = 0; v <= 100; v += 25) {
-      const y = topMargin + chartH - (v / 100) * chartH;
-      ctx.fillText(String(v), leftMargin - 6, y + 3);
-      ctx.strokeStyle = "#21262d";
-      ctx.beginPath();
-      ctx.moveTo(leftMargin, y);
-      ctx.lineTo(leftMargin + chartW, y);
-      ctx.stroke();
+      write(ctx, String(v), left - 6, yOf(v) + 3, { align: "right" });
+      line(ctx, [[left, yOf(v)], [left + chartW, yOf(v)]], { color: v ? "#21262d" : "#30363d" });
     }
-
-    // X-axis labels
-    ctx.textAlign = "center";
     const tickStep = Math.max(1, Math.floor(maxTick / 10));
-    for (let t = 0; t <= maxTick; t += tickStep) {
-      const x = leftMargin + (t / maxTick) * chartW;
-      ctx.fillText("T" + t, x, topMargin + chartH + 16);
+    for (let t = 0; t <= maxTick; t += tickStep) write(ctx, `T${t}`, xOf(t), top + chartH + 16, { align: "center" });
+
+    const pathOf = (a) => a.energyTrajectory.map((s) => [xOf(s.tick), yOf(s.energy)]);
+    for (const a of agents) {
+      if (!followed.has(a.agentId)) line(ctx, pathOf(a), followed.size ? { color: BEHIND_COLOR, width: 1 } : { color: INK.muted, width: 1.5 });
+    }
+    // On top of the others, with their names where they end.
+    const ends = [];
+    for (const a of agents) {
+      const path = pathOf(a);
+      if (!followed.has(a.agentId) || !path.length) continue;
+      line(ctx, path, { color: followed.get(a.agentId), width: 2.5 });
+      ends.push({ name: a.name, x: path.at(-1)[0], y: path.at(-1)[1] });
+    }
+    let free = 0;
+    for (const { name, x, y } of ends.sort((a, b) => a.y - b.y)) {
+      const at = Math.max(y + 4, free);
+      write(ctx, short(name, 16), x + 8, at, { color: INK.text });
+      free = at + 14;
     }
 
-    // Lines per agent
-    const lineColors = ["#58a6ff", "#3fb950", "#f0883e", "#bc8cff", "#f85149", "#d29922", "#56d364", "#8b949e", "#ff7b72", "#79c0ff"];
-    for (let i = 0; i < agents.length; i++) {
-      const a = agents[i];
-      const color = lineColors[i % lineColors.length];
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      let started = false;
-      for (const snap of a.energyTrajectory) {
-        const x = leftMargin + (snap.tick / maxTick) * chartW;
-        const y = topMargin + chartH - (snap.energy / 100) * chartH;
-        if (!started) {
-          ctx.moveTo(x, y);
-          started = true;
-        } else {
-          ctx.lineTo(x, y);
-        }
-      }
-      ctx.stroke();
-
-      // Legend dot
-      const legendY = topMargin + 4 + i * 14;
-      ctx.fillStyle = color;
-      ctx.fillRect(leftMargin + chartW - 130, legendY, 8, 8);
-      ctx.fillStyle = "#e6edf3";
-      ctx.font = "10px -apple-system, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(a.name.length > 12 ? a.name.slice(0, 11) + "..." : a.name, leftMargin + chartW - 118, legendY + 8);
-    }
+    const energies = agents.map((a) => new Map(a.energyTrajectory.map((s) => [s.tick, s.energy])));
+    explain(chart, (x, y) => {
+      const t = Math.round(((x - left) / chartW) * maxTick);
+      if (t < 0 || t > maxTick) return null;
+      const there = agents.map((a, i) => ({ a, energy: energies[i].get(t) })).filter(({ energy }) => energy !== undefined);
+      if (!there.length) return null;
+      const away = ({ energy }) => Math.abs(yOf(energy) - y);
+      const nearest = Math.min(...there.map(away));
+      const shown = there.filter((one) => followed.has(one.a.agentId) || away(one) === nearest).sort((a, b) => b.energy - a.energy);
+      const more = shown.length > 8 ? [`and ${shown.length - 8} more`] : [];
+      return { lines: [`Tick ${t}`, ...shown.slice(0, 8).map(({ a, energy }) => `${a.name}: ${energy}`), ...more], box: [xOf(t), top, 0, chartH] };
+    });
   }
 
   function drawActionBars() {
-    const container = document.getElementById("action-bars");
-    if (!container || !state.report) return;
+    const agents = reportAgents(state.report);
+    const container = chartRoom("action-bars", agents);
+    if (!container) return;
 
-    const agents = state.report.agents.filter((a) => a.role !== "control");
-    if (agents.length === 0) return;
+    const chart = addCanvas(container, `Actions of each agent: ${listed(agents.map((a) => `${a.name} ${a.totalActions}`))}`);
+    const { ctx, width, height } = chart;
+    const left = 120;
+    const top = 10;
+    const barH = Math.min(28, (height - 2 * top) / agents.length);
+    const chartW = width - left - 50;
+    const most = Math.max(1, ...agents.map((a) => a.totalActions));
 
-    const canvas = addCanvas(container, `Actions of each agent: ${listed(agents.map((a) => `${a.name} ${a.totalActions}`))}`);
-    const ctx = canvas.getContext("2d");
-    const leftMargin = 120;
-    const rightMargin = 100;
-    const topMargin = 20;
-    const barH = Math.min(24, (canvas.height - topMargin - 10) / agents.length);
-    const chartW = canvas.width - leftMargin - rightMargin;
-
-    const categories = ["speak", "observe", "interact", "tool_call", "finish"];
-    const catColors = { speak: "#58a6ff", observe: "#8b949e", interact: "#3fb950", tool_call: "#bc8cff", finish: "#6e7681" };
-    const maxActions = Math.max(1, ...agents.map((a) => a.totalActions));
-
-    // Legend
-    ctx.font = "10px -apple-system, sans-serif";
-    ctx.textAlign = "left";
-    let legendX = leftMargin;
-    for (const cat of categories) {
-      ctx.fillStyle = catColors[cat];
-      ctx.fillRect(legendX, 4, 10, 10);
-      ctx.fillStyle = "#e6edf3";
-      ctx.fillText(cat, legendX + 14, 13);
-      legendX += ctx.measureText(cat).width + 28;
-    }
-
-    for (let i = 0; i < agents.length; i++) {
-      const a = agents[i];
-      const y = topMargin + i * barH;
-
-      // Label
-      ctx.fillStyle = "#e6edf3";
-      ctx.font = "11px -apple-system, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText(a.name.length > 14 ? a.name.slice(0, 13) + "..." : a.name, leftMargin - 8, y + barH / 2 + 4);
-
-      // Stacked bar
-      let x = leftMargin;
-      for (const cat of categories) {
-        const count = a.actions[cat] || 0;
-        const w = (count / maxActions) * chartW;
-        ctx.fillStyle = catColors[cat];
-        ctx.fillRect(x, y + 2, w, barH - 4);
+    agents.forEach((a, i) => {
+      const y = top + i * barH;
+      write(ctx, short(a.name, 16), left - 8, y + barH / 2 + 4, { color: INK.text, align: "right" });
+      let x = left;
+      for (const { key, color } of ACTIONS) {
+        const w = ((a.actions[key] || 0) / most) * chartW;
+        ctx.fillStyle = color;
+        // A line of background between a part and the next one.
+        ctx.fillRect(x, y + 3, w > 4 ? w - 2 : w, barH - 6);
         x += w;
       }
+      write(ctx, String(a.totalActions), x + 6, y + barH / 2 + 4);
+    });
 
-      // Total
-      ctx.fillStyle = "#8b949e";
-      ctx.font = "10px -apple-system, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(String(a.totalActions), x + 6, y + barH / 2 + 3);
-    }
+    explain(chart, (x, y) => {
+      const i = Math.floor((y - top) / barH);
+      const a = agents[i];
+      if (!a) return null;
+      return {
+        lines: [`${a.name}: ${plural(a.totalActions, "action")}`, ...ACTIONS.map(({ key, name }) => `${name}: ${a.actions[key] || 0}`)],
+        box: [left, top + i * barH, chartW, barH],
+      };
+    });
   }
 
   function renderStoreRequired(storeName, feature) {
@@ -2645,6 +2929,20 @@
 
     document.querySelectorAll("[data-list]").forEach((el) => {
       el.addEventListener("click", () => turnPage(el.getAttribute("data-list"), Number(el.getAttribute("data-first"))));
+    });
+
+    document.querySelectorAll("[data-values]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.getAttribute("data-values");
+        state.openValues = state.openValues.includes(id) ? state.openValues.filter((open) => open !== id) : [...state.openValues, id];
+        render();
+      });
+    });
+    document.querySelectorAll("[data-follow]").forEach((el) => {
+      el.addEventListener("click", () => {
+        follow(el.getAttribute("data-follow"));
+        render();
+      });
     });
 
     // Agent detail click
@@ -2935,158 +3233,161 @@
   }
 
   // ── Sociological analysis rendering ────────────────────────────────
-  function drawNetworkViews() {
-    const net = state.report?.network;
-    if (!net) return;
-    drawLineSeries("density-chart", net.density.map((p) => ({ x: p.tick, y: p.value })), {
-      label: "density",
-      yFormatter: (v) => (v * 100).toFixed(1) + "%",
-    });
+  const percent = (v) => `${(v * 100).toFixed(1)}%`;
+  /** The charts with one line: where they are, what they are called, what they measure and their points. */
+  const LINES = {
+    density: {
+      title: "Density over time", name: "Density", format: percent,
+      note: "Relationships out of all those that there could be, one for each direction",
+      points: (r) => r.network.density.map((p) => ({ x: p.tick, y: p.value })),
+    },
+    moodVariance: {
+      title: "Mood variance over time", name: "Variance", format: (v) => v.toFixed(2),
+      note: "0 when all moods are equally pleasant, 1 when half are at each end",
+      points: (r) => r.archetypes.moodVarianceByTick.map((p) => ({ x: p.tick, y: p.variance })),
+    },
+    contagion: {
+      title: "Emotional contagion (correlation with neighbours)", name: "Correlation r", format: (v) => v.toFixed(2), range: [-1, 1],
+      note: "Between the mood of the neighbours and how the mood of an agent changes in the next tick: above 0 it moves towards theirs, below 0 away, near 0 there is no link",
+      points: (r) => r.archetypes.emotionalContagion.map((p) => ({ x: p.tick, y: p.correlationNeighbors })),
+    },
+  };
+
+  /** The body of the card of a chart with one line. */
+  function lineChart(id, r) {
+    const { title, name, note, format, points } = LINES[id];
+    return `
+      ${legend([[swatch(SERIES_COLOR), name]], note)}
+      <div class="chart-container" id="${id}-chart" style="height:240px"></div>
+      ${chartValues(id, title, () => ({ head: ["Tick", name], rows: points(r).map(({ x, y }) => [`T${x}`, format(y)]) }))}
+    `;
   }
 
-  function drawDialogueViews() {
-    const d = state.report?.dialogue;
-    if (!d) return;
-    drawBars("voice-chart", d.voiceByAgent.map((v) => ({ label: v.agentId, value: v.speaks })));
-    drawMatrixHeatmap("speak-heatmap", d.speakMatrix);
-  }
-
-  function drawArchetypeViews() {
-    const arch = state.report?.archetypes;
-    if (!arch) return;
-    drawLineSeries("mood-variance-chart", arch.moodVarianceByTick.map((p) => ({ x: p.tick, y: p.variance })), { label: "variance" });
-    drawLineSeries("contagion-chart", arch.emotionalContagion.map((p) => ({ x: p.tick, y: p.correlationNeighbors })), { label: "r", yRange: [-1, 1] });
-  }
-
-  function drawLineSeries(elementId, points, opts = {}) {
-    const container = document.getElementById(elementId);
+  function drawLine(id) {
+    const { name, format, range, points: read } = LINES[id];
+    const points = read(state.report);
+    const container = chartRoom(`${id}-chart`, points);
     if (!container) return;
-    if (!points || points.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">No data.</div></div>';
-      return;
-    }
-    const fmt = opts.yFormatter || ((v) => v.toFixed(2));
-    const canvas = addCanvas(container, `${opts.label} by tick: ${fmt(points[0].y)} at tick ${points[0].x}, ${fmt(points.at(-1).y)} at tick ${points.at(-1).x}`);
-    const ctx = canvas.getContext("2d");
-
-    const padding = { top: 20, right: 20, bottom: 28, left: 48 };
-    const chartW = canvas.width - padding.left - padding.right;
-    const chartH = canvas.height - padding.top - padding.bottom;
-    const xs = points.map((p) => p.x);
+    const [first, last] = [points[0], points.at(-1)];
+    const chart = addCanvas(container, `${name} by tick: ${format(first.y)} at tick ${first.x}, ${format(last.y)} at tick ${last.x}. Show values has them all as a table.`);
+    const { ctx, width, height } = chart;
+    const left = 52;
+    const top = 20;
+    const chartW = width - left - 24;
+    const chartH = height - top - 28;
     const ys = points.map((p) => p.y);
-    const xMin = Math.min(...xs);
-    const xMax = Math.max(...xs);
-    const yRange = opts.yRange || [Math.min(0, ...ys), Math.max(0.0001, ...ys)];
-    const yMin = yRange[0];
-    const yMax = yRange[1];
+    const [yMin, yMax] = range || [Math.min(0, ...ys), Math.max(0.0001, ...ys)];
+    const xOf = (x) => left + (last.x === first.x ? 0 : ((x - first.x) / (last.x - first.x)) * chartW);
+    const yOf = (y) => top + chartH - ((y - yMin) / (yMax - yMin || 1)) * chartH;
 
-    ctx.strokeStyle = "#30363d";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padding.left, padding.top);
-    ctx.lineTo(padding.left, padding.top + chartH);
-    ctx.lineTo(padding.left + chartW, padding.top + chartH);
-    ctx.stroke();
-
-    ctx.fillStyle = "#8b949e";
-    ctx.font = "11px monospace";
-    ctx.fillText(fmt(yMax), 4, padding.top + 8);
-    ctx.fillText(fmt(yMin), 4, padding.top + chartH);
-    ctx.fillText("t=" + xMin, padding.left, canvas.height - 6);
-    ctx.fillText("t=" + xMax, padding.left + chartW - 30, canvas.height - 6);
-
-    ctx.strokeStyle = "#58a6ff";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    points.forEach((p, i) => {
-      const px = padding.left + (xMax === xMin ? 0 : ((p.x - xMin) / (xMax - xMin)) * chartW);
-      const py = padding.top + chartH - ((p.y - yMin) / (yMax - yMin || 1)) * chartH;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.stroke();
-  }
-
-  function drawBars(elementId, items) {
-    const container = document.getElementById(elementId);
-    if (!container) return;
-    if (!items || items.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">No data.</div></div>';
-      return;
+    for (const y of [yMin, (yMin + yMax) / 2, yMax]) {
+      write(ctx, format(y), left - 6, yOf(y) + 3, { align: "right" });
+      line(ctx, [[left, yOf(y)], [left + chartW, yOf(y)]], { color: y === yMin ? "#30363d" : "#21262d" });
     }
-    const canvas = addCanvas(container, listed(items.map(({ label, value }) => `${label} ${value}`)));
-    const ctx = canvas.getContext("2d");
+    const tickStep = Math.max(1, Math.floor((last.x - first.x) / 10));
+    for (let x = first.x; x <= last.x; x += tickStep) write(ctx, `T${x}`, xOf(x), height - 8, { align: "center" });
 
-    const labelWidth = 140;
-    const max = Math.max(1, ...items.map((i) => i.value));
-    const rowH = Math.min(24, (canvas.height - 20) / items.length);
-    items.forEach((item, i) => {
-      const y = 10 + i * rowH;
-      ctx.fillStyle = "#c9d1d9";
-      ctx.font = "12px monospace";
-      ctx.textBaseline = "middle";
-      ctx.fillText(item.label.slice(0, 18), 6, y + rowH / 2);
-      const barW = ((canvas.width - labelWidth - 40) * item.value) / max;
-      ctx.fillStyle = "#58a6ff";
-      ctx.fillRect(labelWidth, y + 2, Math.max(0, barW), rowH - 4);
-      ctx.fillStyle = "#8b949e";
-      ctx.fillText(String(item.value), labelWidth + barW + 6, y + rowH / 2);
+    line(ctx, points.map((p) => [xOf(p.x), yOf(p.y)]), { color: SERIES_COLOR, width: 2 });
+    // One tick alone has no line.
+    ctx.beginPath();
+    ctx.arc(xOf(last.x), yOf(last.y), 3, 0, Math.PI * 2);
+    ctx.fillStyle = SERIES_COLOR;
+    ctx.fill();
+
+    explain(chart, (x) => {
+      const near = points.reduce((best, p) => (Math.abs(xOf(p.x) - x) < Math.abs(xOf(best.x) - x) ? p : best));
+      return { lines: [`Tick ${near.x}`, `${name}: ${format(near.y)}`], box: [xOf(near.x), top, 0, chartH] };
     });
   }
 
-  function drawMatrixHeatmap(elementId, edges) {
-    const container = document.getElementById(elementId);
+  function drawVoiceBars() {
+    const agents = state.report.dialogue.voiceByAgent;
+    const container = chartRoom("voice-chart", agents);
     if (!container) return;
-    if (!edges || edges.length === 0) {
-      container.innerHTML = '<div class="empty-state"><div class="empty-state-text">No messages.</div></div>';
-      return;
-    }
+    const chart = addCanvas(container, `Messages of each agent: ${listed(agents.map((v) => `${v.agentId} ${v.speaks}`))}`);
+    const { ctx, width, height } = chart;
+    const left = 140;
+    const top = 10;
+    const rowH = Math.min(24, (height - 2 * top) / agents.length);
+    const chartW = width - left - 50;
+    const most = Math.max(1, ...agents.map((v) => v.speaks));
+    agents.forEach((v, i) => {
+      const y = top + i * rowH;
+      const w = (v.speaks / most) * chartW;
+      write(ctx, short(v.agentId, 20), left - 8, y + rowH / 2 + 4, { color: INK.text, align: "right" });
+      ctx.fillStyle = SERIES_COLOR;
+      ctx.fillRect(left, y + 2, w, rowH - 4);
+      write(ctx, String(v.speaks), left + w + 6, y + rowH / 2 + 4);
+    });
+    explain(chart, (x, y) => {
+      const i = Math.floor((y - top) / rowH);
+      return agents[i] ? { lines: [agents[i].agentId, plural(agents[i].speaks, "message")], box: [left, top + i * rowH, chartW, rowH] } : null;
+    });
+  }
+
+  /** The steps in use for counts up to `most`, each with the highest count that it stands for. */
+  function countSteps(most) {
+    const steps = Math.min(most, COUNT_STEPS.length);
+    return Array.from({ length: steps }, (_, i) => ({
+      ...COUNT_STEPS[steps === 1 ? 2 : Math.round((i * (COUNT_STEPS.length - 1)) / (steps - 1))],
+      upTo: Math.round(((i + 1) * most) / steps),
+    }));
+  }
+
+  function matrixLegend(edges) {
+    const steps = countSteps(Math.max(0, ...edges.map((e) => e.count)));
+    const items = steps.map(({ color, upTo }, i) => {
+      const from = i ? steps[i - 1].upTo + 1 : 1;
+      return [swatch(color), from === upTo ? String(upTo) : `${from}–${upTo}`];
+    });
+    return legend(items, "Messages from the agent of the row to the one of the column. An empty cell has none.");
+  }
+
+  function drawMatrix() {
+    const edges = state.report.dialogue.speakMatrix;
+    const container = chartRoom("speak-heatmap", edges, "No messages.");
+    if (!container) return;
     const froms = [...new Set(edges.map((e) => e.from))].sort();
     const tos = [...new Set(edges.map((e) => e.to))].sort();
-    const counts = new Map();
-    let maxCount = 0;
-    for (const e of edges) {
-      counts.set(`${e.from}|${e.to}`, e.count);
-      if (e.count > maxCount) maxCount = e.count;
-    }
+    const counts = new Map(edges.map((e) => [`${e.from}|${e.to}`, e.count]));
+    const steps = countSteps(Math.max(...edges.map((e) => e.count)));
 
-    const canvas = addCanvas(container, `Messages: ${listed(edges.map((e) => `${e.from} to ${e.to} ${e.count}`))}`, 136 + 24 * tos.length);
-    const ctx = canvas.getContext("2d");
+    const left = 130;
+    const top = 76;
+    // The name of the last column leans out of it.
+    const right = 50;
+    const chart = addCanvas(container, `Messages: ${listed(edges.map((e) => `${e.from} to ${receiver(e.to)} ${e.count}`))}`, left + right + 24 * tos.length);
+    const { ctx, width, height } = chart;
+    const cellW = Math.max(24, (width - left - right) / tos.length);
+    const cellH = Math.max(22, (height - top - 10) / froms.length);
 
-    const leftLabel = 120;
-    const topLabel = 70;
-    const cellW = Math.max(24, (canvas.width - leftLabel - 16) / tos.length);
-    const cellH = Math.max(22, (canvas.height - topLabel - 10) / froms.length);
-
-    ctx.font = "11px monospace";
-    ctx.fillStyle = "#8b949e";
-    for (let i = 0; i < tos.length; i++) {
-      const x = leftLabel + i * cellW + cellW / 2;
+    tos.forEach((to, j) => {
       ctx.save();
-      ctx.translate(x, topLabel - 6);
+      ctx.translate(left + j * cellW + cellW / 2, top - 6);
       ctx.rotate(-Math.PI / 4);
-      ctx.fillText((tos[i] || "").slice(0, 10), 0, 0);
+      write(ctx, short(receiver(to), 14), 0, 0);
       ctx.restore();
-    }
-    ctx.fillStyle = "#c9d1d9";
-    for (let i = 0; i < froms.length; i++) {
-      ctx.fillText((froms[i] || "").slice(0, 12), 6, topLabel + i * cellH + cellH / 2 + 4);
-    }
+    });
+    froms.forEach((from, i) => {
+      const y = top + i * cellH;
+      write(ctx, short(from, 18), left - 8, y + cellH / 2 + 4, { color: INK.text, align: "right" });
+      tos.forEach((to, j) => {
+        const count = counts.get(`${from}|${to}`) || 0;
+        const step = count ? steps.find(({ upTo }) => count <= upTo) : null;
+        ctx.fillStyle = step ? step.color : "#161b22";
+        ctx.fillRect(left + j * cellW + 1, y + 1, cellW - 2, cellH - 2);
+        if (step) write(ctx, String(count), left + j * cellW + cellW / 2, y + cellH / 2 + 4, { color: step.ink, align: "center" });
+      });
+    });
 
-    for (let i = 0; i < froms.length; i++) {
-      for (let j = 0; j < tos.length; j++) {
-        const c = counts.get(`${froms[i]}|${tos[j]}`) || 0;
-        const intensity = c === 0 ? 0 : Math.min(1, c / maxCount);
-        ctx.fillStyle = intensity === 0
-          ? "#161b22"
-          : `rgba(88,166,255,${0.15 + intensity * 0.8})`;
-        ctx.fillRect(leftLabel + j * cellW + 2, topLabel + i * cellH + 2, cellW - 4, cellH - 4);
-        if (c > 0) {
-          ctx.fillStyle = intensity > 0.5 ? "#0d1117" : "#c9d1d9";
-          ctx.fillText(String(c), leftLabel + j * cellW + cellW / 2 - 4, topLabel + i * cellH + cellH / 2 + 4);
-        }
-      }
-    }
+    explain(chart, (x, y) => {
+      const [i, j] = [Math.floor((y - top) / cellH), Math.floor((x - left) / cellW)];
+      if (!froms[i] || !tos[j]) return null;
+      return {
+        lines: [`${froms[i]} to ${receiver(tos[j])}`, plural(counts.get(`${froms[i]}|${tos[j]}`) || 0, "message")],
+        box: [left + j * cellW, top + i * cellH, cellW, cellH],
+      };
+    });
   }
 
   // ── Utilities ──────────────────────────────────────────────────────
