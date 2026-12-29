@@ -84,9 +84,9 @@ async function generateArc(
     .map((t) => `t=${t.tick} [${t.type}] ${t.description}`)
     .join("\n");
   const system =
-    "Sei un sociologo che riassume una simulazione multi-agente in italiano. Rispondi esclusivamente con JSON valido del tipo [{\"phase\":\"pre|trigger|post|full\",\"summary\":\"...\"}].";
+    "You are a sociologist who sums up a multi-agent simulation. Write in English, whatever the language of the events. Answer only with valid JSON like [{\"phase\":\"pre|trigger|post|full\",\"summary\":\"...\"}].";
   const perceptionBlock = insights ? buildPerceptionPromptBlock(insights) : "";
-  const user = `Scenario: ${report.summary.worldId}\nTrigger tick: ${triggerTick ?? "nessuno"}\nEventi:\n${snippets}${perceptionBlock}\nProduci 3 fasi (pre, trigger, post) se esiste un trigger, altrimenti una sola fase full.`;
+  const user = `Scenario: ${report.summary.worldId}\nTrigger tick: ${triggerTick ?? "none"}\nEvents:\n${snippets}${perceptionBlock}\nGive 3 phases (pre, trigger, post) if there is a trigger, otherwise a single full phase.`;
   const response = await adapter.chat(
     [
       { role: "system", content: system },
@@ -110,14 +110,14 @@ async function generatePerAgentArc(
   const personAgents = report.agents.filter((a) => a.role !== "control");
   if (personAgents.length === 0) return [];
   const system =
-    "Sei un sociologo. Produci un arco narrativo (max 300 caratteri) per ciascun agente in italiano. Output JSON: [{\"agentId\":\"...\",\"arc\":\"...\"}].";
+    "You are a sociologist. Write the narrative arc of each agent, in English and in 300 characters at most. Output JSON: [{\"agentId\":\"...\",\"arc\":\"...\"}].";
   const profiles = personAgents
     .map((a) => {
       const moods = a.moodTrajectory.map((s) => s.mood).join(" -> ");
-      return `- ${a.agentId} (${a.name}, ${a.personality.join("/")}): azioni=${a.totalActions}, mood=${moods}`;
+      return `- ${a.agentId} (${a.name}, ${a.personality.join("/")}): actions=${a.totalActions}, mood=${moods}`;
     })
     .join("\n");
-  const user = `Agenti:\n${profiles}\nOutput JSON puro.`;
+  const user = `Agents:\n${profiles}\nOutput JSON only.`;
   const response = await adapter.chat(
     [
       { role: "system", content: system },
@@ -161,7 +161,7 @@ async function generateQuotes(
     .join("\n");
   if (!spoken) return [];
   const system =
-    "Estrai 5 citazioni emblematiche dalla simulazione. JSON: [{\"agentId\":\"...\",\"tick\":0,\"content\":\"...\",\"tag\":\"tensione|cooperazione|dubbio|adesione|protesta\"}].";
+    "Pick 5 emblematic quotes from the simulation. Copy them word for word, without translating them. JSON: [{\"agentId\":\"...\",\"tick\":0,\"content\":\"...\",\"tag\":\"tension|cooperation|doubt|support|protest\"}].";
   const response = await adapter.chat(
     [
       { role: "system", content: system },
@@ -181,7 +181,7 @@ async function generateQuotes(
       agentId: String(q.agentId ?? ""),
       tick: Number(q.tick ?? 0),
       content: String(q.content ?? "").trim(),
-      tag: String(q.tag ?? "generico"),
+      tag: String(q.tag ?? "general"),
     }))
     .filter((q) => q.agentId && q.content);
 }
@@ -221,27 +221,29 @@ function fallbackNarrative(
 function fallbackArc(report: SimulationReport): NarrativeArc[] {
   const triggerTick = report.shock?.triggerTick;
   if (triggerTick != null) {
+    const recoveryTicks = report.shock?.recoveryTicks;
+    const recovery = recoveryTicks == null ? "no recovery" : `recovery in ${recoveryTicks} ticks`;
     return [
       {
         phase: "pre",
         summary: report.shock?.pre
-          ? `Pre-trigger (fino a t=${triggerTick - 1}): mood dominante ${report.shock.pre.avgMood}, energia media ${report.shock.pre.avgEnergy}.`
-          : "Nessuna misura prima del trigger.",
+          ? `Before the trigger (up to t=${triggerTick - 1}): dominant mood ${report.shock.pre.avgMood}, average energy ${report.shock.pre.avgEnergy}.`
+          : "Nothing was measured before the trigger.",
       },
       {
         phase: "trigger",
-        summary: `Trigger a t=${triggerTick}: ${report.shock?.description ?? "policy attivata"}.`,
+        summary: `Trigger at t=${triggerTick}: ${report.shock?.description ?? "policy enabled"}.`,
       },
       {
         phase: "post",
-        summary: `Post-trigger: mood ${report.shock?.post.avgMood ?? "n/d"}, energia ${report.shock?.post.avgEnergy ?? 0}, recovery in ${report.shock?.recoveryTicks ?? "mai"} tick.`,
+        summary: `After the trigger: dominant mood ${report.shock?.post.avgMood ?? "unknown"}, average energy ${report.shock?.post.avgEnergy ?? 0}, ${recovery}.`,
       },
     ];
   }
   return [
     {
       phase: "full",
-      summary: `Simulazione di ${report.summary.totalTicks} tick con ${report.summary.agentCount} agenti e ${report.summary.totalActions} azioni.`,
+      summary: `A simulation with ${report.summary.agentCount} agents, ${report.summary.totalTicks} ticks and ${report.summary.totalActions} actions.`,
     },
   ];
 }
@@ -253,7 +255,7 @@ function fallbackPerAgentArc(report: SimulationReport): AgentArc[] {
 }
 
 function fallbackAgentArc(a: { name: string; totalActions: number; actions: { speak: number } }): string {
-  return `${a.name}: ${a.totalActions} azioni totali, ${a.actions.speak} interventi verbali.`;
+  return `${a.name}: ${a.totalActions} actions, ${a.actions.speak} of them messages.`;
 }
 
 function fallbackQuotes(report: SimulationReport): NarrativeQuote[] {
@@ -269,7 +271,7 @@ function fallbackQuotes(report: SimulationReport): NarrativeQuote[] {
       agentId: a.agentId,
       tick: a.tick,
       content: content.slice(0, 200),
-      tag: "generico",
+      tag: "general",
     };
   });
 }
@@ -347,18 +349,18 @@ function collectCriticalNeedMoments(
 }
 
 function buildPerceptionPromptBlock(insights: PerceptionInsights): string {
-  const lines: string[] = ["", "Contesto percettivo:"];
+  const lines: string[] = ["", "Perception:"];
   if (insights.dominantTopics.length > 0) {
-    lines.push("- Topic principali:");
+    lines.push("- Main topics:");
     for (const t of insights.dominantTopics.slice(0, 3)) {
       const label = t.label ?? t.id;
-      const parts = t.participants.length > 0 ? t.participants.join(", ") : "(nessuno)";
-      lines.push(`  • ${label}: ${t.stimuliCount} stimoli, partecipanti ${parts}`);
+      const parts = t.participants.length > 0 ? t.participants.join(", ") : "(none)";
+      lines.push(`  • ${label}: ${t.stimuliCount} stimuli, participants ${parts}`);
     }
   }
-  lines.push(`- Silence ratio: ${(insights.silenceRatio * 100).toFixed(0)}% (perceive su perceive+speak)`);
+  lines.push(`- Silence ratio: ${(insights.silenceRatio * 100).toFixed(0)}% (perceive out of perceive+speak)`);
   if (insights.criticalNeedMoments.length > 0) {
-    lines.push(`- Picchi di need critici: ${insights.criticalNeedMoments.length}`);
+    lines.push(`- Peaks of critical needs: ${insights.criticalNeedMoments.length}`);
   }
   return `\n${lines.join("\n")}\n`;
 }

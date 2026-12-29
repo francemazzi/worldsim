@@ -79,7 +79,7 @@ describe("the address of a page of Studio", () => {
     ["an agent", async (tab) => { await tab.go("agents"); await tab.click("[data-agent-detail=bruno]"); }, { page: "agents", agent: "bruno" }, "h1", "bruno"],
     ["the reasons of an action", async (tab) => { await tab.go("events"); await tab.click('[data-why="bruno:3:1"]'); }, { page: "why", action: "bruno:3:1" }, "#why-action", "bruno heard it 3"],
     ["the report", (tab) => tab.go("report"), { page: "report" }, "#page", "111"],
-    ["a section of the report", async (tab) => { await tab.go("report"); await tab.click("[data-report-subtab=network]"); }, { page: "report", section: "network" }, "[data-report-subtab][aria-pressed=true]", "Rete"],
+    ["a section of the report", async (tab) => { await tab.go("report"); await tab.click("[data-report-subtab=network]"); }, { page: "report", section: "network" }, "[data-report-subtab][aria-pressed=true]", "Network"],
     ["the runs", (tab) => tab.go("worlds"), { page: "worlds" }, "h1", "World Runs"],
     ["the perception of an agent", async (tab) => {
       await tab.go("perception");
@@ -111,7 +111,7 @@ describe("the address of a page of Studio", () => {
     await tab.shows("h1", "ada");
     await tab.go("report");
     await tab.click("[data-report-subtab=dialogue]");
-    await tab.shows("[aria-pressed=true]", "Dialogica");
+    await tab.shows("[aria-pressed=true]", "Dialogue");
     const selector = tab.document.getElementById("world-selector");
     selector.value = "square";
     selector.dispatchEvent(new tab.window.Event("change"));
@@ -121,9 +121,9 @@ describe("the address of a page of Studio", () => {
     const back = () => tab.window.history.back();
     back();
     await tab.run("third");
-    await tab.shows("[aria-pressed=true]", "Dialogica");
+    await tab.shows("[aria-pressed=true]", "Dialogue");
     back();
-    await tab.shows("[aria-pressed=true]", "Panoramica");
+    await tab.shows("[aria-pressed=true]", "Overview");
     back();
     await tab.shows("h1", "ada");
     back();

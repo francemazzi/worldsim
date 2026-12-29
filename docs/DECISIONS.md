@@ -57,6 +57,7 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | D-019 | 2026-12-28 | ADR 020 is accepted: a function can decide in place of the model of a person, and a person can get a stronger model for some ticks within a limit of the world. No claim that such a population behaves like one on models only. The maintainer asked the coding agent to choose on their behalf | Issue [65](https://github.com/francemazzi/worldsim/issues/65) |
 | D-020 | 2026-12-28 | ADR 021 is accepted: WorldSim stays one package, lint keeps domains and Studio out of the core, and the PDF reader is optional from 2.0. The maintainer asked the coding agent to choose on their behalf | Issue [69](https://github.com/francemazzi/worldsim/issues/69) |
 | D-021 | 2026-12-28 | The balanced emergence study runs on two models of different vendors on a local computer, at no cost, and its chart is published next to the old one. This follows D-015: paid models still need a budget. The maintainer then asked to put it in the README too | Issues [64](https://github.com/francemazzi/worldsim/issues/64), [10](https://github.com/francemazzi/worldsim/issues/10) |
+| D-022 | 2026-12-29 | Studio is in English only, with the text that it writes about a run: the reasons of the archetypes and the narrative. Agents keep the language of their prompts, which ADR 012 decides (was OQ-011) | Maintainer |
 
 ## Open questions
 
@@ -67,7 +68,6 @@ Proposed means written up with a recommendation and waiting for the maintainer.
 | OQ-008 | Should 2.0 refuse a database store without a scope, or give it the scope of its world? | Until then a shared database only causes a warning | RM-053 |
 | OQ-009 | Do long runs need a saved state, to resume without repeating everything before? | A replay makes no calls but repeats the work of the engine. It would need plugins to save and load themselves | RM-037 |
 | OQ-010 | Should Studio keep one page for each feature, or be organised in a few areas around the running world? | Every new view has to find its place in it. The answer depends on who Studio is for (OQ-001) and needs an ADR | RM-079 |
-| OQ-011 | Is Studio in English only, or also in Italian, as prompts are ([ADR 012](./adr/012-prompt-locale.md))? | Its pages mix the two today | RM-076 |
 
 ## Known divergences
 

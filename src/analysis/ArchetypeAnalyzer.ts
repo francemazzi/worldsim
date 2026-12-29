@@ -126,13 +126,13 @@ interface RationaleInputs {
 function buildRationale(archetype: ReactionArchetype, m: RationaleInputs): string {
   switch (archetype) {
     case "compliant":
-      return `${pct(m.toolRatio)} di azioni sono tool_call, ${m.violations} violazioni, swing dell'umore ${m.moodSwing.toFixed(2)}.`;
+      return `${pct(m.toolRatio)} of actions are tool calls, violations: ${m.violations}, mood swing: ${m.moodSwing.toFixed(2)}.`;
     case "skeptic":
-      return `${pct(m.observeRatio)} di azioni sono observe, ${pct(m.questionRatio)} dei speak contengono domande.`;
+      return `${pct(m.observeRatio)} of actions are observations, ${pct(m.questionRatio)} of messages ask a question.`;
     case "resistant":
-      return `${m.statusWithReason} status change motivati e ${m.violations} violazioni registrate.`;
+      return `Status changes with a reason: ${m.statusWithReason}, violations: ${m.violations}.`;
     case "apathetic":
-      return `Attività pari a ${pct(m.activityRatio)} della durata, trend energia ${m.energyTrend.toFixed(2)}.`;
+      return `Activity: ${pct(m.activityRatio)} of the length of the run, energy trend: ${m.energyTrend.toFixed(2)}.`;
   }
 }
 
