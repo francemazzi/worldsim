@@ -16,11 +16,13 @@ import { registerScenarioApi, type ScenarioPreset } from "./api/scenarioApi.js";
 import { registerPerceptionApi } from "./api/perceptionApi.js";
 import { journalOf, registerExplainApi } from "./api/explainApi.js";
 import { registerBranchApi, type BranchRequest } from "./api/branchApi.js";
+import { registerChangesApi } from "./api/changesApi.js";
 import { registerWorldApi, type WorldAction } from "./api/worldApi.js";
 import { createScenario } from "../scenario/createScenario.js";
 import type { StoreRefs } from "./StoreDetector.js";
 import { STUDIO_DEFAULTS } from "./StudioConfig.js";
 import { MultiWorldRegistry, type BranchOrigin, type RunOrigin, type RunQuery, type StudioRun } from "./MultiWorldRegistry.js";
+import { ChangeHistory } from "./ChangeHistory.js";
 import { forPage, LiveUpdates, numberedLog } from "./LiveUpdates.js";
 import { withRun } from "./withRun.js";
 import { ServerAccess, type ServerAccessOptions } from "../security/ServerAccess.js";
@@ -71,6 +73,7 @@ export class StudioServer {
   private scenarioPresets: ScenarioPreset[];
   private worldRegistry: MultiWorldRegistry;
   private readonly live = new Map<StudioRun, LiveUpdates>();
+  private readonly changes = new Map<StudioRun, ChangeHistory>();
   private access: ServerAccess;
   private readonly record: string | undefined;
   private readonly diagnostics: boolean;
@@ -144,6 +147,7 @@ export class StudioServer {
   private addRun(engine: WorldEngine, stores: StoreRefs, reportGetter?: () => SimulationReport | null, origin?: RunOrigin): StudioRun {
     const run = this.worldRegistry.registerRun(engine, stores, reportGetter, origin);
     this.sendStatus(run, "running");
+    this.changes.set(run, new ChangeHistory(engine));
     this.live.set(run, new LiveUpdates(run, (update) => this.io.emit("world:update", update)));
     return run;
   }
@@ -206,6 +210,7 @@ export class StudioServer {
     registerStoresApi(this.router, this.worldRegistry);
     registerAgentsApi(this.router, run);
     registerEventsApi(this.router, run);
+    registerChangesApi(this.router, run, (of) => this.changes.get(of)!);
     registerPerceptionApi(this.router, run);
     registerWorldApi(this.router, run, (of, action) => this.control(of, action));
     registerExplainApi(this.router, run, this.diagnostics);

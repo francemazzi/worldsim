@@ -117,13 +117,14 @@ Suggested order: RM-001 and RM-002, then RM-003, RM-008 and RM-009, then RM-004,
 | RM-038 | Scale with real models | AUD-007 | RM-013, RM-014 | L | todo | Published tiers at 50, 100 and more agents over long runs |
 | RM-039 | Federation phases 2 to 5 | Old phase 5, [federation](./federation.md) | ADR 001, RM-003 | L | todo | Directory, calls and travel work across worlds |
 | RM-040 | Studio views for relationships, moods and beliefs over time | Old phase 4 | RM-012 | M | todo | Views read from recorded runs |
-| RM-079 | Studio organised around the running world, instead of one page for each feature | [Studio review](#studio-review) | OQ-010, RM-074, RM-078 | L | todo | The first page says what is happening, who changed and after which intervention; events read as sentences with names; an agent and the reason for an action open without leaving the page |
+| RM-079 | The first page of Studio says what is happening, and details open beside the page | [Studio review](#studio-review) | RM-074, RM-078 | M | done | The first page says what is happening, who changed and after which intervention; events read as sentences with names; an agent and the reason for an action open without leaving the page; the menu does not change |
+| RM-081 | The menu of Studio in a few areas, instead of one page for each feature. Before the views of RM-040 | [Studio review](#studio-review) | ADR 022 (proposed), RM-079 | M | todo | The menu shows the areas of the ADR; a test opens each address of before and finds the same content |
 | RM-041 | SDK for custom interfaces | Old phase 5 | RM-003 | M | todo | An external app can follow and control a run through a documented API |
 | RM-042 | [Irrigation consortium demo](./guide/example-scenarios.md#one-reservoir-two-ways-to-share-it) comparing two water policies | [Issue 63](https://github.com/francemazzi/worldsim/issues/63) | RM-033, RM-034, RM-059 | M | done | Without a model, the water balance closes in both branches, which are identical up to the fork. Whether people would negotiate like this is a question for real data (RM-050) |
 
 ## Studio review
 
-RM-079 is a proposal of 2026-12-28 that the maintainer has not confirmed. RM-073 to RM-078 and RM-080, found in the same review, are done. All eight come from the code at `8639f70` and from one run, not repeated, of the `community-demo` scenario: 10 agents and 8 ticks, with scripted replies instead of a model. Conversations, Semantic Search and an active perception layer were not tried.
+RM-073 to RM-080 are done. RM-081 is the part of RM-079 about the menu, which waits for [ADR 022](./adr/022-studio-areas.md). All of them come from the code at `8639f70` and from one run, not repeated, of the `community-demo` scenario: 10 agents and 8 ticks, with scripted replies instead of a model. Conversations, Semantic Search and an active perception layer were not tried.
 
 | Item | What was found |
 |---|---|
@@ -134,9 +135,10 @@ RM-079 is a proposal of 2026-12-28 that the maintainer has not confirmed. RM-073
 | RM-076 | The Report page has an English title and [Italian tabs](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L1676). The same page showed Italian text that `src/analysis` wrote: the reasons of the archetypes and the narrative. The test looks at the endings of words, so a few Italian words can get through |
 | RM-077 | The heatmap has no legend, and no chart gives a value when pointed at. The energy chart draws one line for each agent, two of them in [similar greens](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L2292). The graph writes [the type on every relationship](https://github.com/francemazzi/worldsim/blob/8639f70/src/studio/ui/app.js#L515). Canvases ignore the pixel density of the screen. While fixing it, `/api/graph` turned out to keep one direction of each relationship and to leave out the other: it gave 36 of the 72 of the same scenario. Tests compute how colours look with protanopia, deuteranopia and tritanopia, from a published model. Nobody with colour blindness has tried them |
 | RM-078 | The address was the same on every page, so reloading went back to the dashboard. The filters of the event log, the text of a search and the runs chosen for a comparison are still not in the address |
-| RM-079 | The dashboard gives most of its first screen to totals. The event log shows internal names, such as `action:executed`, and in this run it showed the IDs of agents instead of their names |
+| RM-079 | The dashboard began with five totals, and no page said who had changed after an intervention. The event log shows internal names, such as `action:executed`, and in this run it showed the IDs of agents instead of their names. An agent and the reason for an action took the place of the page |
+| RM-081 | The menu has 11 entries at the same level, one for each feature |
 
-Next: RM-079, once OQ-010 is answered.
+Next: RM-081, once ADR 022 is accepted.
 
 ## Exploring — not committed
 

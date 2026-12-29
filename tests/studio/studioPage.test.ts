@@ -74,7 +74,7 @@ async function open({ agents = 3, total = 0 } = {}) {
       if (!lost) handlers["world:update"]!({ worldId: "w", runId: "r", status: "running", tick: 2, activeAgents: 1, totalAgents: 1, eventCount: log.length, events, statuses: {}, ...over });
       await drawn();
     },
-    shown: () => [...document.querySelectorAll("#page .event-agent")].map((el: any) => Number(el.textContent.slice(1))),
+    shown: () => [...document.querySelectorAll("#page .event-agent")].map((el: any) => Number(/\d+$/.exec(el.textContent)![0])),
     nodes: () => document.querySelectorAll("#page *").length,
   };
 }
@@ -115,7 +115,7 @@ describe("the page of Studio", () => {
   it("keeps a bounded number of nodes for an agent with 10,000 memories and relationships", async () => {
     const studio = await open({ agents: MANY });
     await studio.go("agents");
-    await studio.click("[data-agent-detail=a0]");
+    await studio.click("[data-agent=a0]");
     expect(studio.document.querySelectorAll(".memory-item")).toHaveLength(100);
     expect(studio.nodes()).toBeLessThan(1500);
     await studio.click('[data-list="memories"]', "Next");
@@ -168,9 +168,156 @@ describe("the page of Studio", () => {
       { ...event(1), payload: { actionId: "x", actionType: "speak", payload: "Water <b>" } },
       { ...event(2), payload: { reason: "y".repeat(500) } },
     ] } });
-    const [long, speech] = [...studio.document.querySelectorAll("#page .event-payload")].map((el: any) => el.textContent);
-    expect(speech).toBe("speak: Water <b>");
-    expect(long).toHaveLength(200);
+    const [long, speech] = [...studio.document.querySelectorAll("#page .event-text")].map((el: any) => el.textContent.trim());
+    expect(speech).toBe("Agent 1 said Water <b>");
+    expect(long).toMatch(/^Agent 2 action:executed \{"reason":"y+$/);
+    expect(long!.length).toBeLessThan(240);
+  });
+
+  describe("the sentences of the events", () => {
+    const WORLD = "world";
+    it.each<[string, string, unknown, string, string?]>([
+      ["speech", "action:executed", { actionId: "x", actionType: "speak", payload: '"Water"' }, "Agent 1 said Water"],
+      ["an action without words", "action:executed", { actionId: "x", actionType: "observe", payload: null }, "Agent 1 looked around"],
+      ["a tool that a gate allowed", "action:executed", { actionId: "x", actionType: "tool_call", payload: { toolName: "pump", input: {} } }, "Agent 1 used pump"],
+      ["tools without their names", "action:executed", { actionId: "x", actionType: "tool_call", payload: { toolResults: [{ name: "Well" }, {}], summary: "It is low" } }, "Agent 1 used 2 tools: It is low"],
+      ["a verdict", "action:blocked", { actionId: "x", actionType: "interact", payload: "Take water", verdict: "blocked", reason: "too_much" }, "Agent 1 acted: Take water Verdict: blocked: too much"],
+      ["no verdict", "action:undecided", { actionId: "x", actionType: "speak", payload: "Hi", verdict: "undecided", reason: "no verdict for this action" }, "Agent 1 said Hi No verdict"],
+      ["who paused an agent", "agent:pause", { requestedBy: "a2", reason: "tired" }, "Agent 1 was paused by Agent 2: tired"],
+      ["a lost message", "message:expired", { from: "a0", reason: "too_old" }, "Agent 1 did not read a message from Agent 0: too old"],
+      ["an intervention", "intervention:applied", {
+        interventionId: "tax", tick: 1, cause: "mayor", publicEvent: { text: "Pay", recipients: ["a0"], cancelled: false }, privateMessage: { recipients: ["a0", "a1"], unreachable: [] },
+        entityState: [{ entityId: "well", before: { level: 9 }, after: { level: 4, open: false } }], rulesPatch: { added: ["r1"], removed: ["r2", "r3"] },
+      }, "Intervention tax by mayor: 1 agent was told Pay; a private message went to Agent 0, Agent 1; well changed: level from 9 to 4, open from nothing to false; new rule: r1; rules removed: r2, r3", WORLD],
+      ["an agent that Studio does not know", "agent:error", { error: "<b>no</b>" }, "stranger could not finish the turn: <b>no</b>", "stranger"],
+      ["a kind that has no sentence", "constructor", { a: 1 }, 'Agent 1 constructor {"a":1}'],
+      ["a payload that is missing", "agent:resumed", undefined, "Agent 1 agent:resumed"],
+    ])("say %s", async (_name, type, payload, expected, agentId = "a1") => {
+      const studio = await open();
+      await studio.go("events");
+      await studio.logs(0, { over: { eventCount: 1, events: [{ ...event(0, type), agentId, payload }] } });
+      expect(studio.document.querySelector("#page .event-text").textContent.replace(/\s+/g, " ").trim()).toBe(expected);
+      expect(studio.document.querySelector("#page .event-type").textContent).toBe(type);
+    });
+
+    it("tell apart two agents with the same name", async () => {
+      const studio = await open({ total: 3 });
+      studio.snapshot({ agents: [{ ...agent(0), name: "Anna" }, { ...agent(1), name: "Anna" }, { ...agent(2), name: "Bruno" }] });
+      await studio.go("events");
+      expect([...studio.document.querySelectorAll("#page .event-agent")].map((el: any) => el.textContent)).toEqual(["Bruno", "Anna (a1)", "Anna (a0)"]);
+    });
+  });
+
+  describe("the first page", () => {
+    const start = { id: "start", tick: 1, interventions: [] };
+    const tax = { id: "4", tick: 4, interventions: [{ interventionId: "tax", tick: 4, publicEvent: { text: "Pay", recipients: ["a0", "a1"], cancelled: false } }] };
+    const change = (id: string, before: [string, number], now: [string, number]) =>
+      ({ id, name: id, before: { mood: before[0], energy: before[1] }, now: { mood: now[0], energy: now[1] } });
+    /** Studio with an answer for each moment that is asked for. */
+    async function first(answers: Record<string, unknown>) {
+      const studio = await open({ total: 20 });
+      const answer = page.window.fetch;
+      const asked: string[] = [];
+      page.window.fetch = async (url: string) => {
+        const { pathname, searchParams } = new URL(url, "http://localhost");
+        if (pathname !== "/api/changes") return answer(url);
+        const since = searchParams.get("since") ?? "";
+        asked.push(since);
+        return { status: 200, ok: true, json: async () => structuredClone(answers[since] ?? { error: "Unknown moment" }) };
+      };
+      await studio.go("agents");
+      await studio.go("dashboard");
+      const text = (selector: string) => studio.document.querySelector(selector).textContent.replace(/\s+/g, " ").trim();
+      const choose = async (moment: string) => {
+        const select = studio.document.getElementById("changes-since");
+        select.value = moment;
+        select.dispatchEvent(new page.window.Event("change"));
+        await studio.drawn();
+      };
+      return { ...studio, asked, text, choose };
+    }
+    const latest = { moments: [start, tax], since: "4", changed: 2, moods: 1, total: 3, agents: [change("a1", ["calm", 80], ["angry", 60]), change("a0", ["calm", 50], ["calm", 40])] };
+
+    it("says what is happening, who changed and after which intervention", async () => {
+      const studio = await first({ "": latest });
+      expect(studio.text(".now")).toBe("w is running, at tick 1.");
+      expect(studio.text(".intervention")).toBe("Intervention tax: 2 agents were told Pay");
+      expect(studio.text("#changes")).toContain("not necessarily because of it");
+      expect(studio.text("#changes")).toContain("1 of 3 agents has another mood, 1 more changed only in energy.");
+      const rows = [...studio.document.querySelectorAll(".change-row")].map((row: any) => row.textContent.replace(/\s+/g, " ").trim());
+      expect(rows).toEqual(["Agent 1 calm → angry energy 80 → 60", "Agent 0 still calm energy 50 → 40"]);
+      expect(studio.document.querySelectorAll("#happening .event-row")).toHaveLength(8);
+    });
+
+    it("compares with another moment, and goes back to the latest when that one is gone", async () => {
+      const answers: Record<string, unknown> = { "": latest, start: { ...latest, since: "start", changed: 0, moods: 0, agents: [] } };
+      const studio = await first(answers);
+      await studio.choose("start");
+      expect(studio.text("#changes")).toContain("Nobody has changed since.");
+      delete answers["start"];
+      await studio.go("dashboard");
+      expect(studio.text(".intervention")).toContain("tax");
+      expect(studio.asked.slice(-3)).toEqual(["start", "start", ""]);
+    });
+
+    it("says so when there is nothing to compare, and when there is no world", async () => {
+      const studio = await first({ "": { moments: [], since: null, agents: [], changed: 0, moods: 0, total: 3 } });
+      expect(studio.text("#changes")).toContain("nothing to compare");
+      page.window.close();
+      page = new JSDOM('<div id="app"></div>', { runScripts: "outside-only", pretendToBeVisual: true, url: "http://localhost/" });
+      page.window.io = () => ({ on: () => {}, emit: () => {} });
+      page.window.fetch = async () => ({ status: 200, ok: true, json: async () => ({ stores: {} }) });
+      page.window.eval(SCRIPT);
+      await new Promise((resolve) => { setTimeout(resolve, 60); });
+      expect(page.window.document.querySelector(".now").textContent).toBe("There is no world yet.");
+      expect(page.window.document.getElementById("changes")).toBeNull();
+      page.window.document.querySelector("#page [data-nav=scenarios]").click();
+      await new Promise((resolve) => { setTimeout(resolve, 60); });
+      expect(page.window.document.querySelector("h1").textContent).toBe("Scenarios");
+    });
+  });
+
+  describe("the panel beside the page", () => {
+    it("opens over any page and leaves its rows where they are", async () => {
+      const studio = await open({ total: 1000 });
+      await studio.go("events");
+      studio.snapshot({ agents: [agent(850)] });
+      await studio.click('[data-list="events"]', "Next");
+      const rows = studio.shown();
+      await studio.click("#page [data-agent=a850]");
+      expect(studio.document.getElementById("panel-title").textContent).toBe("Agent 850");
+      expect(studio.shown()).toEqual(rows);
+      page.window.history.back();
+      await studio.drawn();
+      expect(studio.document.getElementById("panel").hidden).toBe(true);
+      expect(studio.shown()).toEqual(rows);
+      expect(studio.document.activeElement.getAttribute("data-agent")).toBe("a850");
+    });
+
+    it("goes back through what was open in it, and closes with the page", async () => {
+      const studio = await open();
+      const title = () => studio.document.getElementById("panel-title")?.textContent;
+      await studio.go("agents");
+      await studio.click("#page [data-agent=a0]");
+      expect(studio.document.getElementById("panel-back")).toBeNull();
+      await studio.click("#panel [data-agent=a2]");
+      expect(title()).toBe("Agent 2");
+      await studio.click("#panel-back");
+      expect([title(), studio.document.getElementById("panel-back")]).toEqual(["Agent 0", null]);
+      await studio.go("events");
+      expect(title()).toBeUndefined();
+    });
+
+    it("follows the agent while the world goes on", async () => {
+      const studio = await open();
+      await studio.go("agents");
+      await studio.click("#page [data-agent=a0]");
+      const answer = page.window.fetch;
+      page.window.fetch = async (url: string) => (new URL(url, "http://localhost").pathname === "/api/agents/a0"
+        ? { status: 200, ok: true, json: async () => ({ ...agent(0), state: { mood: "furious", energy: 1, goals: [] } }) } : answer(url));
+      await studio.logs(1);
+      await expect.poll(() => studio.document.getElementById("panel").textContent, { timeout: 2000 }).toContain("furious");
+    });
   });
 
   it("does not draw again a part that has not changed", async () => {
@@ -398,17 +545,21 @@ describe("the page of Studio", () => {
       expect(studio.heading()).toBe("Agents");
       expect(studio.document.activeElement.id).toBe("page");
       await studio.enter("Agent 0");
-      expect(studio.heading()).toBe("Agent 0");
-      expect(studio.document.activeElement.id).toBe("page");
-      await studio.enter(/Back to Agents/);
       expect(studio.heading()).toBe("Agents");
+      expect(studio.document.getElementById("panel-title").textContent).toBe("Agent 0");
+      expect(studio.document.activeElement.id).toBe("panel");
+      await studio.enter("Close the panel");
+      expect(studio.document.activeElement.textContent).toBe("Agent 0");
 
       await studio.enter("Event Log");
-      await studio.logs(0, { over: { eventCount: 4, events: [{ ...event(3), agentName: "Anna", payload: ACTIONS["action:executed"] }] } });
-      await studio.enter("Why? Anna, speak, T0");
-      expect(studio.heading()).toBe("Why did they act?");
-      await studio.enter("Back");
+      await studio.logs(0, { over: { eventCount: 4, events: [{ ...event(3), agentId: "a1", payload: ACTIONS["action:executed"] }] } });
+      await studio.enter("Why? Agent 1, speak, T0");
+      expect(studio.document.getElementById("panel-title").textContent).toBe("Why did they act?");
       expect(studio.heading()).toBe("Event Log");
+      studio.document.dispatchEvent(new page.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await studio.drawn();
+      expect(studio.document.getElementById("panel").hidden).toBe(true);
+      expect(studio.document.activeElement.getAttribute("data-why")).toBe("act-1");
 
       await studio.enter("Report");
       expect(studio.heading()).toBe("Simulation Report");
@@ -430,7 +581,10 @@ describe("the page of Studio", () => {
         expect(document.getElementById(document.querySelector("main").getAttribute("aria-labelledby")).tagName, where).toBe("H1");
         const unnamed = studio.stops().filter((el) => !studio.nameOf(el));
         expect(unnamed.map((el) => el.outerHTML), where).toEqual([]);
-        const names = studio.stops().filter((el) => el.tagName === "BUTTON").map(studio.nameOf);
+        // The same agent can be on the page and in the panel, and both open it.
+        const agents = new Set<string>();
+        const again = (el: any) => el.dataset.agent && (agents.has(el.dataset.agent) || !agents.add(el.dataset.agent));
+        const names = studio.stops().filter((el) => el.tagName === "BUTTON" && !again(el)).map(studio.nameOf);
         expect(names.filter((name, i) => names.indexOf(name) !== i), where).toEqual([]);
         for (const canvas of document.querySelectorAll("canvas")) expect(canvas.getAttribute("aria-label"), where).toBeTruthy();
       };
@@ -446,7 +600,7 @@ describe("the page of Studio", () => {
         check(tab);
       }
       await studio.go("agents");
-      await studio.click("[data-agent-detail=a0]");
+      await studio.click("[data-agent=a0]");
       check("agent");
       expect(document.querySelectorAll("main, header, nav")).toHaveLength(3);
       expect(document.querySelector("header section").getAttribute("aria-label")).toBe("World");
@@ -485,12 +639,12 @@ describe("the page of Studio", () => {
     it("does not show the agent that was open before while another one loads", async () => {
       const studio = await keyboard();
       await studio.go("agents");
-      await studio.click("[data-agent-detail=a0]");
+      await studio.click("[data-agent=a0]");
       await studio.go("agents");
       const answer = page.window.fetch;
       page.window.fetch = async (url: string) => (url.startsWith("/api/agents/a1") ? new Promise(() => {}) : answer(url));
-      await studio.click("[data-agent-detail=a1]");
-      expect(studio.heading()).toBe("a1");
+      await studio.click("[data-agent=a1]");
+      expect(studio.document.getElementById("panel").textContent.replace(/\s+/g, " ").trim()).toBe("Agent 1 Close Loading...");
     });
 
     it("opens the menu of a small screen, and closes it after a choice", async () => {

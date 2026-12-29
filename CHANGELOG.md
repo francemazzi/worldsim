@@ -77,9 +77,14 @@ This is the work towards 2.0, which changes default behaviour. Read
   **Show values**. In the energy chart you choose up to three agents to follow, and the others stay in grey.
   Pointing at an agent of the relationship graph leaves only its own relationships in view. See
   [Reading the charts](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#reading-the-charts).
+- The dashboard of Studio says what is happening, who changed and after which intervention, and
+  `GET /api/changes` gives the same to scripts. See
+  [What is happening, and who changed](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#what-is-happening-and-who-changed).
 
 ### Changed
 
+- Events in Studio read as sentences with the names of the agents. An agent, and the reasons of an action, open
+  beside the page instead of in place of it. Addresses from before still work.
 - The mood heatmap of Studio colours how pleasant a mood is, with the values that the report uses, and writes
   the mood where there is room. Before, several moods had the same colour or two similar ones. The colours of
   every chart can be told apart with the common kinds of colour blindness.

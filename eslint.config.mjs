@@ -37,7 +37,7 @@ export default [
     languageOptions: {
       globals: Object.fromEntries([
         "Blob", "FileReader", "URL", "URLSearchParams", "addEventListener", "alert", "devicePixelRatio", "document", "fetch", "history",
-        "innerHeight", "innerWidth", "location", "requestAnimationFrame", "sessionStorage", "setInterval",
+        "innerHeight", "innerWidth", "location", "requestAnimationFrame", "sessionStorage", "setInterval", "setTimeout",
       ].map((name) => [name, "readonly"])),
     },
     rules: { "no-undef": "error" },

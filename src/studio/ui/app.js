@@ -7,7 +7,8 @@
   // ── State ──────────────────────────────────────────────────────────
   const state = {
     page: "dashboard",
-    agentDetailId: null,
+    /** What is open beside the page: an agent or the reasons of an action, and what was there before it. */
+    panel: null,
     world: null,
     agents: [],
     /** Newest first, a stretch of the log without holes. */
@@ -55,6 +56,9 @@
     openValues: [],
     followed: [],
     tuningAgents: [],
+    /** Who changed, and since which moment. Without one, since the latest intervention. */
+    changes: null,
+    changesSince: "",
     // Filters
     eventTypeFilter: "",
     eventAgentFilter: "",
@@ -133,7 +137,7 @@
   // ── Address ────────────────────────────────────────────────────────
   // It says what is on screen, so that a page can be reloaded, copied and gone back to. All of it comes
   // after the #, as the token does: the browser does not send that part to the server.
-  const PAGES = ["agents", "events", "why", "perception", "graph", "scenarios", "report", "worlds", "conversations", "search", "setup"];
+  const PAGES = ["agents", "events", "perception", "graph", "scenarios", "report", "worlds", "conversations", "search", "setup"];
   const REPORT_SECTIONS = ["overview", "network", "dialogue", "shock", "archetypes", "narrative"];
 
   function urlOf(address) {
@@ -141,11 +145,11 @@
   }
 
   function addressOfPage() {
-    const { page } = state;
+    const { page, panel } = state;
     const parts = {
-      page: { dashboard: "", agentDetail: "agents" }[page] ?? page,
-      agent: { agentDetail: state.agentDetailId, perception: state.perception.agentId }[page],
-      action: page === "why" && state.why.actionId,
+      page: page !== "dashboard" && page,
+      agent: page === "perception" ? state.perception.agentId : panel?.kind === "agent" && panel.id,
+      action: panel?.kind === "why" && panel.id,
       section: page === "report" && state.reportSubTab !== "overview" && state.reportSubTab,
       world: state.selectedWorldId,
       run: state.selectedRunId || state.world?.runId,
@@ -166,11 +170,12 @@
     const address = new URLSearchParams(location.hash.slice(1));
     const [page, agent, action, section, worldId, runId] = ["page", "agent", "action", "section", "world", "run"].map((name) => address.get(name) ?? "");
     state.page = PAGES.includes(page) ? page : "dashboard";
-    if (page === "agents" && agent) state.page = "agentDetail";
-    if (page === "why" && !action) state.page = "events";
-    state.agentDetailId = agent || null;
-    if (page === "why") state.why = { actionId: action, answer: null, error: null };
+    // The reasons of an action were a page once.
+    if (page === "why") state.page = "events";
+    state.panel = null;
     if (page === "perception") state.perception.agentId = agent;
+    else if (agent) state.panel = panelOf("agent", agent);
+    else if (action) state.panel = panelOf("why", action);
     if (page === "report") state.reportSubTab = REPORT_SECTIONS.includes(section) ? section : "overview";
     const onScreen = runId ? runId === state.world?.runId : !worldId || worldId === state.selectedWorldId;
     return onScreen ? null : { worldId, runId };
@@ -262,6 +267,7 @@
       eventCount: data.eventCount,
     };
     state.agents = data.agents;
+    refreshSoon();
     if (state.eventTypeFilter || state.eventAgentFilter) {
       loadEvents();
     } else {
@@ -293,6 +299,7 @@
     }
     addEvents(data.events.filter(matchesFilters));
     if (ticked && state.page === "perception" && !state.perception.loading) loadPerception();
+    refreshSoon();
     render();
   });
 
@@ -361,6 +368,8 @@
     state.report = null;
     state.narrative = null;
     state.followed = [];
+    state.changes = null;
+    state.changesSince = "";
     agentDetail = null;
     requestSnapshot();
   }
@@ -436,6 +445,37 @@
     render();
   }
 
+  // ── Who changed ────────────────────────────────────────────────────
+  let changesRequest = 0;
+
+  async function loadChanges() {
+    const request = ++changesRequest;
+    const since = state.changesSince;
+    const changes = await askRun(`/changes${since ? `?since=${encodeURIComponent(since)}` : ""}`).catch(() => null);
+    if (request !== changesRequest || !changes) return;
+    if (changes.error) {
+      // Studio keeps the latest moments only, so this one may be gone.
+      state.changesSince = "";
+      if (since) loadChanges();
+      return;
+    }
+    state.changes = changes;
+    if ((state.firstRow.changes || 0) >= (changes.agents?.length ?? 0)) state.firstRow.changes = 0;
+    render();
+  }
+
+  const REFRESH_MS = 500;
+  let refreshing;
+
+  /** The state of the agents does not come with the events. It is asked for again, but not at each update. */
+  function refreshSoon() {
+    refreshing ??= setTimeout(() => {
+      refreshing = undefined;
+      if (state.page === "dashboard") loadChanges();
+      if (state.panel?.kind === "agent" && agentDetail?.id === state.panel.id) loadAgentDetail(state.panel.id);
+    }, REFRESH_MS);
+  }
+
   // ── Perception layer ───────────────────────────────────────────────
   async function loadPerception() {
     state.perception.loading = true;
@@ -476,14 +516,42 @@
   }
 
   // ── Navigation ─────────────────────────────────────────────────────
-  /** `detail` is the agent of `agentDetail` and the action of `why`. `run` is for a run that is not on screen. */
-  function navigate(page, detail = null, run = null) {
+  /** `run` is for a run that is not on screen. */
+  function navigate(page, run = null) {
     state.page = page;
-    state.agentDetailId = detail;
-    if (page === "why") state.why = { actionId: detail, answer: null, error: null };
+    state.panel = null;
     if (run) changeRun(run);
     writeAddress({ step: true });
     arrive(run);
+  }
+
+  const panelOf = (kind, id, trail = []) => ({ kind, id, trail });
+  /** What opened the panel. It gets the focus back. */
+  let opener = null;
+
+  /** Opens an agent or the reasons of an action beside the page, which stays as it is. */
+  function openPanel(kind, id, from) {
+    const { panel } = state;
+    if (panel?.kind === kind && panel.id === id) return;
+    if (!panel) opener = selectorOf(from);
+    showPanel(panelOf(kind, id, panel ? [...panel.trail, { kind: panel.kind, id: panel.id }] : []));
+  }
+
+  function showPanel(panel) {
+    state.panel = panel;
+    writeAddress({ step: true });
+    arriveAtPanel();
+  }
+
+  function arriveAtPanel() {
+    for (const list of PANEL_LISTS) delete state.firstRow[list];
+    render();
+    loadPanel();
+  }
+
+  function loadPanel() {
+    if (state.panel?.kind === "agent") loadAgentDetail(state.panel.id);
+    if (state.panel?.kind === "why") loadWhy(state.panel.id);
   }
 
   /** Shows the page that the state says. */
@@ -504,10 +572,12 @@
     if (page === "report") loadReport();
     if (page === "worlds") loadWorlds();
     if (page === "scenarios") loadScenarios();
-    if (page === "agentDetail") loadAgentDetail(state.agentDetailId);
-    if (page === "why") loadWhy();
-    if (page === "dashboard") loadTuning();
+    if (page === "dashboard") {
+      loadChanges();
+      loadTuning();
+    }
     if (page === "perception") loadPerception();
+    loadPanel();
   }
 
   // ── Graph loading ──────────────────────────────────────────────────
@@ -811,6 +881,7 @@
             </section>
           </header>
           <main class="main" id="page" tabindex="-1" aria-labelledby="page-title"></main>
+          <aside class="panel" id="panel" tabindex="-1" aria-labelledby="panel-title" hidden></aside>
         </div>
       `;
       document.getElementById("skip-link").addEventListener("click", (event) => {
@@ -829,9 +900,8 @@
     if (setPart("nav", renderNav())) attachNav(document.getElementById("nav"));
     if (setPart("worlds", renderWorldSelector())) {
       document.getElementById("world-selector").addEventListener("change", (event) => {
-        // The other world may not have this agent, and it does not have this action.
-        const page = { agentDetail: "agents", why: "events" }[state.page] ?? state.page;
-        navigate(page, null, { worldId: event.target.value });
+        // The other world may not have what is in the panel.
+        navigate(state.page, { worldId: event.target.value });
       });
     }
     setPart("status", renderStatus());
@@ -845,17 +915,52 @@
       attachHandlers();
       document.title = `${document.getElementById("page-title").textContent.trim()} - WorldSim Studio`;
     }
+    const panel = paintPanel();
     if (paintedPage !== null && paintedPage !== state.page) startOfPage();
+    else if (panel === "opened") document.getElementById("panel").focus({ preventScroll: true });
+    else if (panel === "closed") returnFocus();
     else restoreFocus(focused);
     paintedPage = state.page;
     writeAddress();
-    const redraw = changed || redrawCharts;
+    // A chart is as wide as the panel lets it be.
+    const redraw = changed || panel !== null || redrawCharts;
     redrawCharts = false;
     if (redraw) drawCharts();
   }
 
   let paintedPage = null;
+  /** The panel on screen. Undefined before the first one, "" when there is none. */
+  let paintedPanel;
   const painted = {};
+
+  /** Says whether the panel was opened or closed. One that was there from the start takes no focus. */
+  function paintPanel() {
+    const { panel } = state;
+    const element = document.getElementById("panel");
+    const name = panel ? `${panel.kind} ${panel.id}` : "";
+    const before = paintedPanel;
+    const scrolled = document.documentElement.scrollTop;
+    paintedPanel = name;
+    if (setPart("panel", panel ? renderPanel() : "")) attachPanel(element);
+    if (before === name) return null;
+    element.hidden = !panel;
+    element.scrollTop = 0;
+    // On a small screen the panel takes the place of the page, which is found again where it was.
+    if (!before) pageScrolled = scrolled;
+    document.querySelector(".app").classList.toggle("panel-open", !!panel);
+    if (panel) document.documentElement.scrollTop = element.offsetTop;
+    else if (before) document.documentElement.scrollTop = pageScrolled;
+    if (before === undefined) return null;
+    return panel ? "opened" : "closed";
+  }
+
+  let pageScrolled = 0;
+
+  function returnFocus() {
+    if (opener) document.querySelector(opener)?.focus({ preventScroll: true });
+    opener = null;
+    if (!document.getElementById("page").contains(document.activeElement)) document.getElementById("page").focus({ preventScroll: true });
+  }
 
   /** A page that was asked for is read from its title, and the next Tab goes into it. */
   function startOfPage() {
@@ -869,10 +974,17 @@
   /** What had the focus may have been drawn again. The browser would go back to the start of the document. */
   function restoreFocus(focused) {
     if (focused === document.body || document.activeElement !== document.body) return;
-    const names = [...focused.attributes].filter(({ name }) => name === "id" || name.startsWith("data-"));
-    const same = names.map(({ name, value }) => `[${name}="${value.replace(/["\\]/g, "\\$&")}"]`).join("");
+    const same = selectorOf(focused);
     if (same) document.querySelector(same)?.focus({ preventScroll: true });
-    if (document.activeElement === document.body) document.getElementById("page").focus({ preventScroll: true });
+    if (document.activeElement !== document.body) return;
+    // What had it is gone. In the panel, the place to go on from is the panel.
+    document.getElementById(state.panel ? "panel" : "page").focus({ preventScroll: true });
+  }
+
+  /** Finds an element again after it was drawn anew. */
+  function selectorOf(element) {
+    const names = [...element.attributes].filter(({ name }) => name === "id" || name.startsWith("data-"));
+    return names.map(({ name, value }) => `[${name}="${value.replace(/["\\]/g, "\\$&")}"]`).join("");
   }
 
   /** Replaces a part of the page, only if it is different. */
@@ -1059,7 +1171,7 @@
   }
 
   function navItem(page, label, disabled) {
-    const current = page === ({ agentDetail: "agents", why: "events" }[state.page] ?? state.page);
+    const current = page === state.page;
     return `<button class="nav-item ${current ? "active" : ""}" data-nav="${page}" ${current ? 'aria-current="page"' : ""} ${disabled ? "disabled" : ""}>
       ${label}
       ${disabled ? '<span class="badge">N/A</span>' : ""}
@@ -1070,9 +1182,7 @@
     switch (state.page) {
       case "dashboard": return renderDashboard();
       case "agents": return renderAgents();
-      case "agentDetail": return renderAgentDetail();
       case "events": return renderEvents();
-      case "why": return renderWhy();
       case "perception": return renderPerceptionPage();
       case "graph": return renderGraphPage();
       case "scenarios": return renderScenariosPage();
@@ -1087,49 +1197,28 @@
 
   // ── Pages ──────────────────────────────────────────────────────────
 
-  function renderDashboard() {
-    const w = state.world;
-    const agentCount = state.agents.length;
-    const activeCount = w?.activeAgents ?? 0;
-    const tick = w?.tick ?? 0;
-    const status = w?.status ?? "unknown";
-    const eventCount = w?.eventCount ?? state.events.length;
-    const tuningOutliers = (state.tuningAgents || []).filter((a) => (a.warnings || []).length > 0);
+  /** Rows of the first page: enough to see what goes on, and few enough to see all of it. */
+  const FIRST_ROWS = 8;
 
+  function renderDashboard() {
+    const tuningOutliers = (state.tuningAgents || []).filter((a) => (a.warnings || []).length > 0);
     return `
       <h1 class="section-title" id="page-title">Dashboard</h1>
-      <div class="stats-row">
-        <div class="stat-card">
-          <div class="stat-value">${tick}</div>
-          <div class="stat-label">Current Tick</div>
+      ${renderNow()}
+      ${state.world ? `
+      <div class="now-grid">
+        ${renderChanges()}
+        <div class="card" id="happening">
+          <div class="card-header">
+            <h2 class="card-title">${isLive() ? "What is happening" : "What happened last"}</h2>
+            <button class="btn btn-sm btn-quiet" data-nav="events">See all events</button>
+          </div>
+          <div class="event-list">
+            ${state.events.slice(0, FIRST_ROWS).map((event) => renderEventRow(event)).join("")}
+            ${state.events.length === 0 ? '<div class="empty-state-text">Nothing yet.</div>' : ""}
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-value"><span class="status status-${status}">${status}</span></div>
-          <div class="stat-label">World Status</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">${agentCount}</div>
-          <div class="stat-label">Total Agents</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">${activeCount}</div>
-          <div class="stat-label">Active Agents</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">${eventCount}</div>
-          <div class="stat-label">Events Logged</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">Recent Activity</h2>
-        </div>
-        <div class="event-list">
-          ${state.events.slice(0, 10).map(renderEventRow).join("")}
-          ${state.events.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No events yet. Start the simulation to see activity.</div></div>' : ""}
-        </div>
-      </div>
+      </div>` : ""}
 
       <div class="card">
         <div class="card-header">
@@ -1157,6 +1246,68 @@
     `;
   }
 
+  function renderNow() {
+    const { world, agents } = state;
+    if (!world) {
+      if (state.worlds.length > 0) return '<p class="now">Loading...</p>';
+      return `
+        <p class="now">There is no world yet.</p>
+        <div class="now-facts"><button class="btn btn-sm" data-nav="scenarios">Choose a scenario</button></div>`;
+    }
+    const tick = `tick ${world.tick ?? 0}`;
+    const doing = {
+      bootstrapping: "is starting", running: `is running, at ${tick}`, paused: `is paused at ${tick}`, stopped: `ended at ${tick}`,
+    }[world.status] ?? `is ${world.status}, at ${tick}`;
+    const facts = [plural(agents.length, "agent"), isLive() && `${world.activeAgents ?? 0} active`, plural(world.eventCount ?? state.events.length, "event")];
+    return `
+      <p class="now"><strong>${esc(world.worldId)}</strong> ${esc(doing)}.</p>
+      <div class="now-facts">${facts.filter(Boolean).join(" &middot; ")}</div>`;
+  }
+
+  /** Who is not as they were at a moment of the run. What came after an intervention need not come from it. */
+  function renderChanges() {
+    const { changes } = state;
+    const card = (body, choice = "") => `
+      <div class="card" id="changes">
+        <div class="card-header"><h2 class="card-title">Who changed</h2>${choice}</div>
+        ${body}
+      </div>`;
+    if (!changes?.moments) return card('<div class="empty-state-text">Loading...</div>');
+    const moment = changes.moments.find(({ id }) => id === changes.since);
+    if (!moment) return card('<div class="empty-state-text">Studio has not seen a tick of this run, so it has nothing to compare.</div>');
+
+    const nameOfMoment = ({ id, tick, interventions }) => (id === "start"
+      ? (tick <= 1 ? "Since the start" : `Since tick ${tick}`)
+      : `Since tick ${tick}: ${short(interventions.map((one) => one.interventionId).join(", "), 40)}`);
+    const choice = changes.moments.length < 2 ? "" : `
+      <select class="filter-select" id="changes-since" aria-label="Compare with">
+        ${[...changes.moments].reverse().map((one) => `<option value="${esc(one.id)}" ${one === moment ? "selected" : ""}>${esc(nameOfMoment(one))}</option>`).join("")}
+      </select>`;
+    const what = moment.interventions.length === 0
+      ? `<p class="change-note">${esc(nameOfMoment(moment))}${changes.moments.length < 2 ? ". There was no intervention" : ""}.</p>`
+      : `${moment.interventions.map((one) => `<p class="intervention">${interventionSentence(one)}</p>`).join("")}
+         <p class="change-note">What follows came after it, not necessarily because of it.</p>`;
+    const rest = changes.changed - changes.moods;
+    const sum = changes.changed === 0
+      ? "Nobody has changed since."
+      : [
+        changes.moods > 0 && `${changes.moods} of ${plural(changes.total, "agent")} ${changes.moods === 1 ? "has" : "have"} another mood`,
+        rest > 0 && `${rest} ${changes.moods > 0 ? "more" : `of ${plural(changes.total, "agent")}`} changed only in energy`,
+      ].filter(Boolean).join(", ") + ".";
+    const { agents } = changes;
+    return card(`
+      ${what}
+      <p>${sum}${agents.length < changes.changed ? ` These are the ${agents.length} that changed most.` : ""}</p>
+      ${pageOf("changes", agents, FIRST_ROWS).map(({ id, before, now }) => `
+        <div class="change-row">
+          ${person(id, "changes")}
+          <span>${before.mood === now.mood ? `still ${esc(now.mood)}` : `${esc(before.mood)} <span aria-label="to">&rarr;</span> <strong>${esc(now.mood)}</strong>`}</span>
+          <span class="change-energy">energy ${esc(before.energy)}${before.energy === now.energy ? "" : ` <span aria-label="to">&rarr;</span> ${esc(now.energy)}`}</span>
+        </div>`).join("")}
+      ${renderPager("changes", agents.length, false, { size: FIRST_ROWS })}
+    `, choice);
+  }
+
   function renderStoresSummary() {
     if (!state.capabilities) return "<div>Loading...</div>";
     const stores = state.capabilities.stores;
@@ -1178,7 +1329,7 @@
         ${pageOf("agents", state.agents).map((agent) => `
           <div class="agent-card">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <h2 class="agent-name"><button class="card-button" data-agent-detail="${esc(agent.id)}">${esc(agent.name || agent.id)}</button></h2>
+              <h2 class="agent-name"><button class="card-button" data-agent="${esc(agent.id)}">${esc(agent.name || agent.id)}</button></h2>
               <span class="status status-${esc(agent.status)}">${esc(agent.status)}</span>
             </div>
             <div class="agent-role">${esc(agent.role)}</div>
@@ -1206,25 +1357,46 @@
     `;
   }
 
-  function renderAgentDetail() {
+  // ── The panel beside the page ──────────────────────────────────────
+  /** The long lists that are in it. */
+  const PANEL_LISTS = ["memories", "relationships", "whyRead", "whyMissed"];
+
+  function renderPanel() {
+    const { kind, id, trail } = state.panel;
+    const title = kind === "agent" ? agentName(id) : "Why did they act?";
+    return `
+      <div class="panel-head">
+        ${trail.length > 0 ? '<button class="btn btn-sm btn-quiet" id="panel-back">Back</button>' : ""}
+        <h2 class="section-title" id="panel-title">${esc(title)}</h2>
+        <button class="btn btn-sm btn-quiet" id="panel-close" aria-label="Close the panel">Close</button>
+      </div>
+      ${kind === "agent" ? renderAgentDetail(id) : renderWhy()}
+    `;
+  }
+
+  function attachPanel(root) {
+    if (!state.panel) return;
+    attachLinks(root);
+    const { trail } = state.panel;
+    document.getElementById("panel-close").addEventListener("click", () => showPanel(null));
+    document.getElementById("panel-back")?.addEventListener("click", () => {
+      const { kind, id } = trail.at(-1);
+      showPanel(panelOf(kind, id, trail.slice(0, -1)));
+    });
+  }
+
+  function renderAgentDetail(id) {
     // Until this one comes, the last one that was open is still here.
-    if (agentDetail?.id !== state.agentDetailId) return `<h1 class="section-title" id="page-title">${esc(state.agentDetailId)}</h1><div>Loading...</div>`;
+    if (agentDetail?.id !== id) return "<div>Loading...</div>";
     const a = agentDetail;
-    if (a.error) {
-      return `
-        <button class="back-link" data-nav="agents"><span aria-hidden="true">&larr;</span> Back to Agents</button>
-        <h1 class="section-title" id="page-title">${esc(a.id)}</h1>
-        <div class="empty-state"><div class="empty-state-text">This agent is not in this run.</div></div>`;
-    }
+    if (a.error) return '<div class="empty-state"><div class="empty-state-text">This agent is not in this run.</div></div>';
 
     return `
-      <button class="back-link" data-nav="agents"><span aria-hidden="true">&larr;</span> Back to Agents</button>
-      <h1 class="section-title" id="page-title">${esc(a.profile?.name || a.id)}</h1>
       <div class="section-subtitle">${esc(a.role)} &middot; <span class="status status-${esc(a.status)}">${esc(a.status)}</span></div>
 
       ${a.profile ? `
         <div class="card">
-          <h2 class="card-title">Profile</h2>
+          <h3 class="card-title">Profile</h3>
           <div class="fact-grid">
             ${a.profile.age ? `<div><span class="agent-state-label">Age:</span> ${esc(a.profile.age)}</div>` : ""}
             ${a.profile.profession ? `<div><span class="agent-state-label">Profession:</span> ${esc(a.profile.profession)}</div>` : ""}
@@ -1236,7 +1408,7 @@
       ` : ""}
 
       <div class="card">
-        <h2 class="card-title">Internal State</h2>
+        <h3 class="card-title">Internal State</h3>
         <div style="margin-top:8px;font-size:13px">
           <div><span class="agent-state-label">Mood:</span> ${esc(a.state?.mood || "—")}</div>
           <div><span class="agent-state-label">Energy:</span> ${esc(a.state?.energy ?? "—")}</div>
@@ -1246,7 +1418,7 @@
 
       ${agentObservability ? `
         <div class="card">
-          <h2 class="card-title">Observability</h2>
+          <h3 class="card-title">Observability</h3>
           <div class="fact-grid">
             <div><span class="agent-state-label">Tick tokens:</span> ${agentObservability.tokenUsage?.tickTokens ?? 0}</div>
             <div><span class="agent-state-label">Hour tokens:</span> ${agentObservability.tokenUsage?.hourTokens ?? 0}</div>
@@ -1263,7 +1435,7 @@
       ${agentMemories !== null ? `
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Memories</h2>
+            <h3 class="card-title">Memories</h3>
             <span class="badge">${agentMemories.length}</span>
           </div>
           ${pageOf("memories", agentMemories).map((m) => `
@@ -1280,12 +1452,12 @@
       ${agentRelationships !== null ? `
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Relationships</h2>
+            <h3 class="card-title">Relationships</h3>
             <span class="badge">${agentRelationships.length}</span>
           </div>
           ${pageOf("relationships", agentRelationships).map((r) => `
             <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
-              <span>${esc(r.from === a.id ? r.to : r.from)}</span>
+              ${person(r.from === a.id ? r.to : r.from, `relationship-${r.type}`)}
               <span style="color:var(--text-muted)">${esc(r.type)}</span>
               <span>strength: ${r.strength.toFixed(2)}</span>
             </div>
@@ -1298,7 +1470,7 @@
       ${agentSnapshots !== null ? `
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">State History</h2>
+            <h3 class="card-title">State History</h3>
             <span class="badge">${agentSnapshots.length}</span>
           </div>
           ${agentSnapshots.map((s) => `
@@ -1324,7 +1496,7 @@
       </div>
       <div class="card">
         <div class="event-list">
-          ${pageOf("events", state.events).map(renderEventRow).join("")}
+          ${pageOf("events", state.events).map((event) => renderEventRow(event, { log: true })).join("")}
           ${renderPager("events", state.events.length, state.moreEvents)}
           ${state.events.length === 0 ? '<div class="empty-state"><div class="empty-state-text">No events match the current filters.</div></div>' : ""}
         </div>
@@ -1332,29 +1504,136 @@
     `;
   }
 
-  function renderEventRow(event) {
-    const text = (value) => typeof value === "string" ? value : value ? JSON.stringify(value) : "";
-    const { actionType, payload: content } = event.payload || {};
-    const payload = (actionType ? `${actionType}: ${text(content)}` : text(event.payload)).slice(0, 200);
+  /** A sentence for everyone. The log adds what is needed to filter it and to find an error. */
+  function renderEventRow(event, { log = false } = {}) {
+    const { actionType, actionId } = event.payload || {};
+    const isAction = String(event.type).startsWith("action:");
     return `
       <div class="event-row">
-        <span class="event-tick">${formatSimTime(event)}</span>
-        <span class="event-type">${esc(event.type)}</span>
-        <span class="event-agent">${esc(event.agentName || event.agentId || "—")}</span>
-        <span class="event-payload">${esc(payload)}</span>
-        ${whyButton(String(event.type).startsWith("action:") && event.payload?.actionId, `${event.agentName || event.agentId}, ${actionType}, ${formatSimTime(event)}`)}
+        <span class="event-tick">${log ? formatSimTime(event) : `T${esc(event.tick)}`}</span>
+        <span class="event-text">${sentenceOf(event)}</span>
+        ${log ? `<span class="event-type">${esc(event.type)}</span>` : ""}
+        ${whyButton(isAction && actionId, `${agentName(event.agentId)}, ${actionType}, ${formatSimTime(event)}`)}
       </div>
     `;
+  }
+
+  // ── Sentences ──────────────────────────────────────────────────────
+  let named = { agents: null, names: new Map() };
+
+  /** The names of the agents on screen. Two with the same name are told apart by their IDs. */
+  function agentNames() {
+    if (named.agents === state.agents) return named.names;
+    const times = new Map();
+    for (const { name } of state.agents) times.set(name, (times.get(name) ?? 0) + 1);
+    const names = new Map(state.agents.map(({ id, name }) => [id, !name ? id : times.get(name) > 1 ? `${name} (${id})` : name]));
+    named = { agents: state.agents, names };
+    return names;
+  }
+
+  const agentName = (id) => agentNames().get(id) ?? id ?? "";
+
+  /** The name of an agent, that opens it. `place` tells apart the names of the same agent on a page. */
+  function person(id, place = "") {
+    if (!agentNames().has(id)) return `<span class="event-agent">${esc(id || "Someone")}</span>`;
+    return `<button class="event-agent name-button" data-agent="${esc(id)}" data-place="${esc(place)}">${esc(agentName(id))}</button>`;
+  }
+
+  const people = (ids) => (ids.length > 3 ? plural(ids.length, "agent") : ids.map(agentName).join(", "));
+  const TEXT_LENGTH = 200;
+
+  /** The words in a value of an event. Agents may send what they say as JSON. */
+  function wordsOf(value) {
+    if (value == null || value === "") return "";
+    const text = typeof value === "string" ? value : value.content ?? value.text ?? value.summary ?? value.description;
+    if (typeof text === "string") return text.length > 1 && text.startsWith('"') && text.endsWith('"') ? text.slice(1, -1) : text;
+    return JSON.stringify(value);
+  }
+
+  const quoted = (value) => `<q>${esc(short(wordsOf(value), TEXT_LENGTH))}</q>`;
+  const because = (reason) => (reason ? `: ${esc(short(String(reason).replaceAll("_", " "), TEXT_LENGTH))}` : "");
+
+  const DID = { speak: "said", interact: "acted:", observe: "observed:", perceive: "noticed:", finish: "ended the turn:" };
+  const DID_WITHOUT_WORDS = { speak: "said something", interact: "acted", observe: "looked around", perceive: "noticed something", finish: "ended the turn" };
+
+  function actionSentence(who, { actionType, payload }) {
+    if (actionType === "tool_call") {
+      // Without a gate the engine logs what the tools answered, and not which ones they were.
+      const count = payload?.toolResults?.length ?? 1;
+      const words = wordsOf(payload?.summary);
+      return `${who} used ${esc(payload?.toolName ?? (count > 1 ? `${count} tools` : "a tool"))}${words ? `: ${quoted(words)}` : ""}`;
+    }
+    if (!wordsOf(payload)) return `${who} ${DID_WITHOUT_WORDS[actionType] ?? esc(actionType)}`;
+    return `${who} ${DID[actionType] ?? `${esc(actionType)}:`} ${quoted(payload)}`;
+  }
+
+  /** An action with this verdict may have taken effect all the same: a world can judge without blocking. */
+  const VERDICTS = { blocked: "Verdict: blocked", warned: "Verdict: warned", undecided: "No verdict" };
+
+  function interventionSentence({ interventionId, cause, publicEvent, privateMessage, entityState, rulesPatch }) {
+    const value = (one) => esc(short(typeof one === "string" ? one : JSON.stringify(one) ?? "nothing", 60));
+    const effects = [
+      publicEvent && (publicEvent.cancelled ? "its announcement was cancelled" : `${plural(publicEvent.recipients.length, "agent")} ${publicEvent.recipients.length === 1 ? "was" : "were"} told ${quoted(publicEvent.text)}`),
+      privateMessage && `a private message went to ${esc(people(privateMessage.recipients))}`,
+      ...(entityState ?? []).map(({ entityId, before, after }) =>
+        `${esc(entityId)} changed: ${Object.keys(after).map((key) => `${esc(key)} from ${value(before[key])} to ${value(after[key])}`).join(", ")}`),
+      rulesPatch?.added.length > 0 && `${rulesPatch.added.length === 1 ? "new rule" : "new rules"}: ${esc(listed(rulesPatch.added))}`,
+      rulesPatch?.removed.length > 0 && `${rulesPatch.removed.length === 1 ? "rule removed" : "rules removed"}: ${esc(listed(rulesPatch.removed))}`,
+    ].filter(Boolean);
+    return `Intervention <strong>${esc(interventionId)}</strong>${cause ? ` by ${esc(cause)}` : ""}${effects.length > 0 ? `: ${effects.join("; ")}` : ""}`;
+  }
+
+  const wasTold = (what) => (who, { requestedBy, reason }) =>
+    `${who} ${what}${requestedBy && requestedBy !== "host" ? ` by ${esc(agentName(requestedBy))}` : ""}${because(reason)}`;
+
+  /** What each kind of event says. One that is not here is shown as it was logged. */
+  const SENTENCES = {
+    "intervention:applied": (_who, payload) => interventionSentence(payload),
+    "intervention:failed": (_who, { interventionId, error }) => `Intervention <strong>${esc(interventionId)}</strong> could not be applied${because(error)}`,
+    "agent:pause": wasTold("was paused"),
+    "agent:paused": wasTold("was paused"),
+    "agent:resume": wasTold("was resumed"),
+    "agent:resumed": wasTold("was resumed"),
+    "agent:stop": wasTold("was stopped"),
+    "agent:stopped": wasTold("was stopped"),
+    "agent:error": (who, { error }) => `${who} could not finish the turn${because(error)}`,
+    "agent:promoted": (who, { reason, untilTick }) => `${who} has a stronger model until tick ${esc(untilTick)}${because(reason)}`,
+    "agent:promotion-refused": (who, { refusedBecause }) => `${who} did not get a stronger model${because(refusedBecause)}`,
+    "agent:promotion-ended": (who, { reason }) => `${who} is back to the usual model${because(reason && `no more ${reason}`)}`,
+    "budget:exhausted": (who, { reason }) => `${who} has no tokens left for this turn${because(reason)}`,
+    "action:invalid": (who, { reason }) => `${who} gave an answer that cannot be used${because(reason)}`,
+    "action:repaired": (who, { reason }) => `${who} corrected an answer that could not be used${because(reason)}`,
+    "memory:write-failed": (who, { errors }) => `${who} has actions that were not saved${because(errors?.join(", "))}`,
+    "memory:projection-failed": (who, { errors }) => `${who} has actions that searches will not find${because(errors?.join(", "))}`,
+    "message:expired": (who, { from, reason }) => `${who} did not read a message from ${esc(agentName(from))}${because(reason)}`,
+    "tool:repeated": (who, { tool }) => `${who} asked again for ${esc(tool)} and got the answer already known`,
+    "tool:not_recorded": (who, { tool }) => `${who} asked for ${esc(tool)}, which has no recorded answer`,
+    "tool:not_retried": (who, { tool }) => `${who} did not use ${esc(tool)} again, because nobody knows if it worked`,
+    "tool:uncertain": (who, { tool, error }) => `${who} used ${esc(tool)}, and nobody knows if it worked${because(error)}`,
+    "plugin:error": (_who, { plugin, hook, error }) => `Plugin ${esc(plugin)} failed in ${esc(hook)}${because(error)}`,
+    "world:failed": (_who, { error }) => `The run ended with an error${because(error)}`,
+  };
+
+  function sentenceOf(event) {
+    const { type, agentId, seq } = event;
+    const payload = event.payload && typeof event.payload === "object" ? event.payload : null;
+    const who = person(agentId, `event-${seq}`);
+    if (payload && Object.hasOwn(SENTENCES, type)) return SENTENCES[type](who, payload);
+    if (payload?.actionType) {
+      const verdict = VERDICTS[payload.verdict] ?? VERDICTS[String(type).replace("action:", "")];
+      return `${actionSentence(who, payload)}${verdict ? ` <span class="event-note">${verdict}${/^no verdict/i.test(payload.reason) ? "" : because(payload.reason)}</span>` : ""}`;
+    }
+    const raw = typeof event.payload === "string" ? event.payload : JSON.stringify(event.payload) ?? "";
+    return `${who} <span class="event-note">${esc(type)} ${esc(raw.slice(0, TEXT_LENGTH))}</span>`;
   }
 
   // ── Why did they act? ──────────────────────────────────────────────
   // What the journal recorded: nothing here is computed again or guessed.
   function whyButton(actionId, about) {
-    return actionId ? `<button class="btn btn-sm why-button" data-why="${esc(actionId)}" aria-label="Why? ${esc(about)}">Why?</button>` : "";
+    return actionId ? `<button class="btn btn-sm btn-quiet why-button" data-why="${esc(actionId)}" aria-label="Why? ${esc(about)}">Why?</button>` : "";
   }
 
-  async function loadWhy() {
-    const { actionId } = state.why;
+  async function loadWhy(actionId) {
     const question = state.why = { actionId, answer: null, error: null };
     render();
     try {
@@ -1372,18 +1651,14 @@
     const { actionId, answer: a, error } = state.why;
     const text = (value) => {
       if (value === undefined) return "(not recorded)";
-      if (typeof value !== "string") return JSON.stringify(value);
-      // Agents send what they say as JSON.
-      return value.startsWith('"') ? value.slice(1, -1) : value;
+      return typeof value === "string" ? wordsOf(value) : JSON.stringify(value);
     };
-    const head = `
-      <button class="btn btn-sm btn-quiet" id="why-back">Back</button>
-      <h1 class="section-title" id="page-title" style="margin-top:12px">Why did they act?</h1>`;
-    if (error) return `${head}<div class="card"><div class="empty-state"><div class="empty-state-text">${esc(error)}</div></div></div>`;
-    if (!a) return `${head}<div class="card">Loading ${esc(actionId)}...</div>`;
+    if (error) return `<div class="card"><div class="empty-state"><div class="empty-state-text">${esc(error)}</div></div></div>`;
+    // Until this one comes, the last one that was open is still here.
+    if (!a || actionId !== state.panel.id) return `<div class="card">Loading ${esc(state.panel.id)}...</div>`;
     const card = (id, title, body, empty) => `
       <div class="card" id="why-${id}">
-        <div class="card-header"><h2 class="card-title">${title}</h2></div>
+        <div class="card-header"><h3 class="card-title">${title}</h3></div>
         ${body || `<div class="empty-state-text">${empty}</div>`}
       </div>`;
     const row = (what, content, extra = "") => `
@@ -1392,13 +1667,13 @@
         <span class="event-payload">${esc(content)}</span>
         ${extra}
       </div>`;
-    const source = (item) => `T${item.tick} ${item.from}`;
+    const source = (item) => `T${item.tick} ${agentName(item.from)}`;
     const mark = (item) => a.respondsTo && item.id === a.respondsTo.stimulusId
       ? `<span class="badge">${a.respondsTo.stated ? "it answers this" : "strongest, taken as the cause"}</span>` : "";
     const { cost, effects, outcome } = a;
-    return `${head}
+    return `
       <div class="section-subtitle">Only what was recorded: what was in front of the agent, not what the model was thinking.</div>
-      ${card("action", `${esc(a.agentId)}, tick ${esc(a.tick)}`, row(a.actionType, text(a.payload)))}
+      ${card("action", `Tick ${esc(a.tick)}`, `<p>${a.payload === undefined ? `${person(a.agentId, "why")} ${esc(a.actionType)}: (not recorded)` : actionSentence(person(a.agentId, "why"), a)}</p>`)}
       ${card("read", "1. What it read", pageOf("whyRead", a.read).map((item) => row(source(item), text(item.content), mark(item) + whyButton(item.actionId, source(item)))).join("")
         + renderPager("whyRead", a.read.length), "Nothing new: it acted on its own initiative.")}
       ${card("missed", "2. What did not reach it", pageOf("whyMissed", a.missed).map((item) => row(source(item), item.reason.replaceAll("_", " "), whyButton(item.actionId, source(item)))).join("")
@@ -1406,7 +1681,7 @@
       ${card("rules", "3. Rules and verdict", row(outcome.tookEffect ? "took effect" : "blocked", [outcome.verdict?.replaceAll("_", " "), outcome.reason, outcome.suggestion].filter(Boolean).join(" - "))
         + a.rules.map((rule) => row(rule.id, [rule.enforcement, rule.instruction].filter(Boolean).join(": "))).join(""))}
       ${card("effects", "4. What followed", effects.tools.map((tool) => row(tool.tool, tool.failed ? `failed: ${text(tool.error)}` : `${text(tool.input)} -> ${text(tool.result)}`)).join("")
-        + effects.messages.map((message) => row(`to ${message.to.slice(0, 10).join(", ")}${message.to.length > 10 ? ` and ${message.to.length - 10} more` : ""}`, text(message.content))).join(""),
+        + effects.messages.map((message) => row(`to ${message.to.slice(0, 10).map(agentName).join(", ")}${message.to.length > 10 ? ` and ${message.to.length - 10} more` : ""}`, text(message.content))).join(""),
         outcome.tookEffect ? "Nobody noticed it." : "Nothing: it was blocked.")}
       ${card("changes", "Changed by the end of the tick, also by others", a.changedInTick.map((change) => row(change.id, change.values ? JSON.stringify(change.values).slice(0, 300) : change.changes.join(", "))).join(""), "Nothing.")}
       ${card("cost", "Cost of the turn", row(cost.models.join(", ") || "no model", `${cost.requests} ${cost.requests === 1 ? "request" : "requests"}, ${cost.cached} from the cache, ${cost.inputTokens} tokens read, ${cost.outputTokens} written, ${cost.durationMs} ms`))}
@@ -1929,7 +2204,7 @@
       }).then((r) => r.json());
 
       if (result.started) {
-        navigate("dashboard", null, { worldId: result.worldId });
+        navigate("dashboard", { worldId: result.worldId });
       } else {
         alert("Failed to start: " + (result.error || "Unknown error"));
       }
@@ -1952,7 +2227,7 @@
       }).then((r) => r.json());
 
       if (result.started) {
-        navigate("dashboard", null, { worldId: result.worldId });
+        navigate("dashboard", { worldId: result.worldId });
       } else {
         alert("Failed to start: " + (result.error || "Unknown error"));
       }
@@ -2924,11 +3199,29 @@
     });
   }
 
-  function attachHandlers() {
-    attachNav(document.getElementById("page"));
-
-    document.querySelectorAll("[data-list]").forEach((el) => {
+  /** What the page and the panel have in common. */
+  function attachLinks(root) {
+    attachNav(root);
+    root.querySelectorAll("[data-list]").forEach((el) => {
       el.addEventListener("click", () => turnPage(el.getAttribute("data-list"), Number(el.getAttribute("data-first"))));
+    });
+    root.querySelectorAll("[data-agent]").forEach((el) => {
+      el.addEventListener("click", () => openPanel("agent", el.getAttribute("data-agent"), el));
+    });
+    root.querySelectorAll("[data-why]").forEach((el) => {
+      el.addEventListener("click", () => openPanel("why", el.getAttribute("data-why"), el));
+    });
+  }
+
+  function attachHandlers() {
+    attachLinks(document.getElementById("page"));
+
+    document.getElementById("changes-since")?.addEventListener("change", (event) => {
+      // The latest intervention stays the latest: it is not a choice of this one.
+      const latest = state.changes.moments.at(-1).id;
+      state.changesSince = event.target.value === latest ? "" : event.target.value;
+      state.firstRow.changes = 0;
+      loadChanges();
     });
 
     document.querySelectorAll("[data-values]").forEach((el) => {
@@ -2943,23 +3236,6 @@
         follow(el.getAttribute("data-follow"));
         render();
       });
-    });
-
-    // Agent detail click
-    document.querySelectorAll("[data-agent-detail]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const id = el.getAttribute("data-agent-detail");
-        if (id) navigate("agentDetail", id);
-      });
-    });
-
-    document.querySelectorAll("[data-why]").forEach((el) => {
-      el.addEventListener("click", () => navigate("why", el.getAttribute("data-why")));
-    });
-    document.getElementById("why-back")?.addEventListener("click", () => {
-      // Opened by its address, it has nothing of Studio before it.
-      if (history.state?.step) history.back();
-      else navigate("events");
     });
 
     // Perception page handlers
@@ -3111,7 +3387,7 @@
     });
     document.querySelectorAll("[data-open-run]").forEach((el) => {
       el.addEventListener("click", () => {
-        navigate("dashboard", null, { worldId: el.getAttribute("data-world"), runId: el.getAttribute("data-open-run") });
+        navigate("dashboard", { worldId: el.getAttribute("data-world"), runId: el.getAttribute("data-open-run") });
       });
     });
     document.querySelectorAll("[data-compare-run]").forEach((el) => {
@@ -3427,15 +3703,24 @@
 
   addEventListener("resize", () => render({ redraw: true }));
 
+  addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.panel && !event.defaultPrevented) showPanel(null);
+  });
+
+  const placeOnPage = () => JSON.stringify([state.page, state.reportSubTab, state.perception.agentId]);
+
   // The buttons of the browser, or an address typed by hand.
   addEventListener("popstate", () => {
     if (takeToken()) {
       location.reload();
       return;
     }
+    const before = placeOnPage();
     const run = readAddress();
     if (run) changeRun(run);
-    arrive(run);
+    // Only the panel is another one: the page stays where it is.
+    if (!run && placeOnPage() === before) arriveAtPanel();
+    else arrive(run);
   });
 
   // ── Init ───────────────────────────────────────────────────────────
@@ -3447,7 +3732,10 @@
   setInterval(() => {
     if (state.page === "report") loadReport();
     if (state.page === "worlds") loadWorlds();
-    if (state.page === "dashboard") loadTuning();
+    if (state.page === "dashboard") {
+      loadChanges();
+      loadTuning();
+    }
     if (state.page === "perception") loadPerception();
   }, 5000);
   render();
