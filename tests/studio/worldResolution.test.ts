@@ -23,7 +23,10 @@ async function start(world: string, maxTicks = 1, tickIntervalMs = 0): Promise<{
         name: world, maxTicks, tickIntervalMs,
         agents: ["ada", `only-in-${world}`].map((id) => ({ id, name: `${id} of ${world}`, role: "person", iterationsPerTick: 1 })),
         relationshipTypes: [{ id: `kin-${world}`, title: "t", description: "d" }],
-        initialRelationships: [{ from: "ada", to: `only-in-${world}`, type: `kin-${world}` }],
+        initialRelationships: [
+          { from: "ada", to: `only-in-${world}`, type: `kin-${world}` },
+          { from: `only-in-${world}`, to: "ada", type: `kin-${world}` },
+        ],
       },
       llm: { apiKey: "test", model: world, baseURL: `http://127.0.0.1:${(model.address() as AddressInfo).port}` },
     }),
@@ -114,6 +117,9 @@ describe("Studio with two worlds", () => {
       expect(JSON.stringify(answers)).not.toContain(other);
       expect(answers["/api/agents/ada/memories"]!.body.memories.length).toBeGreaterThan(0);
       expect(answers["/api/graph"]!.body.relationships).toContainEqual(expect.objectContaining({ type: `kin-${world}` }));
+      // Each once, and what one feels does not hide what the other does.
+      const { relationships } = answers["/api/graph"]!.body;
+      expect(relationships.filter((r: any) => r.type === `kin-${world}`).map((r: any) => r.from).sort()).toEqual(["ada", `only-in-${world}`]);
       expect(answers["/api/report"]!.body.summary.worldId).toBe(world);
     }
   });

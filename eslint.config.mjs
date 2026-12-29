@@ -36,8 +36,8 @@ export default [
     files: ["src/studio/ui/**/*.js"],
     languageOptions: {
       globals: Object.fromEntries([
-        "Blob", "FileReader", "URL", "URLSearchParams", "addEventListener", "alert", "document", "fetch", "history", "location",
-        "requestAnimationFrame", "sessionStorage", "setInterval",
+        "Blob", "FileReader", "URL", "URLSearchParams", "addEventListener", "alert", "devicePixelRatio", "document", "fetch", "history",
+        "innerHeight", "innerWidth", "location", "requestAnimationFrame", "sessionStorage", "setInterval",
       ].map((name) => [name, "readonly"])),
     },
     rules: { "no-undef": "error" },

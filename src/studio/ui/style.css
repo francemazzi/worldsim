@@ -57,7 +57,7 @@ button, input, select { font-family: inherit; }
 }
 .main { flex: 1; min-width: 0; overflow-y: auto; padding: 24px; }
 /* The outline would be outside the window. */
-.main:focus-visible, .nav-item:focus-visible, .scroll-x:focus-visible, .chart-container:focus-visible { outline-offset: -2px; }
+.main:focus-visible, .nav-item:focus-visible, .scroll-x:focus-visible, .chart-container:focus-visible, .values-table:focus-visible { outline-offset: -2px; }
 
 /* Sidebar */
 .sidebar-header {
@@ -321,7 +321,8 @@ button, input, select { font-family: inherit; }
 .btn-warning:hover { background: var(--yellow); color: #000; }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-corner { background: var(--bg); }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
@@ -363,6 +364,38 @@ button, input, select { font-family: inherit; }
   overflow: hidden;
 }
 .chart-container canvas, .graph-container canvas { display: block; }
+.chart-container { position: relative; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 10px; font-size: 12px; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-note { color: var(--text-muted); }
+.legend-mark { font-size: 11px; }
+.swatch { display: inline-block; flex-shrink: 0; width: 12px; height: 12px; border-radius: 2px; }
+.swatch-empty { border: 1px solid var(--text-muted); }
+.legend[role="group"] { gap: 6px; }
+.follow { display: inline-flex; align-items: center; gap: 6px; }
+.follow .swatch { border: 1px solid var(--text-muted); }
+.chart-values { margin-top: 10px; }
+.values-table { max-height: 360px; margin-top: 10px; overflow: auto; font-variant-numeric: tabular-nums; }
+.values-table th { white-space: nowrap; }
+.values-table .data-table thead th { position: sticky; top: 0; background: var(--bg-surface); letter-spacing: 0; text-transform: none; }
+.values-table tbody tr:not(:last-child) th { border-bottom: 1px solid var(--border); }
+.values-table tbody th { padding: 6px 8px; font-weight: 500; text-align: left; }
+/* What is under the pointer. Neither may take the pointer from the chart. */
+.chart-mark { position: absolute; outline: 1px solid var(--text); pointer-events: none; }
+#tip {
+  position: fixed;
+  z-index: 2;
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid var(--text-muted);
+  border-radius: 6px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#tip > :first-child { font-weight: 600; }
 .scroll-x { overflow-x: auto; }
 .report-timeline {
   max-height: 400px;

@@ -24,9 +24,17 @@ npx worldsim studio
 
 ## With a keyboard or a phone
 
-Everything can be reached with Tab and used with Enter. The first Tab on a page shows a link that skips the menu, and a page that you open takes the focus, so that the next Tab goes into it. Charts are pictures with a short description. The numbers behind those of the report are in the file that **Download JSON** saves.
+Everything can be reached with Tab and used with Enter. The first Tab on a page shows a link that skips the menu, and a page that you open takes the focus, so that the next Tab goes into it. Charts are pictures with a short description, and **Show values** under each one opens the same numbers as a table.
 
 On a screen narrower than 720 px the menu is behind the **Menu** button. Wide charts and tables scroll sideways inside their box.
+
+## Reading the charts
+
+Each chart has a legend above it. Point at a cell, a bar or a line, or tap it, to read its value. **Show values** opens all of them as a table.
+
+- **Moods** go from orange, unpleasant, to blue, pleasant, with the values that the report uses for the variance and the contagion of moods. A mood that it does not know is only outlined and counts as neutral there.
+- **Energy** has a colour for each agent up to three. With more, choose up to three to follow: the others stay behind, in grey.
+- **Relationships** between the same two agents share one line, and pointing at it says what each feels for the other. Point at an agent to see only its own. When names do not all fit, those of the weaker relationships are left out: the table has them all.
 
 ## Addresses
 
