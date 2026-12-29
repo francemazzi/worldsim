@@ -217,7 +217,7 @@ export const en = {
   },
   tools: {
     list: (lines: string): string =>
-      `\nYOUR TOOLS (use them actively, do not just talk!):\n${lines}\nTo use them, the system calls them automatically if you mention them in context.`,
+      `\nYOUR TOOLS (use them actively, do not just talk!):\n${lines}\nTo use them, make a tool call: writing the name in the text does not run them.`,
     rejected: (reason: string): string => `Action rejected, it had no effect: ${reason}`,
     noDecision: "no decision",
     failed: (error: string): string => `Error: ${error}`,
@@ -248,7 +248,7 @@ VARIETY RULE: Do not ALWAYS "speak". Real people observe, act physically, rest.
 If you have tools available, USE them. Do not describe in words what you could do with a tool.
 
 ANSWER RULES:
-1. Answer ONLY with a valid JSON object.
+1. ${tools ? "If you need a tool, call it with a tool call. Otherwise answer" : "Answer"} ONLY with a valid JSON object.
 2. The "stateUpdate" field is MANDATORY. You MUST update your state.
 3. "content" in the first person, as you would really speak/act.
 4. If you received messages, REACT. Do not ignore them.
@@ -271,7 +271,10 @@ ANSWER RULES:
     "intensity": optional number 0-1 for how loud/audible you are${languages.length > 0 ? `,
     "language": "language you speak in, one of: ${languages.join(", ")}"` : ""}
   }` : ""}
-}`,
+}${tools
+  // When the prompt ends with the format of the answer, some models write their tool calls as text.
+  ? "\n\nBEFORE YOU ANSWER: if you have to use a tool, make the tool call and do not write this JSON. A tool written in the text is not run."
+  : ""}`,
   repair: (reason: string): string =>
     `Your answer is not valid: ${reason}. Answer again ONLY with the requested JSON object.`,
   control: {

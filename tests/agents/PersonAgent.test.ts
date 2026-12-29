@@ -435,6 +435,46 @@ describe("PersonAgent", () => {
     });
   });
 
+  describe.each([
+    ["en", {
+      strict: "1. Answer ONLY with a valid JSON object.",
+      rule: "1. If you need a tool, call it with a tool call. Otherwise answer ONLY with a valid JSON object.",
+      naming: "To use them, make a tool call: writing the name in the text does not run them.",
+      reminder: "BEFORE YOU ANSWER: if you have to use a tool, make the tool call and do not write this JSON. A tool written in the text is not run.",
+    }],
+    ["it", {
+      strict: "1. Rispondi SOLO con un oggetto JSON valido.",
+      rule: "1. Se ti serve uno strumento, chiamalo con una tool call. Altrimenti rispondi SOLO con un oggetto JSON valido.",
+      naming: "Per usarli fai una tool call: scriverne il nome nel testo non li esegue.",
+      reminder: "PRIMA DI RISPONDERE: se devi usare uno strumento, fai la tool call e non scrivere questo JSON. Uno strumento scritto nel testo non viene eseguito.",
+    }],
+  ] as const)("what the prompt says about tools and JSON, in %s", (locale, { strict, rule, naming, reminder }) => {
+    async function lastMessage(tools: AgentTool[]): Promise<string> {
+      const agent = new PersonAgent(makeConfig({ iterationsPerTick: 1 }), llm, bus, { locale });
+      agent.setTools(tools);
+      agent.start();
+      await agent.tick(makeCtx(), makeRules());
+      const mock = tools.length > 0 ? llm.chatWithTools : llm.chat;
+      return vi.mocked(mock).mock.calls[0]![0].at(-1)!.content;
+    }
+
+    it("lets an agent with tools call one, and ends by reminding it", async () => {
+      const prompt = await lastMessage([makeTool("refund")]);
+      expect(prompt).toContain(`\n${rule}\n`);
+      expect(prompt).not.toContain(strict);
+      expect(prompt).toContain(`- refund: `);
+      expect(prompt).toContain(`\n${naming}\n`);
+      expect(prompt.endsWith(`\n}\n\n${reminder}`)).toBe(true);
+    });
+
+    it("stays strict for an agent without tools", async () => {
+      const prompt = await lastMessage([]);
+      expect(prompt).toContain(`\n${strict}\n`);
+      expect(prompt).not.toMatch(/tool call/);
+      expect(prompt.endsWith("\n}")).toBe(true);
+    });
+  });
+
   // --- Memory persistence ---
 
   describe("memory persistence", () => {

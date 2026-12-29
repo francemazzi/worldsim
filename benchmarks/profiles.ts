@@ -226,6 +226,8 @@ export interface SpendingLimit {
   /** Prices for a million tokens. Zero for a local model. */
   inputPriceUsd: number;
   outputPriceUsd: number;
+  /** Longest answer. A model that reasons needs more. Default: 300. */
+  maxAnswerTokens?: number;
 }
 
 export interface RealModel extends SpendingLimit {
@@ -256,13 +258,17 @@ export class SpendingGuard implements LLMAdapter {
 
   constructor(private readonly inner: LLMAdapter, private readonly limit: SpendingLimit) {}
 
+  private get maxAnswerTokens(): number {
+    return this.limit.maxAnswerTokens ?? MAX_ANSWER_TOKENS;
+  }
+
   chat(messages: AgentMessage[], options?: ChatOptions): Promise<LLMResponse> {
-    return this.spend(messages, [], () => this.inner.chat(messages, { ...options, maxTokens: MAX_ANSWER_TOKENS }));
+    return this.spend(messages, [], () => this.inner.chat(messages, { ...options, maxTokens: this.maxAnswerTokens }));
   }
 
   chatWithTools(messages: AgentMessage[], tools: AgentTool[], options?: ChatOptions): Promise<LLMResponse> {
     return this.spend(messages, tools, () =>
-      this.inner.chatWithTools(messages, tools, { ...options, maxTokens: MAX_ANSWER_TOKENS }));
+      this.inner.chatWithTools(messages, tools, { ...options, maxTokens: this.maxAnswerTokens }));
   }
 
   private cost(input: number, output: number): number {
@@ -270,7 +276,7 @@ export class SpendingGuard implements LLMAdapter {
   }
 
   private async spend(messages: AgentMessage[], tools: AgentTool[], call: () => Promise<LLMResponse>): Promise<LLMResponse> {
-    const most = this.cost(estimateRequestTokens(messages, tools) * 2, MAX_ANSWER_TOKENS) * (MAX_RETRIES + 1);
+    const most = this.cost(estimateRequestTokens(messages, tools) * 2, this.maxAnswerTokens) * (MAX_RETRIES + 1);
     if (this.reached || this.spentUsd + this.reservedUsd + most > this.limit.maxCostUsd) {
       this.reached = true;
       throw new SpendingLimitError(`The next call could take the run over ${this.limit.maxCostUsd} USD.`);

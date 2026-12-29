@@ -61,6 +61,7 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
   - results of the built-in tools have English fields, such as `sent` and `to` instead of `inviato` and `a`, and `error` instead of `errore`. The same holds for their values, such as `relationship_proposed`;
   - `observe_environment` takes `water`, `crops`, `river`, `soil` or `all` as `focus`;
   - `NeedsSatisfierPlugin` reads English words only. With `locale: "it"` it reads both languages, as before.
+- **Agents with tools are told to call them.** The prompt used to say that naming a tool is enough, and to answer only with JSON, so some models wrote their calls as text and nothing happened. Expect more tool calls, so more real effects and other results, from the models that did this. Agents without tools read what they read before. See [what was measured](https://github.com/francemazzi/worldsim/blob/main/evaluation/README.md#the-reminder-in-whole-runs), in Italian only.
 - **A database needs a scope.** The engine refuses a Redis, Neo4j or pgvector store that does not say whose data it holds. Before, it only warned, and worlds with the same agent names shared their memories. The error shows the lines to write:
   - set `worldId`, always with the same name, and pass `store.scoped({ worldId })`. Add a `runId` to keep repeated runs apart;
   - move what is already in the database with `adoptUnscoped()`, or the agents start without it. See [several worlds or runs on one database](../persistence.md#several-worlds-or-runs-on-one-database);
