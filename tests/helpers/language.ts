@@ -8,9 +8,9 @@ const ENGLISH = new Set([
   "api", "aria", "auto", "gini", "io", "li", "meta", "neo", "openai", "rgba", "studio", "ui", "uri",
 ]);
 
-/** The words of a text that do not look English. A few Italian words get through, such as "risposte". */
+/** The words of a text that do not look English, addresses of web pages aside. A few Italian words get through, such as "risposte". */
 export function foreignWords(text: string, known: ReadonlySet<string> = new Set()): string[] {
-  const words = text.replace(/([a-z])(?=[A-Z])/g, "$1 ").toLowerCase().match(/\p{L}{2,}/gu) ?? [];
+  const words = text.replace(/https?:\/\/\S+/g, "").replace(/([a-z])(?=[A-Z])/g, "$1 ").toLowerCase().match(/\p{L}{2,}/gu) ?? [];
   return words.filter((word) => /[^a-z]/.test(word) || (ITALIAN.test(word) && !ENGLISH.has(word) && !known.has(word)));
 }
 

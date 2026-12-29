@@ -133,7 +133,7 @@ All production stores are exported from [`../src/stores/index.ts`](../src/stores
 
 ## Configuring stores
 
-Pass store instances to `WorldConfig` when creating the engine:
+Pass store instances to `WorldConfig` when creating the engine. `scoped()` says which world the data belong to, and the engine refuses Redis, Neo4j and pgvector stores without it:
 
 ```ts
 import {
@@ -145,17 +145,20 @@ import {
   OpenAIEmbeddingAdapter,
 } from "worldsim";
 
+const worldId = "village"; // the same name every time, so that the world finds its data again
+
 const engine = new WorldEngine({
+  worldId,
   llm: { baseURL: "...", apiKey: "...", model: "gpt-4o" },
 
   // Ephemeral memory (cross-tick, in-process)
-  memoryStore: new RedisMemoryStore("redis://localhost:6379"),
+  memoryStore: new RedisMemoryStore("redis://localhost:6379").scoped({ worldId }),
 
   // Relationship graph
-  graphStore: new Neo4jGraphStore("bolt://localhost:7687", "neo4j", "password"),
+  graphStore: new Neo4jGraphStore("bolt://localhost:7687", "neo4j", "password").scoped({ worldId }),
 
   // Semantic search
-  vectorStore: new PgVectorStore({ connectionString: "postgres://..." }),
+  vectorStore: new PgVectorStore({ connectionString: "postgres://..." }).scoped({ worldId }),
   embeddingAdapter: new OpenAIEmbeddingAdapter({
     apiKey: "sk-...",
     model: "text-embedding-3-small",
@@ -199,10 +202,10 @@ await Promise.all([memoryStore.clearScope(), graphStore.clearScope()]);
 
 - Reads, writes, deletes and vector search see only the data of the scope. Views share the connection of the store.
 - Without `runId` the scope is the whole world: a world that restarts finds its memories, and so do all its runs.
-- The engine refuses stores of another world, or of different runs. It warns about a database store without a scope, whose data every world shares by agent name. `PgPersistenceStore` always files its records by world. Its scope adds the run. It has no `clearScope()`: use `deleteAgentData(agentId, worldId)` for each agent.
+- The engine refuses stores of another world, or of different runs. It also refuses a Redis, Neo4j or pgvector store without a scope, whose data every world would share by agent name. `PgPersistenceStore` always files its records by world, so it needs a scope only when the other stores have a `runId`. It has no `clearScope()`: use `deleteAgentData(agentId, worldId)` for each agent.
 - `PgVectorStore` keeps scoped vectors in a table of its own. Call `createTable()` once after the upgrade.
 
-Data saved without a scope stay where they are, and no run finds them. List them, then move the ones whose world you know:
+Data saved without a scope, as before 2.0, stay where they are, and no run finds them. List them, then move the ones whose world you know:
 
 ```ts
 import { RedisMemoryStore } from "worldsim";
@@ -214,7 +217,7 @@ await shared.scoped({ worldId: "village" }).adoptUnscoped(["maria"]);
 
 `Neo4jGraphStore` and `PgVectorStore` have the same two methods. A relationship moves only if both of its agents are named.
 
-A store of your own can offer the same by implementing `ScopedStore`.
+A store of your own can offer the same by implementing `ScopedStore`. The engine then refuses it when its `scope` is `undefined`. It cannot check a store that has no `scope` property.
 
 When `memoryStore` is provided alongside `vectorStore` or `persistenceStore`, the engine automatically composes a `BrainMemory` instance that coordinates writes across all layers.
 

@@ -61,6 +61,13 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
   - results of the built-in tools have English fields, such as `sent` and `to` instead of `inviato` and `a`, and `error` instead of `errore`. The same holds for their values, such as `relationship_proposed`;
   - `observe_environment` takes `water`, `crops`, `river`, `soil` or `all` as `focus`;
   - `NeedsSatisfierPlugin` reads English words only. With `locale: "it"` it reads both languages, as before.
+- **A database needs a scope.** The engine refuses a Redis, Neo4j or pgvector store that does not say whose data it holds. Before, it only warned, and worlds with the same agent names shared their memories. The error shows the lines to write:
+  - set `worldId`, always with the same name, and pass `store.scoped({ worldId })`. Add a `runId` to keep repeated runs apart;
+  - move what is already in the database with `adoptUnscoped()`, or the agents start without it. See [several worlds or runs on one database](../persistence.md#several-worlds-or-runs-on-one-database);
+  - call `createTable()` of `PgVectorStore` once more if you did it before 1.8;
+  - read and write through the same `scoped()` view in your own scripts and in Studio.
+
+  Stores in memory do not change. `PgPersistenceStore` needs a scope only when the other stores have a `runId`.
 - **Texts used outside a world are in English.** `plugin.tools` of the built-in plugins, the titles in `RelationshipPlugin.typeRegistry` and the name that `createPhoneAsset()` gives to a phone (`Phone …`) no longer are in Italian. `plugin.toolsIn("it")` gives the Italian tools.
 - **What agents do is noticed one tick later.** Speech and acts used to reach whoever had not finished its turn, so with parallel agents almost nobody heard the others, and who did depended on the speed of the model. Now every agent hears in tick N+1 what was said in tick N. See [who hears what](./ticks.md#who-hears-what-and-who-comes-first). Expect:
   - agents that hear more than before, so they talk more, and cost more. Compare a short run before a long one;
