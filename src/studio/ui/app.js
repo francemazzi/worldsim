@@ -28,6 +28,10 @@
     scenarioStarting: false,
     worlds: [],
     selectedWorldId: "",
+    /** A run that was asked for by its id. Without one, the latest run of the world. */
+    selectedRunId: "",
+    /** What was asked for is not in Studio, so another run is on screen. */
+    lost: false,
     /** Only small screens hide the menu. */
     menuOpen: false,
     // About the run with this id: whether to ask before stopping it, and what went wrong
@@ -41,8 +45,6 @@
     branch: null,
     // Why an action happened
     why: { actionId: null, answer: null, error: null },
-    whyBack: [],
-    whyFrom: null,
     topics: null,
     topicsLoading: false,
     narrative: null,
@@ -71,11 +73,16 @@
   // Needed only when Studio runs with a token. It can arrive in the address as #token=..., a part
   // the browser never sends to the server, or be typed in the form.
   const TOKEN_KEY = "worldsim-studio-token";
-  const hashToken = new URLSearchParams(location.hash.slice(1)).get("token");
-  if (hashToken) {
-    sessionStorage.setItem(TOKEN_KEY, hashToken);
-    history.replaceState(null, "", location.pathname + location.search);
+  function takeToken() {
+    const address = new URLSearchParams(location.hash.slice(1));
+    const given = address.get("token");
+    if (!given) return false;
+    sessionStorage.setItem(TOKEN_KEY, given);
+    address.delete("token");
+    history.replaceState(history.state, "", urlOf(String(address)));
+    return true;
   }
+  takeToken();
   const token = sessionStorage.getItem(TOKEN_KEY);
 
   async function authFetch(url, options = {}) {
@@ -118,6 +125,52 @@
     document.getElementById("token-submit").addEventListener("click", submit);
     input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); });
     input.focus();
+  }
+
+  // ── Address ────────────────────────────────────────────────────────
+  // It says what is on screen, so that a page can be reloaded, copied and gone back to. All of it comes
+  // after the #, as the token does: the browser does not send that part to the server.
+  const PAGES = ["agents", "events", "why", "perception", "graph", "scenarios", "report", "worlds", "conversations", "search", "setup"];
+  const REPORT_SECTIONS = ["overview", "network", "dialogue", "shock", "archetypes", "narrative"];
+
+  function urlOf(address) {
+    return location.pathname + location.search + (address ? `#${address}` : "");
+  }
+
+  function addressOfPage() {
+    const { page } = state;
+    const parts = {
+      page: { dashboard: "", agentDetail: "agents" }[page] ?? page,
+      agent: { agentDetail: state.agentDetailId, perception: state.perception.agentId }[page],
+      action: page === "why" && state.why.actionId,
+      section: page === "report" && state.reportSubTab !== "overview" && state.reportSubTab,
+      world: state.selectedWorldId,
+      run: state.selectedRunId || state.world?.runId,
+    };
+    return String(new URLSearchParams(Object.entries(parts).filter(([, value]) => value)));
+  }
+
+  /** `step` is for what the user opened: the back button returns to what was there before. */
+  function writeAddress({ step = false } = {}) {
+    const address = addressOfPage();
+    if (address === String(new URLSearchParams(location.hash.slice(1)))) return;
+    if (step) history.pushState({ step }, "", urlOf(address));
+    else history.replaceState(history.state, "", urlOf(address));
+  }
+
+  /** Puts the page of the address in the state, and gives the run to change to, if it is another one. */
+  function readAddress() {
+    const address = new URLSearchParams(location.hash.slice(1));
+    const [page, agent, action, section, worldId, runId] = ["page", "agent", "action", "section", "world", "run"].map((name) => address.get(name) ?? "");
+    state.page = PAGES.includes(page) ? page : "dashboard";
+    if (page === "agents" && agent) state.page = "agentDetail";
+    if (page === "why" && !action) state.page = "events";
+    state.agentDetailId = agent || null;
+    if (page === "why") state.why = { actionId: action, answer: null, error: null };
+    if (page === "perception") state.perception.agentId = agent;
+    if (page === "report") state.reportSubTab = REPORT_SECTIONS.includes(section) ? section : "overview";
+    const onScreen = runId ? runId === state.world?.runId : !worldId || worldId === state.selectedWorldId;
+    return onScreen ? null : { worldId, runId };
   }
 
   // ── Long lists ─────────────────────────────────────────────────────
@@ -167,7 +220,7 @@
     state.connected = true;
     // What happened while disconnected is lost here, not on the server: start again from there.
     // The server sends its default world unasked.
-    if (state.selectedWorldId) requestSnapshot();
+    if (state.selectedWorldId || state.selectedRunId) requestSnapshot();
     render();
   });
 
@@ -177,20 +230,25 @@
   });
 
   function requestSnapshot() {
-    socket.emit("request:snapshot", { worldId: state.selectedWorldId || undefined });
+    socket.emit("request:snapshot", { worldId: state.selectedWorldId || undefined, runId: state.selectedRunId || undefined });
   }
 
-  // This page only asks for snapshots, so the world it asked for is gone: Studio was restarted.
+  // This page only asks for snapshots, so what it asked for is not there: the address is wrong, or
+  // Studio was restarted. The latest run of the same world comes closest.
   socket.on("error", () => {
-    if (!state.selectedWorldId) return;
-    state.selectedWorldId = "";
-    state.world = null;
-    requestSnapshot();
+    if (!state.selectedWorldId && !state.selectedRunId) return;
+    const run = { worldId: state.selectedRunId ? state.selectedWorldId : "" };
+    changeRun(run);
+    state.lost = true;
     loadWorlds();
+    arrive(run);
   });
 
+  const isOnScreen = ({ worldId, runId }) =>
+    state.selectedRunId ? runId === state.selectedRunId : !state.selectedWorldId || worldId === state.selectedWorldId;
+
   socket.on("world:snapshot", (data) => {
-    if (state.selectedWorldId && data.worldId !== state.selectedWorldId) return;
+    if (!isOnScreen(data)) return;
     state.selectedWorldId = data.worldId;
     state.world = {
       worldId: data.worldId,
@@ -214,7 +272,7 @@
   });
 
   socket.on("world:update", (data) => {
-    if (state.selectedWorldId && data.worldId !== state.selectedWorldId) return;
+    if (!isOnScreen(data)) return;
     const world = state.world;
     if (world && data.runId !== world.runId && world.status !== "stopped") return;
     // The first update of a world, another run of it, or a gap.
@@ -269,31 +327,44 @@
     return res.json();
   }
 
-  function withWorld(path) {
-    if (!state.selectedWorldId) return path;
-    const hasQuery = path.includes("?");
-    return `${path}${hasQuery ? "&" : "?"}worldId=${encodeURIComponent(state.selectedWorldId)}`;
+  let runChanges = 0;
+
+  /** An answer about the run on screen. It never comes if another run is there by then. */
+  async function ofRun(answer) {
+    const change = runChanges;
+    const value = await answer;
+    return change === runChanges ? value : new Promise(() => {});
   }
 
-  function selectWorld(worldId) {
+  function withWorld(path) {
+    const { selectedWorldId, selectedRunId } = state;
+    if (!selectedWorldId && !selectedRunId) return path;
+    const which = selectedRunId ? `runId=${encodeURIComponent(selectedRunId)}` : `worldId=${encodeURIComponent(selectedWorldId)}`;
+    return `${path}${path.includes("?") ? "&" : "?"}${which}`;
+  }
+
+  /** Leaves what is known of a run, and asks for another one. {@link arrive} loads the page. */
+  function changeRun({ worldId, runId = "" }) {
     state.selectedWorldId = worldId;
+    state.selectedRunId = runId;
+    state.lost = false;
+    runChanges++;
     eventsRequest++;
     state.world = null;
     state.agents = [];
     state.events = [];
     state.moreEvents = false;
-    state.firstRow = {};
     state.graph = null;
     state.report = null;
+    state.narrative = null;
+    agentDetail = null;
     requestSnapshot();
-    loadCapabilities().then(() => { if (state.page === "graph") loadGraph(); });
-    if (state.page === "report") loadReport();
-    if (state.page === "dashboard") loadTuning();
-    if (state.page === "perception") loadPerception();
   }
 
+  const askRun = (path) => ofRun(api(withWorld(path)));
+
   async function loadCapabilities() {
-    state.capabilities = await api(withWorld("/stores"));
+    state.capabilities = await askRun("/stores");
     render();
   }
 
@@ -302,11 +373,8 @@
       const data = await api("/worlds");
       state.worlds = data.worlds || [];
       state.worldRuns = data.runs || [];
-      if (!state.selectedWorldId && state.worlds.length > 0) {
-        const running = state.worlds.find((w) => w.status === "running");
-        state.selectedWorldId = running?.worldId || state.worlds[0].worldId || "";
-        requestSnapshot();
-      }
+      // Which one to show when none was asked for is up to the server, which may have had none until now.
+      if (!state.selectedWorldId && !state.selectedRunId && state.worlds.length > 0) requestSnapshot();
     } catch {
       state.worlds = [];
       state.worldRuns = [];
@@ -319,7 +387,7 @@
     if (state.eventTypeFilter) params.set("type", state.eventTypeFilter);
     if (state.eventAgentFilter) params.set("agent", state.eventAgentFilter);
     if (before !== undefined) params.set("before", before);
-    const data = await api(withWorld("/events?" + params));
+    const data = await askRun("/events?" + params);
     const events = data.events || [];
     return { events, more: data.total > events.length };
   }
@@ -349,14 +417,14 @@
   }
 
   async function loadAgents() {
-    const data = await api(withWorld("/agents"));
+    const data = await askRun("/agents");
     if (data.agents) state.agents = data.agents;
     render();
   }
 
   async function loadTuning() {
     try {
-      const data = await api(withWorld("/tuning/agents"));
+      const data = await askRun("/tuning/agents");
       state.tuningAgents = data.agents || [];
     } catch {
       state.tuningAgents = [];
@@ -370,9 +438,9 @@
     state.perception.error = null;
     try {
       const [statusRes, stimuliRes, topicsRes] = await Promise.all([
-        api(withWorld("/perception/status")),
-        api(withWorld("/perception/stimuli")),
-        api(withWorld("/perception/topics")),
+        askRun("/perception/status"),
+        askRun("/perception/stimuli"),
+        askRun("/perception/topics"),
       ]);
 
       state.perception.status = statusRes && !statusRes.error ? statusRes : null;
@@ -382,8 +450,8 @@
 
       if (state.perception.agentId) {
         const [perceptsRes, needsRes] = await Promise.all([
-          api(withWorld(`/perception/percepts/${encodeURIComponent(state.perception.agentId)}`)),
-          api(withWorld(`/perception/needs/${encodeURIComponent(state.perception.agentId)}`)),
+          askRun(`/perception/percepts/${encodeURIComponent(state.perception.agentId)}`),
+          askRun(`/perception/needs/${encodeURIComponent(state.perception.agentId)}`),
         ]);
         state.perception.percepts = perceptsRes?.percepts || [];
         state.perception.needs = needsRes?.needs || [];
@@ -404,21 +472,36 @@
   }
 
   // ── Navigation ─────────────────────────────────────────────────────
-  function navigate(page, detail) {
+  /** `detail` is the agent of `agentDetail` and the action of `why`. `run` is for a run that is not on screen. */
+  function navigate(page, detail = null, run = null) {
     state.page = page;
-    state.agentDetailId = detail || null;
+    state.agentDetailId = detail;
+    if (page === "why") state.why = { actionId: detail, answer: null, error: null };
+    if (run) changeRun(run);
+    writeAddress({ step: true });
+    arrive(run);
+  }
+
+  /** Shows the page that the state says. */
+  function arrive(anotherRun) {
     state.menuOpen = false;
     state.firstRow = {};
     render();
+    // What a run has decides what its pages load.
+    if (anotherRun) loadCapabilities().then(loadPage);
+    else loadPage();
+  }
 
-    // Load data for specific pages
+  function loadPage() {
+    const { page } = state;
     if (page === "agents") loadAgents();
     if (page === "events") loadEvents();
     if (page === "graph") loadGraph();
     if (page === "report") loadReport();
     if (page === "worlds") loadWorlds();
     if (page === "scenarios") loadScenarios();
-    if (page === "agentDetail") loadAgentDetail(detail);
+    if (page === "agentDetail") loadAgentDetail(state.agentDetailId);
+    if (page === "why") loadWhy();
     if (page === "dashboard") loadTuning();
     if (page === "perception") loadPerception();
   }
@@ -426,7 +509,7 @@
   // ── Graph loading ──────────────────────────────────────────────────
   async function loadGraph() {
     if (!state.capabilities?.stores?.graph?.connected) return;
-    const data = await api(withWorld("/graph"));
+    const data = await askRun("/graph");
     state.graph = data;
     render({ redraw: true });
   }
@@ -565,31 +648,26 @@
   let agentSnapshots = null;
   let agentObservability = null;
 
+  let agentRequest = 0;
+
   async function loadAgentDetail(id) {
-    agentDetail = await api(withWorld("/agents/" + id));
-    agentObservability = await api(withWorld("/agents/" + id + "/observability")).catch(() => null);
-
-    if (state.capabilities?.stores?.memory?.connected) {
-      const memData = await api(withWorld("/agents/" + id + "/memories?limit=50"));
-      agentMemories = memData.memories || [];
-    } else {
-      agentMemories = null;
-    }
-
-    if (state.capabilities?.stores?.graph?.connected) {
-      const relData = await api(withWorld("/agents/" + id + "/relationships"));
-      agentRelationships = relData.relationships || [];
-    } else {
-      agentRelationships = null;
-    }
-
-    if (state.capabilities?.stores?.persistence?.connected) {
-      const snapData = await api(withWorld("/agents/" + id + "/snapshots?limit=10"));
-      agentSnapshots = snapData.snapshots || [];
-    } else {
-      agentSnapshots = null;
-    }
-
+    const request = ++agentRequest;
+    const path = `/agents/${encodeURIComponent(id)}`;
+    const { memory, graph, persistence } = state.capabilities?.stores ?? {};
+    const detail = await askRun(path);
+    const [observability, memories, relationships, snapshots] = detail.error ? [] : await Promise.all([
+      askRun(`${path}/observability`).catch(() => null),
+      memory?.connected && askRun(`${path}/memories?limit=50`),
+      graph?.connected && askRun(`${path}/relationships`),
+      persistence?.connected && askRun(`${path}/snapshots?limit=10`),
+    ]);
+    // Another one was opened in the meantime.
+    if (request !== agentRequest) return;
+    agentDetail = detail.error ? { id, error: detail.error } : detail;
+    agentObservability = observability ?? null;
+    agentMemories = memories ? memories.memories || [] : null;
+    agentRelationships = relationships ? relationships.relationships || [] : null;
+    agentSnapshots = snapshots ? snapshots.snapshots || [] : null;
     render();
   }
 
@@ -619,7 +697,7 @@
     }
     if (!document.getElementById("page")) {
       app.innerHTML = `
-        <a class="skip-link" href="#page">Skip to the page</a>
+        <a class="skip-link" id="skip-link" href="#page">Skip to the page</a>
         <div class="app">
           <header class="sidebar">
             <div class="sidebar-header">
@@ -636,6 +714,11 @@
           <main class="main" id="page" tabindex="-1" aria-labelledby="page-title"></main>
         </div>
       `;
+      document.getElementById("skip-link").addEventListener("click", (event) => {
+        // Its address would take the place of the address of the page.
+        event.preventDefault();
+        document.getElementById("page").focus();
+      });
       document.getElementById("menu-toggle").addEventListener("click", () => {
         state.menuOpen = !state.menuOpen;
         render();
@@ -646,7 +729,11 @@
     document.getElementById("menu-toggle").setAttribute("aria-expanded", state.menuOpen);
     if (setPart("nav", renderNav())) attachNav(document.getElementById("nav"));
     if (setPart("worlds", renderWorldSelector())) {
-      document.getElementById("world-selector").addEventListener("change", (event) => selectWorld(event.target.value));
+      document.getElementById("world-selector").addEventListener("change", (event) => {
+        // The other world may not have this agent, and it does not have this action.
+        const page = { agentDetail: "agents", why: "events" }[state.page] ?? state.page;
+        navigate(page, null, { worldId: event.target.value });
+      });
     }
     setPart("status", renderStatus());
     paintControls();
@@ -661,6 +748,7 @@
     if (paintedPage !== null && paintedPage !== state.page) startOfPage();
     else restoreFocus(focused);
     paintedPage = state.page;
+    writeAddress();
     const redraw = changed || redrawCharts;
     redrawCharts = false;
     if (redraw) drawCharts();
@@ -786,6 +874,7 @@
         ${state.worlds.length === 0 ? '<option value="">No world yet</option>' : ""}
         ${state.worlds.map((w) => `<option value="${esc(w.worldId)}" ${state.selectedWorldId === w.worldId ? "selected" : ""}>${esc(w.worldId)} (${esc(w.status)})</option>`).join("")}
       </select>
+      ${state.lost ? '<div class="world-lost" role="alert">What you asked for is no longer in Studio. This is the latest run.</div>' : ""}
     `;
   }
 
@@ -794,7 +883,7 @@
     return `
       <div>WS: ${state.connected ? "Connected" : "Disconnected"}</div>
       <div>World: <span class="status status-${status}">${status}</span></div>
-      ${state.world ? `<div>Tick: ${state.world.tick ?? 0}</div>` : ""}
+      ${state.world ? `<div>Tick: ${state.world.tick ?? 0}</div><div>Run: ${esc(state.world.runId.slice(0, 8))}</div>` : ""}
     `;
   }
 
@@ -852,9 +941,7 @@
   }
 
   function navItem(page, label, disabled) {
-    // An agent and the reasons of an action belong to the page that they were opened from.
-    const { page: at } = state;
-    const current = at === page || (at === "agentDetail" && page === "agents") || (at === "why" && page === state.whyFrom?.[0]);
+    const current = page === ({ agentDetail: "agents", why: "events" }[state.page] ?? state.page);
     return `<button class="nav-item ${current ? "active" : ""}" data-nav="${page}" ${current ? 'aria-current="page"' : ""} ${disabled ? "disabled" : ""}>
       ${label}
       ${disabled ? '<span class="badge">N/A</span>' : ""}
@@ -1005,6 +1092,12 @@
     // Until this one comes, the last one that was open is still here.
     if (agentDetail?.id !== state.agentDetailId) return `<h1 class="section-title" id="page-title">${esc(state.agentDetailId)}</h1><div>Loading...</div>`;
     const a = agentDetail;
+    if (a.error) {
+      return `
+        <button class="back-link" data-nav="agents"><span aria-hidden="true">&larr;</span> Back to Agents</button>
+        <h1 class="section-title" id="page-title">${esc(a.id)}</h1>
+        <div class="empty-state"><div class="empty-state-text">This agent is not in this run.</div></div>`;
+    }
 
     return `
       <button class="back-link" data-nav="agents"><span aria-hidden="true">&larr;</span> Back to Agents</button>
@@ -1142,28 +1235,19 @@
     return actionId ? `<button class="btn btn-sm why-button" data-why="${esc(actionId)}" aria-label="Why? ${esc(about)}">Why?</button>` : "";
   }
 
-  async function loadWhy(actionId, { back = false } = {}) {
-    if (!back && state.page === "why" && state.why.actionId) state.whyBack.push(state.why.actionId);
-    if (state.page !== "why") {
-      state.whyBack = [];
-      state.whyFrom = [state.page, state.agentDetailId];
-    }
-    state.page = "why";
-    state.why = { actionId, answer: null, error: null };
-    state.firstRow = {};
+  async function loadWhy() {
+    const { actionId } = state.why;
+    const question = state.why = { actionId, answer: null, error: null };
     render();
-    let answer = null;
-    let error = null;
     try {
-      answer = await api(withWorld(`/actions/why?actionId=${encodeURIComponent(actionId)}`));
-      if (answer.error) [answer, error] = [null, answer.error];
+      const answer = await askRun(`/actions/why?actionId=${encodeURIComponent(actionId)}`);
+      if (answer.error) question.error = answer.error;
+      else question.answer = answer;
     } catch (err) {
-      error = err && err.message ? err.message : String(err);
+      question.error = err && err.message ? err.message : String(err);
     }
-    // Another one was opened in the meantime.
-    if (state.page !== "why" || state.why.actionId !== actionId) return;
-    state.why = { actionId, answer, error };
-    render();
+    // Another one may have been opened in the meantime.
+    if (state.why === question) render();
   }
 
   function renderWhy() {
@@ -1476,6 +1560,7 @@
               <span class="event-type">${esc(r.worldId)}</span>
               <span class="event-agent">${esc(r.runId.slice(0, 8))}</span>
               <span class="event-payload">${status(r)} tick ${esc(r.tick)} · actions ${esc(r.totalActions)}${r.branch ? ` · ${esc(r.branch.name)}, from ${esc(r.branch.runId.slice(0, 8))} after tick ${esc(r.branch.afterTick)}` : ""}${r.error ? `<br>${esc(r.error)}` : ""}</span>
+              ${r.runId === state.world?.runId ? '<span class="badge">On screen</span>' : `<button class="btn btn-sm" data-open-run="${esc(r.runId)}" data-world="${esc(r.worldId)}" aria-label="Open run ${esc(r.runId.slice(0, 8))}">Open</button>`}
               ${r.canBranch ? `<button class="btn btn-sm" data-branch-run="${esc(r.runId)}" aria-label="Branch run ${esc(r.runId.slice(0, 8))}">Branch</button>` : ""}
               <button class="btn btn-sm" data-compare-run="${esc(r.runId)}" aria-label="${choice(r)} run ${esc(r.runId.slice(0, 8))}">${choice(r)}</button>
             </div>
@@ -1724,8 +1809,7 @@
       }).then((r) => r.json());
 
       if (result.started) {
-        navigate("dashboard");
-        selectWorld(result.worldId);
+        navigate("dashboard", null, { worldId: result.worldId });
       } else {
         alert("Failed to start: " + (result.error || "Unknown error"));
       }
@@ -1748,8 +1832,7 @@
       }).then((r) => r.json());
 
       if (result.started) {
-        navigate("dashboard");
-        selectWorld(result.worldId);
+        navigate("dashboard", null, { worldId: result.worldId });
       } else {
         alert("Failed to start: " + (result.error || "Unknown error"));
       }
@@ -1761,21 +1844,24 @@
   }
 
   // ── Report ─────────────────────────────────────────────────────────
+  function liveReport() {
+    const run = state.selectedRunId ? `?runId=${encodeURIComponent(state.selectedRunId)}` : "";
+    return ofRun(api(`/worlds/${encodeURIComponent(state.selectedWorldId)}/report/live${run}`));
+  }
+
   async function loadReport() {
     try {
       if (state.selectedWorldId) {
-        const data = await api(`/worlds/${encodeURIComponent(state.selectedWorldId)}/report/live`);
+        const data = await liveReport();
         state.report = data.report || null;
         const runId = data.runId;
         state.reportRunId = runId || null;
         if (runId) {
-          const runData = await authFetch(`/api/reports/${encodeURIComponent(runId)}`)
-            .then((r) => r.json())
-            .catch(() => null);
+          const runData = await ofRun(api(`/reports/${encodeURIComponent(runId)}`).catch(() => null));
           state.topics = runData?.topics || null;
         }
       } else {
-        const data = await api("/report");
+        const data = await askRun("/report");
         if (data.ready === false) {
           state.report = null;
         } else {
@@ -2570,12 +2656,12 @@
     });
 
     document.querySelectorAll("[data-why]").forEach((el) => {
-      el.addEventListener("click", () => loadWhy(el.getAttribute("data-why")));
+      el.addEventListener("click", () => navigate("why", el.getAttribute("data-why")));
     });
     document.getElementById("why-back")?.addEventListener("click", () => {
-      const last = state.whyBack.pop();
-      if (last) loadWhy(last, { back: true });
-      else navigate(...state.whyFrom);
+      // Opened by its address, it has nothing of Studio before it.
+      if (history.state?.step) history.back();
+      else navigate("events");
     });
 
     // Perception page handlers
@@ -2584,6 +2670,7 @@
       perceptionAgent.addEventListener("change", () => {
         state.perception.agentId = perceptionAgent.value.trim();
         state.firstRow.percepts = 0;
+        writeAddress({ step: true });
         loadPerception();
       });
     }
@@ -2663,7 +2750,7 @@
     const topicsRefresh = document.getElementById("topics-refresh");
     if (topicsRefresh && state.selectedWorldId) {
       topicsRefresh.addEventListener("click", async () => {
-        const live = await api(`/worlds/${encodeURIComponent(state.selectedWorldId)}/report/live`);
+        const live = await liveReport();
         if (!live?.runId) return;
         await authFetch(`/api/reports/${encodeURIComponent(live.runId)}/topics`, {
           method: "POST",
@@ -2680,6 +2767,7 @@
         if (!id || state.reportSubTab === id) return;
         state.reportSubTab = id;
         state.firstRow = {};
+        writeAddress({ step: true });
         render();
       });
     });
@@ -2722,6 +2810,11 @@
     on("compare-metric", "change", (event) => {
       state.compareMetric = event.target.value;
       render();
+    });
+    document.querySelectorAll("[data-open-run]").forEach((el) => {
+      el.addEventListener("click", () => {
+        navigate("dashboard", null, { worldId: el.getAttribute("data-world"), runId: el.getAttribute("data-open-run") });
+      });
     });
     document.querySelectorAll("[data-compare-run]").forEach((el) => {
       el.addEventListener("click", () => {
@@ -2770,7 +2863,7 @@
       const data = await authFetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, agentId: agentId || undefined, worldId: state.selectedWorldId || undefined, topK: 20 }),
+        body: JSON.stringify({ query, agentId: agentId || undefined, worldId: state.selectedWorldId || undefined, runId: state.selectedRunId || undefined, topK: 20 }),
       }).then((r) => r.json());
 
       if (data.error) {
@@ -2794,7 +2887,7 @@
     if (!container) return;
 
     try {
-      const data = await api(withWorld("/conversations?limit=100"));
+      const data = await askRun("/conversations?limit=100");
       const convs = data.conversations || [];
 
       if (convs.length === 0) {
@@ -3033,10 +3126,23 @@
 
   addEventListener("resize", () => render({ redraw: true }));
 
+  // The buttons of the browser, or an address typed by hand.
+  addEventListener("popstate", () => {
+    if (takeToken()) {
+      location.reload();
+      return;
+    }
+    const run = readAddress();
+    if (run) changeRun(run);
+    arrive(run);
+  });
+
   // ── Init ───────────────────────────────────────────────────────────
-  loadCapabilities();
+  const asked = readAddress();
+  state.selectedWorldId = asked?.worldId ?? "";
+  state.selectedRunId = asked?.runId ?? "";
+  loadCapabilities().then(loadPage);
   loadWorlds();
-  loadTuning();
   setInterval(() => {
     if (state.page === "report") loadReport();
     if (state.page === "worlds") loadWorlds();

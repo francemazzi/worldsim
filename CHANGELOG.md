@@ -68,6 +68,11 @@ This is the work towards 2.0, which changes default behaviour. Read
 - Studio works with the keyboard alone and on a phone. Pages have titles, headings and landmarks for screen
   readers, each chart has a description, and the title of the browser tab says which page is open. On a
   small screen the menu opens on demand, and wide charts and tables scroll inside their own box.
+- Each page of Studio has its own address, with the run it is about. Reloading keeps the page, a copied address
+  opens the same agent, action or section of the report, and the back button works. **Open** in World Runs
+  shows any run, also when a later one has the same world. `request:snapshot` and
+  `/api/worlds/:worldId/report/live` accept a `runId`. See
+  [Addresses](https://github.com/francemazzi/worldsim/blob/main/docs/guide/studio.md#addresses).
 
 ### Changed
 
@@ -99,6 +104,9 @@ This is the work towards 2.0, which changes default behaviour. Read
 - In Studio, text on bright buttons, disabled controls and hints in empty fields could not be read well.
   All text now has a contrast of at least 4.5:1.
 - An update of the world took the keyboard focus away from the button that had it in Studio.
+- With several worlds and none chosen, Studio could open one or another of them at each visit. It now opens the
+  one that the guide says.
+- An answer that came late could show the report of a run under the name of another one in Studio.
 - The page of an agent in Studio showed the agent that was open before until the new one had loaded.
 - When one of several runs of the same world ended, Studio showed the one on screen as ended too.
 - In the report of Studio, the mood heatmap showed each mood under the tick before its own, without tick 0,

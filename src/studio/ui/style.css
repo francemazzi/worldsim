@@ -109,6 +109,7 @@ button, input, select { font-family: inherit; }
 .world-controls { display: flex; gap: 8px; margin-top: 10px; }
 .world-controls .btn { flex: 1; }
 .world-controls-question { margin-top: 10px; color: var(--text); }
+.world-lost { margin-top: 8px; color: var(--yellow); font-size: 12px; }
 .world-controls-error { margin-top: 8px; color: var(--red); }
 
 /* Cards */

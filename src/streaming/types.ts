@@ -62,8 +62,8 @@ export interface ClientToServerEvents {
   /** Unsubscribe from a specific agent's events. Leaves the agent's room. */
   "unsubscribe:agent": (agentId: string) => void;
 
-  /** Request current world snapshot. Studio can hold several worlds: `worldId` says which. */
-  "request:snapshot": (request?: { worldId?: string }) => void;
+  /** Request current world snapshot. Studio can hold several runs: `worldId` or `runId` says which. */
+  "request:snapshot": (request?: { worldId?: string; runId?: string }) => void;
 
   /** Subscribe to a specific world room. */
   "subscribe:world": (worldId: string) => void;

@@ -32,13 +32,13 @@ export function registerReportApi(
     json(res, { worlds: registry.listWorlds(), runs: registry.listRuns() });
   });
 
-  router.get("/api/worlds/:worldId/report/live", async (_req, res, params) => {
+  router.get("/api/worlds/:worldId/report/live", async (_req, res, params, { runId }) => {
     const worldId = params.worldId;
     if (!worldId) {
       json(res, { error: "Missing world id" }, 400);
       return;
     }
-    if (findRun(registry, { worldId }, res)) json(res, registry.getLiveReport(worldId));
+    if (findRun(registry, { worldId, runId }, res)) json(res, registry.getLiveReport(worldId, runId));
   });
 
   router.get("/api/worlds/:worldId/reports", async (_req, res, params) => {

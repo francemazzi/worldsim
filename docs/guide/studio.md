@@ -28,6 +28,19 @@ Everything can be reached with Tab and used with Enter. The first Tab on a page 
 
 On a screen narrower than 720 px the menu is behind the **Menu** button. Wide charts and tables scroll sideways inside their box.
 
+## Addresses
+
+The address of the browser says what is on screen: the page, the world and the run, and the agent, the action or the section of the report. You can reload it, keep it as a bookmark, copy it to another tab or go back.
+
+```text
+http://localhost:4400/#page=agents&agent=ada&world=village&run=5f0c2a9e-...
+```
+
+- **A run stays the one you asked for**, also when a later run has the same world, such as a [branch](#trying-another-future). **Open** in **World Runs** shows any other.
+- **Runs live as long as Studio does.** After a restart an old address opens the latest run instead, and Studio says so.
+- **The token is never part of it**, so whoever gets the address needs their own way in. When you open Studio with `#token=...`, the page takes the token out at once.
+- Filters of the event log, searches and the runs chosen for a comparison are not in the address.
+
 ## Pause, resume and stop
 
 The buttons under the state of the world, at the bottom of the side bar, act on the run on screen and on no other, also when several runs share a world.
@@ -88,7 +101,7 @@ Studio can hold several worlds, and keeps each run with its own stores after it 
 - `worldId` is the latest run of that world, a running one first.
 - Without either, it is the running world that started first or, when none is running, the latest run.
 
-An unknown id is a 404: Studio never answers with another world. The socket events carry the `worldId`, and `request:snapshot`, `command:pause`, `command:resume` and `command:stop`, which act on one agent, accept one.
+An unknown id is a 404: Studio never answers with another world. The socket events carry the `worldId`. `request:snapshot` accepts a `worldId` or a `runId`, and `command:pause`, `command:resume` and `command:stop`, which act on one agent, accept a `worldId`.
 
 ## Large and fast worlds
 

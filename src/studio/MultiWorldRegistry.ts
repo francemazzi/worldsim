@@ -142,8 +142,8 @@ export class MultiWorldRegistry {
     });
   }
 
-  getLiveReport(worldId?: string): LiveReportResponse | null {
-    const state = this.resolve({ worldId });
+  getLiveReport(worldId?: string, runId?: string): LiveReportResponse | null {
+    const state = this.resolve({ worldId, runId });
     if (!state) return null;
     const report = this.getRunReport(state.runId);
     return {
