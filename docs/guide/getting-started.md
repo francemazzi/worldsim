@@ -8,14 +8,16 @@ WorldSim needs Node.js 22 or later.
 npx worldsim demo --offline
 ```
 
-No API key, no network and no cost. Four villagers draw water from the same well, and the mayor reads a notice on the square. The output says who heard it, who was told by a neighbour and whose decision changed. The replies are scripted, but the engine decides who hears what, as in any other world. The last line is the command that runs the same village with a real model.
+No API key, no network and no cost. Four colleagues prepare a launch planned for Friday, and the director announces in the meeting room that it moves up to Wednesday. The output says who heard it, who was told by a colleague and whose plan changed. The replies are scripted, but the engine decides who hears what, as in any other world. The last line is the command that runs the same office with a real model.
+
+`npx worldsim demo village --offline` does the same with a different group: four villagers who share a well.
 
 ## Run the demo
 
 ```bash
 npm install worldsim
 OPENAI_API_KEY=sk-... npx worldsim demo
-# Open http://localhost:4400 — watch a village react to water rationing
+# Open http://localhost:4400 and follow each person in the office
 ```
 
 Or with Docker:
@@ -181,6 +183,7 @@ npm run emergence:chart:render   # draws the charts from the saved data, no key 
 | Goal | Start here |
 | --- | --- |
 | Watch a ready-made scenario | `npx worldsim demo` or `npx worldsim studio` |
+| Simulate a company or a team | Copy `examples/office-launch/` |
 | Simulate a public policy | Copy `evaluation/scenarios/water-rationing/` |
 | Test realistic location/senses behavior | Read [Perception Layer](/perception) and copy `evaluation/scenarios/village-realistic/` |
 | Compare legacy vs perception | `npm run eval:compare-perception` |

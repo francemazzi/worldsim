@@ -42,6 +42,8 @@ describe("bundled scenarios", () => {
   it.each([
     ...SCENARIO_NAMES.map((name) => `evaluation/scenarios/${name}/scenario.json`),
     "examples/community-demo/scenario.json",
+    "examples/office-launch/scenario.json",
+    "examples/village-well/scenario.json",
     "examples/realistic-village/scenario.json",
     "tests/fixtures/emergence-micro/scenario.json",
   ])("%s compiles, with nothing left unread", (path) => {

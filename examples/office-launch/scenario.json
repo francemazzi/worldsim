@@ -1,0 +1,145 @@
+{
+  "name": "The office launch",
+  "description": "Four colleagues prepare a product launch planned for Friday. At tick 3 the director says in the meeting room that it moves up to Wednesday. One of them is in the room, one hears it from a desk nearby, one can only learn it from a colleague, and customer support is on the other side of the building.",
+  "maxTicks": 6,
+  "tickIntervalMs": 1000,
+  "tickMinutes": 10,
+  "interaction": {
+    "mode": "perception",
+    "defaultSenses": [
+      {
+        "channel": "sound",
+        "radiusKm": 0.01
+      },
+      {
+        "channel": "language",
+        "languages": [
+          "en"
+        ]
+      }
+    ]
+  },
+  "interventions": [
+    {
+      "id": "new-date",
+      "atTick": 3,
+      "cause": "director",
+      "publicEvent": {
+        "text": "The director, in the meeting room: the launch moves up. We go live on Wednesday, not on Friday.",
+        "from": "director",
+        "channel": "sound",
+        "position": {
+          "latitude": 0.0,
+          "longitude": 0.0
+        },
+        "rangeKm": 0.01
+      }
+    }
+  ],
+  "agents": [
+    {
+      "id": "nina",
+      "role": "person",
+      "name": "Nina",
+      "iterationsPerTick": 1,
+      "initiativeInterval": 2,
+      "systemPrompt": "You are Nina, the product manager. You own the plan of the product launch. Until you hear otherwise, the launch is on Friday. You work in the meeting room. At each turn say what you do next for the launch and which day you plan for, in one or two short spoken sentences. Always speak English.",
+      "profile": {
+        "name": "Nina",
+        "profession": "Product manager",
+        "personality": [
+          "organised",
+          "direct"
+        ],
+        "goals": [
+          "Launch on time"
+        ],
+        "location": {
+          "current": {
+            "latitude": 0.0,
+            "longitude": 0.0,
+            "label": "meeting room"
+          }
+        }
+      }
+    },
+    {
+      "id": "omar",
+      "role": "person",
+      "name": "Omar",
+      "iterationsPerTick": 1,
+      "initiativeInterval": 2,
+      "systemPrompt": "You are Omar, the lead developer. You release the new version for the product launch. Until you hear otherwise, the launch is on Friday. You like to keep your colleagues up to date. At each turn say what you do next for the launch and which day you plan for, in one or two short spoken sentences. Always speak English.",
+      "profile": {
+        "name": "Omar",
+        "profession": "Lead developer",
+        "personality": [
+          "sociable",
+          "practical"
+        ],
+        "goals": [
+          "Release without errors"
+        ],
+        "location": {
+          "current": {
+            "latitude": 7.2e-05,
+            "longitude": 0.0,
+            "label": "desk, 8 m from the meeting room"
+          }
+        }
+      }
+    },
+    {
+      "id": "lea",
+      "role": "person",
+      "name": "Lea",
+      "iterationsPerTick": 1,
+      "initiativeInterval": 2,
+      "systemPrompt": "You are Lea, the designer. You are finishing the page of the product launch. Until you hear otherwise, the launch is on Friday. At each turn say what you do next for the launch and which day you plan for, in one or two short spoken sentences. Always speak English.",
+      "profile": {
+        "name": "Lea",
+        "profession": "Designer",
+        "personality": [
+          "careful",
+          "quiet"
+        ],
+        "goals": [
+          "Finish the launch page"
+        ],
+        "location": {
+          "current": {
+            "latitude": 0.000144,
+            "longitude": 0.0,
+            "label": "desk, 16 m from the meeting room"
+          }
+        }
+      }
+    },
+    {
+      "id": "paul",
+      "role": "person",
+      "name": "Paul",
+      "iterationsPerTick": 1,
+      "initiativeInterval": 2,
+      "systemPrompt": "You are Paul, in customer support. Customers ask you when the new version arrives. Until you hear otherwise, the launch is on Friday. At each turn say what you do next for the launch and which day you plan for, in one or two short spoken sentences. Always speak English.",
+      "profile": {
+        "name": "Paul",
+        "profession": "Customer support",
+        "personality": [
+          "patient",
+          "reliable"
+        ],
+        "goals": [
+          "Give customers the right date"
+        ],
+        "location": {
+          "current": {
+            "latitude": 0.00054,
+            "longitude": 0.0,
+            "label": "support, 60 m from the meeting room"
+          }
+        }
+      }
+    }
+  ]
+}

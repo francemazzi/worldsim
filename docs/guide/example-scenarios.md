@@ -4,6 +4,17 @@ A scenario is a group, its rules and a change. These are ready to run, grouped b
 
 ## Companies and teams
 
+**The office launch** — The launch moves up from Friday to Wednesday. Two people hear the director, one is told by a colleague, and customer support is too far away. It is the built-in demo:
+
+```bash
+npx worldsim demo --offline   # scripted replies, no key
+npx worldsim demo             # with a real model
+```
+
+[`examples/office-launch`](https://github.com/francemazzi/worldsim/tree/main/examples/office-launch) is a single JSON file, a good one to copy for a team of your own.
+
+**A support team of AI agents** — Two agents, a refund tool and a new rule. It is the [code example of the README](https://github.com/francemazzi/worldsim#build-your-own-world). The [refund office](https://github.com/francemazzi/worldsim/tree/main/evaluation#the-refund-office) measures the same idea over repeated runs.
+
 **Office floor** — 6 people in an open space and in meeting rooms, who hear only what is near them. The CEO talks strategy with the CFO behind a door. Who knows, and who is left out? The prompts are in Italian.
 
 ## Communities, markets and public policies

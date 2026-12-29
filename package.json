@@ -83,6 +83,7 @@
   "files": [
     "dist",
     "examples/community-demo",
+    "examples/office-launch",
     "examples/realistic-village",
     "examples/village-well",
     "docs/worldsim_img.webp",

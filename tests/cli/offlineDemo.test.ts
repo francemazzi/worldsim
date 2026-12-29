@@ -1,35 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { formatOfflineDemo, simulateOfflineDemo } from "../../src/cli/offlineDemo.js";
+import { formatOfflineDemo, OFFICE, simulateOfflineDemo, VILLAGE, type OfflineScript } from "../../src/cli/offlineDemo.js";
 import { compileScenarioFile } from "../../src/scenario/compileScenario.js";
 import type { ScenarioPlan } from "../../src/types/ScenarioTypes.js";
 
-const plan = () => compileScenarioFile("examples/village-well/scenario.json");
+const plan = ({ scenario }: OfflineScript) => compileScenarioFile(`examples/${scenario}/scenario.json`);
 
 function without(scenario: ScenarioPlan, id: string): ScenarioPlan {
   return { ...scenario, agents: scenario.agents.filter((agent) => agent.id !== id) };
 }
 
-describe("the offline demo", () => {
-  it("names who received the notice, who was told and whose decision changed", async () => {
-    const result = await simulateOfflineDemo(plan());
-    expect(result.recipients).toEqual(["Anna", "Bruno"]);
-    expect(result.rows.map(({ name, toldBy, before, after }) => [name, toldBy, before, after])).toEqual([
-      ["Anna", "the notice", "200 litres", "50 litres"],
-      ["Bruno", "the notice", "200 litres", "50 litres"],
-      ["Carla", "Bruno", "200 litres", "50 litres"],
-      ["Dario", undefined, "200 litres", "200 litres"],
+describe.each([
+  { demo: "office", script: OFFICE, people: ["Nina", "Omar", "Lea", "Paul"] },
+  { demo: "village", script: VILLAGE, people: ["Anna", "Bruno", "Carla", "Dario"] },
+])("the offline demo of the $demo", ({ script, people }) => {
+  const [first, teller, told, away] = people as [string, string, string, string];
+  const { before, after } = script;
+
+  it("names who heard the news, who was told and whose decision changed", async () => {
+    const result = await simulateOfflineDemo(plan(script), script);
+    expect(result.recipients).toEqual([first, teller]);
+    expect(result.rows.map((row) => [row.name, row.toldBy, row.before, row.after])).toEqual([
+      [first, "the announcement", before, after],
+      [teller, "the announcement", before, after],
+      [told, teller, before, after],
+      [away, undefined, before, before],
     ]);
     const text = formatOfflineDemo(result);
-    expect(text).toContain("Heard by: Anna, Bruno");
-    expect(text).toContain("Changed their decision: Anna, Bruno, Carla");
+    expect(text).toContain(`Heard by: ${first}, ${teller}`);
+    expect(text).toContain(`Changed their decision: ${first}, ${teller}, ${told}`);
   });
 
-  it("depends on the world, not on the script: without Bruno, Carla never hears of it", async () => {
-    const { rows } = await simulateOfflineDemo(without(plan(), "bruno"));
-    expect(rows.find(({ name }) => name === "Carla")).toMatchObject({ toldBy: undefined, after: "200 litres" });
+  it("depends on the world, not on the script: without the one who tells, the news stops", async () => {
+    const { rows } = await simulateOfflineDemo(without(plan(script), script.teller), script);
+    expect(rows.find(({ name }) => name === told)).toMatchObject({ toldBy: undefined, after: before });
   });
 
   it("gives the same result every time", async () => {
-    expect(await simulateOfflineDemo(plan())).toEqual(await simulateOfflineDemo(plan()));
+    expect(await simulateOfflineDemo(plan(script), script)).toEqual(await simulateOfflineDemo(plan(script), script));
   });
 });

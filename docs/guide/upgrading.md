@@ -84,6 +84,7 @@ Deep imports such as `worldsim/dist/...` or `worldsim/src/...` are not part of t
 - **Rules in PDF files need `npm install pdf-parse`.** It is no longer installed for everyone, because it was almost half of the installation. Rules in JSON files need nothing.
 - **The text of the report is in English.** The `rationale` of an archetype and what `generateNarrative()` writes were in Italian, also for worlds in other languages. So are the tags of its quotes: `tension`, `cooperation`, `doubt`, `support`, `protest` or `general`. Code that compares these texts needs the new ones.
 - `MessageBus`: `getMessages()` returns what the agent has not read, instead of everything published in that tick. The option `onPrivateMessageExpired` is now `onMessageExpired`.
+- **`npx worldsim demo` runs an office.** The Italian village is now `npx worldsim demo village`, also with `--offline`.
 
 ## Migration checklist
 
