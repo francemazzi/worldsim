@@ -44,8 +44,8 @@ export interface ComparedRun {
 export interface Divergence {
   tick: number;
   /**
-   * The first thing that is not the same, in the order in which a tick goes: what comes from
-   * outside, then what models answer, then what agents do. Everything after can depend on it.
+   * The first thing that is not the same, in the order in which the tick went. Everything after can
+   * depend on it. When agents that think at the same time differ, it is one of their differences.
    */
   cause: DivergentEntry;
   /** How many entries of that tick are only in one of the two runs. */
