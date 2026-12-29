@@ -153,15 +153,15 @@ describe("private channels", () => {
           turns: {
             a: (tick) => (tick === 1 ? useTool("start_call", { toPhoneNumber: "222" }) : OBSERVE),
             b: (_tick, messages) =>
-              messages.some((m) => m.content.includes("[chiamata in arrivo da"))
+              messages.some((m) => m.content.includes("[incoming call from"))
                 ? useTool("speak_in_call", { line: MARKER })
                 : OBSERVE,
           },
         });
 
-        expect(result.seen("[chiamata in arrivo da", "b")).toEqual([2]);
+        expect(result.seen("[incoming call from", "b")).toEqual([2]);
         expect(result.seen(MARKER, "a")).toEqual([3]);
-        expect(result.seen("[chiamata in arrivo da", "c")).toEqual([]);
+        expect(result.seen("[incoming call from", "c")).toEqual([]);
         expect(result.seen(MARKER, "c")).toEqual([]);
         expect(result.stimuli).not.toContain(MARKER);
       });

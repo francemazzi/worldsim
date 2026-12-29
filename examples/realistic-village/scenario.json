@@ -1,6 +1,7 @@
 {
   "name": "Borgo Realistico — Perception Demo",
   "description": "Borgo italiano con quattro abitanti distribuiti su tre luoghi (piazza, bar, casa) e due entity passive (campana, fontana). Modalità perception attiva: gli agenti sentono solo chi è abbastanza vicino, hanno bisogni che decadono e li 'soddisfano' tramite il NeedsSatisfierPlugin quando agiscono coerentemente.",
+  "locale": "it",
   "maxTicks": 30,
   "tickIntervalMs": 1500,
   "rules": { "json": ["./rules/village-rules.json"] },

@@ -1,4 +1,6 @@
 import type { AgentRole } from "./AgentTypes.js";
+import type { GovernanceMode } from "./GovernanceTypes.js";
+import type { Locale } from "./LocaleTypes.js";
 
 export interface JournalConfig {
   /** Each run writes a folder of its own here, named after its `runId`. */
@@ -63,13 +65,17 @@ export interface JournalManifest {
   formatVersion: number;
   runId: string;
   worldId: string;
-  /** Also the version of the built-in prompts and plugins. */
+  /** Also the version of the built-in plugins. */
   engineVersion: string;
   nodeVersion: string;
   startedAt: string;
   /** The run that this one repeats, up to a tick. */
   replayOf?: { runId: string; untilTick: number } | undefined;
   content: "full" | "none";
+  /** The language and the version of the built-in prompts. Absent in journals of versions before 2.0. */
+  prompts?: { locale: Locale; version: string } | undefined;
+  /** What verdicts did: see `WorldConfig.governance`. Absent in journals of versions before 2.0. */
+  governanceMode?: GovernanceMode | undefined;
   /** The settings of the world. Credentials are removed, objects with code are replaced by their name. */
   config: Record<string, unknown>;
   /** With `content: "none"` only the ID, role and model of each agent. */

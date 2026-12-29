@@ -24,7 +24,7 @@ vi.mock("../../src/llm/OpenAICompatAdapter.js", () => {
       }
       async chatWithTools() {
         return {
-          content: '[{"agentId":"p1","actionType":"speak","verdict":"approved"}]',
+          content: '[{"agentId":"p1","actionType":"speak","verdict":"allowed"}]',
           usage: { inputTokens: 10, outputTokens: 5 },
         };
       }

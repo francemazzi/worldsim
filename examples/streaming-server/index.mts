@@ -15,6 +15,7 @@ import { WorldSimServer } from "worldsim";
 const server = new WorldSimServer(
   {
     worldId: "streaming-demo",
+    locale: "it",
     maxTicks: 50,
     tickIntervalMs: 1000,
     llm: {

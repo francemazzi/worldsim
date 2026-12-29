@@ -16,6 +16,8 @@ async function run(controllers: Record<string, string[]>) {
   const engine = new WorldEngine({
     worldId: "verdicts",
     maxTicks: 1,
+    // The controllers see all the actions of a tick together.
+    governance: { mode: "observe" },
     llm: { baseURL: "http://unused.test", apiKey: "test", model: "world" },
     adapterFactory: ({ model }) => {
       const chat = async (messages: AgentMessage[]): Promise<LLMResponse> => {
@@ -42,13 +44,13 @@ async function run(controllers: Record<string, string[]>) {
 
 describe("logged verdicts", () => {
   it("belong to one action, also when an agent repeats itself", async () => {
-    expect(await run({ c1: ["approved", "blocked"] })).toEqual(["p:1:1 action:executed", "p:1:2 action:blocked"]);
+    expect(await run({ c1: ["allowed", "blocked"] })).toEqual(["p:1:1 action:executed", "p:1:2 action:blocked"]);
   });
 
   it("are the strictest when control agents disagree", async () => {
-    expect(await run({ c1: ["approved", "warned"], c2: ["blocked", "approved"] }))
+    expect(await run({ c1: ["allowed", "warned"], c2: ["blocked", "allowed"] }))
       .toEqual(["p:1:1 action:blocked", "p:1:2 action:warned"]);
-    expect(await run({ c1: ["approved", "approved"], c2: ["approved"] }))
+    expect(await run({ c1: ["allowed", "allowed"], c2: ["allowed"] }))
       .toEqual(["p:1:1 action:executed", "p:1:2 action:undecided"]);
   });
 });

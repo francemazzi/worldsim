@@ -158,7 +158,7 @@ describe("governance (#16 to #18)", () => {
     requireConclusive(verdicts.some((v) => v.text.includes(forbidden)), "say the forbidden word", world.promptsOf("anna"));
     const allowed = verdicts.filter((v) => v.type !== "action:blocked");
     expect(heard.sort()).toEqual(allowed.map((v) => v.text).sort());
-    expect(allowed.every((v) => v.verdict === "approved" || v.verdict === "warned")).toBe(true);
+    expect(allowed.every((v) => v.verdict === "allowed" || v.verdict === "warned")).toBe(true);
     requireConclusive(verdicts.some((v) => v.verdict === "blocked"), "block anything", world.promptsOf("governor"));
   });
 

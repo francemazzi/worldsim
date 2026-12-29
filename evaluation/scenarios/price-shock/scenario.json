@@ -1,6 +1,7 @@
 {
   "name": "Mercato di San Rocco — Shock dei Prezzi",
   "description": "Un mercato di paese italiano dove venditori, compratori, un regolatore e un giornalista interagiscono quotidianamente. Un improvviso raddoppio del prezzo del grano a causa di una carenza nelle forniture scatena tensioni economiche, alleanze e conflitti tra tutti i partecipanti.",
+  "locale": "it",
   "maxTicks": 25,
   "tickIntervalMs": 2000,
   "rules": { "json": ["./rules/market-rules.json"] },

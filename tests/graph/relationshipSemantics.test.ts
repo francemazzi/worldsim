@@ -21,7 +21,7 @@ async function live(agents: Record<string, Speaker>, options: { ticks: number; p
   const turns: Record<string, number> = {};
   const adapterFactory: LLMAdapterFactory = () => {
     const chat = async (messages: AgentMessage[]) => {
-      const id = /Nome: (\w+)/.exec(messages.map((message) => message.content).join("\n"))?.[1];
+      const id = /Name: (\w+)/.exec(messages.map((message) => message.content).join("\n"))?.[1];
       if (!id) return { content: "[]" };
       turns[id] = (turns[id] ?? 0) + 1;
       return { content: JSON.stringify(agents[id]!.says?.(turns[id]!) ?? SILENT) };

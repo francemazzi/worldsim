@@ -59,7 +59,7 @@ export function officeInteractionPreset(
     defaultNeedsTemplate: "humanBasic",
     topicWindowTicks: 6,
     autoNeedsSatisfier: true,
-    sharedVenueLabels: ["corridoio", "open-space", "atrio"],
+    sharedVenueLabels: ["corridor", "atrium", "open-space", "corridoio", "atrio"],
     defaultSenses: [
       { channel: "sound", radiusKm: 0.008 },
       { channel: "sight", radiusKm: 0.015 },

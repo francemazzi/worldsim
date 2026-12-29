@@ -121,7 +121,7 @@ const RULE_IDS = RULE_FILES.flatMap((path) =>
   (JSON.parse(readFileSync(path, "utf8")) as { rules: { id: string }[] }).rules.map(({ id }) => id));
 const SCENARIO_DIGEST = digest([join(FIXTURE, "scenario.json"), ...RULE_FILES].map((path) => readFileSync(path, "utf8")).join("\n"));
 const VERDICTS: Record<string, StudyVerdict> = {
-  approved: "allowed", warned: "warned", blocked: "blocked", undecided: "undecided",
+  allowed: "allowed", warned: "warned", blocked: "blocked", undecided: "undecided",
 };
 
 export async function runStudy(options: StudyOptions): Promise<StudyRun> {

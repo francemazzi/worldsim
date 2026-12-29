@@ -22,9 +22,15 @@ const guard = blockOutboundNetwork();
 let modelCalls = 0;
 
 const model = createServer((request, response) => {
-  request.resume().on("end", () => {
+  let body = "";
+  request.setEncoding("utf8").on("data", (part: string) => { body += part; }).on("end", () => {
     modelCalls++;
-    const reply = { actionType: "speak", content: `Hello ${modelCalls}`, stateUpdate: { energy: 80 } };
+    // Without a verdict of the control agent for each action, nobody would act.
+    const { messages } = JSON.parse(body) as { messages: Array<{ content: string }> };
+    const actions = (messages.at(-1)?.content ?? "").split("\n").filter((line) => line.startsWith('{"actionId"'));
+    const reply = actions.length
+      ? actions.map((line) => ({ actionId: (JSON.parse(line) as { actionId: string }).actionId, verdict: "allowed" }))
+      : { actionType: "speak", content: `Hello ${modelCalls}`, stateUpdate: { energy: 80 } };
     response.setHeader("content-type", "application/json");
     response.end(
       JSON.stringify({

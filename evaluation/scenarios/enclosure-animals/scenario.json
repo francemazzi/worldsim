@@ -1,6 +1,7 @@
 {
   "name": "Recinto degli Animali — Branco e Predatore",
   "description": "Un recinto con tre lupi e una pecora. I lupi hanno olfatto e udito potenti, la pecora ha vista. Quando un lupo abbaia, gli altri due lo sentono; la pecora può vederli avvicinarsi se in linea di vista. Mostra come la stessa primitiva di percezione gestisce specie diverse senza modificare il motore.",
+  "locale": "it",
   "maxTicks": 20,
   "tickIntervalMs": 1500,
   "interaction": {

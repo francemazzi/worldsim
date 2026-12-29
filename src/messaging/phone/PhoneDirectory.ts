@@ -39,7 +39,7 @@ export function createPhoneAsset(input: CreatePhoneAssetInput): Asset {
   return {
     id: input.assetId ?? `phone-${input.agentId}-${input.phoneNumber}`,
     type: "item",
-    name: input.name ?? `Telefono ${input.phoneNumber}`,
+    name: input.name ?? `Phone ${input.phoneNumber}`,
     owner: input.agentId,
     ownerType: "agent",
     metadata: metadata as unknown as Record<string, unknown>,

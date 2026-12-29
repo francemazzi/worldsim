@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const world = new WorldEngine({
   worldId: "my-first-world",
+  locale: "it",
   maxTicks: 20,
   tickIntervalMs: 500,
   llm: {

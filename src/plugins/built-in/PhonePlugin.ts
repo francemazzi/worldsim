@@ -10,6 +10,9 @@ import {
   getAgentPhone,
   getPhoneMetadata,
 } from "../../messaging/phone/PhoneDirectory.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { phoneTexts } from "./locales/phone.js";
 
 export interface PhonePluginOptions {
   assetStore: AssetStore;
@@ -46,19 +49,21 @@ interface PhoneToolOptions {
   maxCallLineLength: number;
 }
 
-function buildTools(options: PhoneToolOptions): AgentTool[] {
+function buildTools(options: PhoneToolOptions, locale: Locale): AgentTool[] {
+  const t = phoneTexts[locale];
+  const { keys: k } = t;
   const { assetStore, messageBus, conversationManager, directory, maxSmsLength, maxCallLineLength } = options;
 
   /** Who an SMS or a call would reach, or why it cannot. */
   async function findRecipient(toPhoneNumber: unknown, ctx: WorldContext, own: { none: string; same: string }) {
     const sender = await getAgentPhoneSnapshot(assetStore, (ctx.metadata?.currentAgentId as string) ?? "");
-    if (!sender) return { errore: own.none };
+    if (!sender) return { problem: own.none };
     const targetNumber = String(toPhoneNumber ?? "").trim();
-    if (targetNumber === sender.phoneNumber) return { errore: own.same };
+    if (targetNumber === sender.phoneNumber) return { problem: own.same };
     const recipientId = await directory.resolve(targetNumber);
-    if (!recipientId) return { errore: `Numero ${targetNumber} non raggiungibile.` };
+    if (!recipientId) return { problem: t.noNumber(targetNumber) };
     if (!(await directory.isReachable(recipientId))) {
-      return { errore: `${targetNumber} non è raggiungibile al momento.` };
+      return { problem: t.unreachable(targetNumber) };
     }
     return { recipientId };
   }
@@ -67,54 +72,53 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
     {
       name: "send_sms",
       effect: "simulated-write",
-      description:
-        "Invia un messaggio di testo (SMS) a un altro agente, usando il suo numero di telefono. Richiede che tu abbia un telefono.",
+      description: t.sendSms,
       inputSchema: {
         type: "object",
         properties: {
           toPhoneNumber: {
             type: "string",
-            description: "Numero di telefono del destinatario.",
+            description: t.smsNumber,
           },
           body: {
             type: "string",
-            description: "Testo del messaggio.",
+            description: t.smsBody,
           },
         },
         required: ["toPhoneNumber", "body"],
       },
       async validate(input: unknown, ctx: WorldContext) {
         const found = await findRecipient((input as { toPhoneNumber: unknown }).toPhoneNumber, ctx, {
-          none: "Non hai un telefono: non puoi inviare SMS.",
-          same: "Non puoi inviare un SMS a te stesso.",
+          none: t.noPhoneForSms,
+          same: t.smsToSelf,
         });
-        return found.errore;
+        return found.problem;
       },
       async execute(input: unknown, ctx: WorldContext) {
         const { toPhoneNumber, body } = input as { toPhoneNumber: string; body: string };
         const agentId = (ctx.metadata?.currentAgentId as string) ?? "";
-        if (!agentId) return { errore: "Mittente sconosciuto." };
+        if (!agentId) return { [k.error]: t.unknownSender };
 
         const sender = await getAgentPhoneSnapshot(assetStore, agentId);
         if (!sender) {
-          return { errore: "Non hai un telefono: non puoi inviare SMS." };
+          return { [k.error]: t.noPhoneForSms };
         }
 
         const text = String(body ?? "").trim();
-        if (text === "") return { errore: "Il messaggio è vuoto." };
+        if (text === "") return { [k.error]: t.emptySms };
         const truncated = text.length > maxSmsLength ? text.slice(0, maxSmsLength) : text;
 
         const targetNumber = String(toPhoneNumber ?? "").trim();
         if (targetNumber === sender.phoneNumber) {
-          return { errore: "Non puoi inviare un SMS a te stesso." };
+          return { [k.error]: t.smsToSelf };
         }
 
         const recipientId = await directory.resolve(targetNumber);
         if (!recipientId) {
-          return { errore: `Numero ${targetNumber} non raggiungibile.` };
+          return { [k.error]: t.noNumber(targetNumber) };
         }
         if (!(await directory.isReachable(recipientId))) {
-          return { errore: `Il destinatario ${targetNumber} non è raggiungibile al momento.` };
+          return { [k.error]: t.recipientUnreachable(targetNumber) };
         }
 
         const message: Message = {
@@ -133,11 +137,11 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
         messageBus.publish(message);
 
         return {
-          inviato: true,
-          a: recipientId,
-          numero: targetNumber,
-          testo: truncated,
-          ...(truncated.length < text.length ? { nota: "Messaggio troncato." } : {}),
+          [k.sent]: true,
+          [k.to]: recipientId,
+          [k.number]: targetNumber,
+          [k.text]: truncated,
+          ...(truncated.length < text.length ? { [k.note]: t.cutSms } : {}),
         };
       },
     },
@@ -145,52 +149,51 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
     {
       name: "start_call",
       effect: "simulated-write",
-      description:
-        "Avvia una chiamata telefonica verso un altro agente. Il destinatario riceverà una notifica e potrà rispondere con 'speak_in_call' o rifiutare con 'hang_up'.",
+      description: t.startCall,
       inputSchema: {
         type: "object",
         properties: {
           toPhoneNumber: {
             type: "string",
-            description: "Numero di telefono da chiamare.",
+            description: t.callNumber,
           },
         },
         required: ["toPhoneNumber"],
       },
       async validate(input: unknown, ctx: WorldContext) {
         const found = await findRecipient((input as { toPhoneNumber: unknown }).toPhoneNumber, ctx, {
-          none: "Non hai un telefono: non puoi chiamare.",
-          same: "Non puoi chiamare te stesso.",
+          none: t.noPhoneForCall,
+          same: t.callToSelf,
         });
-        return found.errore;
+        return found.problem;
       },
       async execute(input: unknown, ctx: WorldContext) {
         const { toPhoneNumber } = input as { toPhoneNumber: string };
         const agentId = (ctx.metadata?.currentAgentId as string) ?? "";
-        if (!agentId) return { errore: "Chiamante sconosciuto." };
+        if (!agentId) return { [k.error]: t.unknownCaller };
 
         const caller = await getAgentPhoneSnapshot(assetStore, agentId);
-        if (!caller) return { errore: "Non hai un telefono: non puoi chiamare." };
+        if (!caller) return { [k.error]: t.noPhoneForCall };
 
         const targetNumber = String(toPhoneNumber ?? "").trim();
         if (targetNumber === caller.phoneNumber) {
-          return { errore: "Non puoi chiamare te stesso." };
+          return { [k.error]: t.callToSelf };
         }
 
         const calleeId = await directory.resolve(targetNumber);
         if (!calleeId) {
-          return { errore: `Numero ${targetNumber} non raggiungibile.` };
+          return { [k.error]: t.noNumber(targetNumber) };
         }
         if (!(await directory.isReachable(calleeId))) {
-          return { errore: `${targetNumber} non è raggiungibile al momento.` };
+          return { [k.error]: t.unreachable(targetNumber) };
         }
 
         // "Busy" signal: either party is already in an active conversation/call.
         if (conversationManager.getConversationForAgent(agentId)) {
-          return { errore: "Sei già in una conversazione: termina prima di chiamare." };
+          return { [k.error]: t.alreadyTalking };
         }
         if (conversationManager.getConversationForAgent(calleeId)) {
-          return { errore: `${targetNumber} è occupato (linea impegnata).` };
+          return { [k.error]: t.busy(targetNumber) };
         }
 
         const conv = conversationManager.startCall({
@@ -201,7 +204,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
           tick: ctx.tickCount,
         });
         if (!conv) {
-          return { errore: "Impossibile avviare la chiamata." };
+          return { [k.error]: t.noCall };
         }
 
         // Notify the callee so they see the incoming call next tick.
@@ -210,7 +213,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
           from: agentId,
           to: calleeId,
           type: "call_transcript",
-          content: `[chiamata in arrivo da ${caller.phoneNumber}]`,
+          content: t.incomingCall(caller.phoneNumber),
           tick: ctx.tickCount,
           metadata: {
             channel: "call",
@@ -223,11 +226,11 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
         });
 
         return {
-          chiamataAvviata: true,
+          [k.callStarted]: true,
           callId: conv.id,
-          chiamato: calleeId,
-          numero: targetNumber,
-          nota: "Il destinatario vedrà la chiamata nel prossimo tick. Parla con 'speak_in_call'.",
+          [k.called]: calleeId,
+          [k.number]: targetNumber,
+          [k.note]: t.callNote,
         };
       },
     },
@@ -235,14 +238,13 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
     {
       name: "speak_in_call",
       effect: "simulated-write",
-      description:
-        "Pronuncia una frase nella chiamata telefonica in corso. La frase verrà trascritta e inviata all'altro partecipante.",
+      description: t.speakInCall,
       inputSchema: {
         type: "object",
         properties: {
           line: {
             type: "string",
-            description: "Quello che dici al telefono.",
+            description: t.line,
           },
         },
         required: ["line"],
@@ -250,20 +252,20 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
       async execute(input: unknown, ctx: WorldContext) {
         const { line } = input as { line: string };
         const agentId = (ctx.metadata?.currentAgentId as string) ?? "";
-        if (!agentId) return { errore: "Parlante sconosciuto." };
+        if (!agentId) return { [k.error]: t.unknownSpeaker };
 
         const conv = conversationManager.getConversationForAgent(agentId);
         if (!conv || conv.metadata?.kind !== "call") {
-          return { errore: "Non sei in una chiamata in corso." };
+          return { [k.error]: t.notInCall };
         }
 
         const canSpeak = conversationManager.canSpeak(agentId);
         if (!canSpeak.allowed) {
-          return { errore: `Non è il tuo turno di parlare. ${canSpeak.reason ?? ""}`.trim() };
+          return { [k.error]: `${t.notYourTurn} ${canSpeak.reason ?? ""}`.trim() };
         }
 
         const text = String(line ?? "").trim();
-        if (text === "") return { errore: "Non hai detto nulla." };
+        if (text === "") return { [k.error]: t.silent };
         const truncated = text.length > maxCallLineLength ? text.slice(0, maxCallLineLength) : text;
 
         const speakerPhone = await getAgentPhoneSnapshot(assetStore, agentId);
@@ -294,10 +296,10 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
         conversationManager.advanceTurn(conv.id, agentId, ctx.tickCount);
 
         return {
-          detto: truncated,
+          [k.said]: truncated,
           callId: conv.id,
-          a: recipients,
-          ...(truncated.length < text.length ? { nota: "Frase troncata." } : {}),
+          [k.to]: recipients,
+          ...(truncated.length < text.length ? { [k.note]: t.cutLine } : {}),
         };
       },
     },
@@ -305,8 +307,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
     {
       name: "hang_up",
       effect: "simulated-write",
-      description:
-        "Chiudi la chiamata telefonica in corso (funziona anche come rifiuto di una chiamata in arrivo).",
+      description: t.hangUp,
       inputSchema: {
         type: "object",
         properties: {},
@@ -314,11 +315,11 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
       },
       async execute(_input: unknown, ctx: WorldContext) {
         const agentId = (ctx.metadata?.currentAgentId as string) ?? "";
-        if (!agentId) return { errore: "Agente sconosciuto." };
+        if (!agentId) return { [k.error]: t.unknownAgent };
 
         const conv = conversationManager.getConversationForAgent(agentId);
         if (!conv || conv.metadata?.kind !== "call") {
-          return { nota: "Non sei in nessuna chiamata." };
+          return { [k.note]: t.nothingToHangUp };
         }
 
         const recipients = conv.participantIds.filter((id) => id !== agentId);
@@ -330,7 +331,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
             from: agentId,
             to: recipientId,
             type: "call_transcript",
-            content: "[chiamata terminata]",
+            content: t.callEnded,
             tick: ctx.tickCount,
             metadata: {
               channel: "call",
@@ -344,7 +345,7 @@ function buildTools(options: PhoneToolOptions): AgentTool[] {
         conversationManager.endCall(callId);
 
         return {
-          riattaccato: true,
+          [k.hungUp]: true,
           callId,
         };
       },
@@ -357,23 +358,24 @@ export class PhonePlugin implements WorldSimPlugin {
   readonly version = "1.0.0";
   readonly parallel = true;
 
-  private _tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn: (locale: Locale) => AgentTool[];
   private readonly directory: PhoneDirectory;
 
   constructor(options: PhonePluginOptions) {
     this.directory = new PhoneDirectory(options.assetStore);
-    this._tools = buildTools({
+    this.toolsIn = perLocale((locale) => buildTools({
       assetStore: options.assetStore,
       messageBus: options.messageBus,
       conversationManager: options.conversationManager,
       directory: this.directory,
       maxSmsLength: options.maxSmsLength ?? 480,
       maxCallLineLength: options.maxCallLineLength ?? 800,
-    });
+    }, locale));
   }
 
   get tools(): AgentTool[] {
-    return this._tools;
+    return this.toolsIn(DEFAULT_LOCALE);
   }
 
   /** Read-only access to the phone directory (useful for external lookups/tests). */

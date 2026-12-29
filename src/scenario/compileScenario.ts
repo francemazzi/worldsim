@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { parseIntervention, scenarioInterventions } from "../engine/interventions.js";
 import { isLimited, resourceProblems } from "../plugins/built-in/FiniteResourcesPlugin.js";
+import { LOCALES } from "../prompts/locale.js";
 import type { ScenarioConfig, ScenarioPlan, ScenarioPluginPlan } from "../types/ScenarioTypes.js";
 
 export interface CompileScenarioOptions {
@@ -65,6 +66,7 @@ const ScenarioSchema = z.looseObject({
   lifeSkills: z.array(z.string()).optional(),
   relationshipTypes: z.array(z.looseObject({ id, title: z.string(), description: z.string() })).optional(),
   initialRelationships: z.array(z.strictObject({ from: id, to: id, type: id })).optional(),
+  locale: z.enum(LOCALES).optional(),
   interaction: z.looseObject({}).optional(),
   governance: z.strictObject({ mode: z.enum(["observe", "enforce"]).optional() }).optional(),
   entities: z.array(z.looseObject({
@@ -117,6 +119,7 @@ export function compileScenario(
     relationships: scenario.initialRelationships ?? [],
     plugins: plugins(scenario, inScenario),
     interventions,
+    ...(scenario.locale ? { locale: scenario.locale } : {}),
     ...(scenario.interaction ? { interaction: scenario.interaction } : {}),
     ...(scenario.governance ? { governance: scenario.governance } : {}),
     warnings: [

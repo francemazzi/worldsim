@@ -75,6 +75,6 @@ describe("NeedsTracker", () => {
     });
     const goals = tracker.dynamicGoals("alice");
     expect(goals.length).toBeGreaterThan(0);
-    expect(goals[0]).toMatch(/cibo|subito/i);
+    expect(goals[0]).toMatch(/food at once/);
   });
 });

@@ -1,4 +1,5 @@
 import { createRecordId, worldNow } from "../engine/worldScope.js";
+import type { Locale } from "../types/LocaleTypes.js";
 import type { MemoryStore, MemoryEntry } from "../types/MemoryTypes.js";
 import type { VectorStore } from "../types/VectorTypes.js";
 import type { EmbeddingAdapter } from "../types/VectorTypes.js";
@@ -58,6 +59,8 @@ export class BrainMemory {
     graphStore?: GraphStore | undefined;
     llm?: LLMAdapter | undefined;
     consolidation?: Partial<ConsolidationConfig> | undefined;
+    /** The language in which memories are consolidated. Default "en". */
+    locale?: Locale | undefined;
   }) {
     this.memoryStore = options.memoryStore;
     this.vectorStore = options.vectorStore;
@@ -75,6 +78,7 @@ export class BrainMemory {
         vectorStore: options.vectorStore,
         llm: options.llm,
         config: options.consolidation,
+        locale: options.locale,
       });
     }
   }

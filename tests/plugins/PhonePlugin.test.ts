@@ -50,10 +50,10 @@ describe("PhonePlugin", () => {
       const result = (await tool.execute(
         { toPhoneNumber: "+39 222", body: "ciao Bob" },
         makeCtx("alice", 1),
-      )) as { inviato: boolean; a: string };
+      )) as { sent: boolean; to: string };
 
-      expect(result.inviato).toBe(true);
-      expect(result.a).toBe("bob");
+      expect(result.sent).toBe(true);
+      expect(result.to).toBe("bob");
 
       const received = bus.getMessages("bob", 1);
       expect(received).toHaveLength(1);
@@ -68,9 +68,9 @@ describe("PhonePlugin", () => {
       const result = (await tool.execute(
         { toPhoneNumber: "+39 222", body: "hello" },
         makeCtx("charlie", 1),
-      )) as { errore?: string };
+      )) as { error?: string };
 
-      expect(result.errore).toBeDefined();
+      expect(result.error).toBeDefined();
       expect(bus.getMessages("bob", 1)).toHaveLength(0);
     });
 
@@ -79,9 +79,9 @@ describe("PhonePlugin", () => {
       const result = (await tool.execute(
         { toPhoneNumber: "+39 999", body: "hi" },
         makeCtx("alice", 1),
-      )) as { errore?: string };
+      )) as { error?: string };
 
-      expect(result.errore).toMatch(/non raggiungibile/i);
+      expect(result.error).toMatch(/does not exist/);
     });
 
     it("rejects an empty body", async () => {
@@ -89,9 +89,9 @@ describe("PhonePlugin", () => {
       const result = (await tool.execute(
         { toPhoneNumber: "+39 222", body: "   " },
         makeCtx("alice", 1),
-      )) as { errore?: string };
+      )) as { error?: string };
 
-      expect(result.errore).toBeDefined();
+      expect(result.error).toBeDefined();
     });
   });
 
@@ -104,8 +104,8 @@ describe("PhonePlugin", () => {
       const startRes = (await start.execute(
         { toPhoneNumber: "+39 222" },
         makeCtx("alice", 1),
-      )) as { chiamataAvviata: boolean; callId: string };
-      expect(startRes.chiamataAvviata).toBe(true);
+      )) as { callStarted: boolean; callId: string };
+      expect(startRes.callStarted).toBe(true);
       expect(typeof startRes.callId).toBe("string");
 
       // Bob should see the incoming call notice
@@ -121,8 +121,8 @@ describe("PhonePlugin", () => {
       const speakRes = (await speak.execute(
         { line: "pronto?" },
         makeCtx("alice", 2),
-      )) as { detto: string; callId: string };
-      expect(speakRes.detto).toBe("pronto?");
+      )) as { said: string; callId: string };
+      expect(speakRes.said).toBe("pronto?");
       expect(speakRes.callId).toBe(startRes.callId);
 
       const bobTick2 = bus.getMessages("bob", 2);
@@ -135,21 +135,21 @@ describe("PhonePlugin", () => {
       const bobSpeakRes = (await speak.execute(
         { line: "ciao" },
         makeCtx("bob", 2),
-      )) as { detto: string };
-      expect(bobSpeakRes.detto).toBe("ciao");
+      )) as { said: string };
+      expect(bobSpeakRes.said).toBe("ciao");
 
       // Alice hangs up
       bus.newTick(3);
       const hangRes = (await hangup.execute({}, makeCtx("alice", 3))) as {
-        riattaccato: boolean;
+        hungUp: boolean;
         callId: string;
       };
-      expect(hangRes.riattaccato).toBe(true);
+      expect(hangRes.hungUp).toBe(true);
       expect(hangRes.callId).toBe(startRes.callId);
 
       const closing = bus.getMessages("bob", 3);
       expect(closing).toHaveLength(1);
-      expect(closing[0]?.content).toBe("[chiamata terminata]");
+      expect(closing[0]?.content).toBe("[call ended]");
 
       // Both parties are freed
       expect(cm.canSpeak("alice").allowed).toBe(true);
@@ -164,14 +164,14 @@ describe("PhonePlugin", () => {
       const res = (await start.execute(
         { toPhoneNumber: "+39 222" },
         makeCtx("alice", 1),
-      )) as { errore?: string };
-      expect(res.errore).toMatch(/occupato|impegnata/i);
+      )) as { error?: string };
+      expect(res.error).toMatch(/busy/);
     });
 
     it("send_sms and start_call can tell who is unreachable without doing anything", async () => {
       for (const name of ["send_sms", "start_call"]) {
         const tool = findTool(tools, name);
-        expect(await tool.validate!({ toPhoneNumber: "+39 999", body: "x" }, makeCtx("alice", 1))).toMatch(/raggiungibile/);
+        expect(await tool.validate!({ toPhoneNumber: "+39 999", body: "x" }, makeCtx("alice", 1))).toMatch(/does not exist/);
         expect(await tool.validate!({ toPhoneNumber: "+39 222", body: "x" }, makeCtx("alice", 1))).toBeUndefined();
       }
       expect(cm.getConversationForAgent("alice")).toBeUndefined();
@@ -187,14 +187,14 @@ describe("PhonePlugin", () => {
       const res = (await speak.execute(
         { line: "senza aspettare" },
         makeCtx("bob", 1),
-      )) as { errore?: string };
-      expect(res.errore).toMatch(/turno/i);
+      )) as { error?: string };
+      expect(res.error).toMatch(/turn/);
     });
 
     it("hang_up returns a note when not in a call", async () => {
       const hangup = findTool(tools, "hang_up");
-      const res = (await hangup.execute({}, makeCtx("alice", 1))) as { nota?: string };
-      expect(res.nota).toBeDefined();
+      const res = (await hangup.execute({}, makeCtx("alice", 1))) as { note?: string };
+      expect(res.note).toBeDefined();
     });
   });
 });

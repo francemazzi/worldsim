@@ -1,3 +1,4 @@
+import type { Locale } from "./LocaleTypes.js";
 import type { PromotionLimits } from "./PolicyTypes.js";
 import type { ReplayConfig } from "./ReplayTypes.js";
 import type { ToolsConfig } from "./ToolTypes.js";
@@ -146,7 +147,12 @@ export interface WorldConfig {
   replay?: ReplayConfig | undefined;
   /** How the tools of agents run, above all the ones that reach outside the simulation. */
   tools?: ToolsConfig | undefined;
-  /** Whether verdicts are only recorded (`observe`, the default) or decide what happens (`enforce`). */
+  /**
+   * The language in which the engine and the built-in plugins talk to the models: instructions, tools
+   * and their results. It does not translate your own texts. Default "en".
+   */
+  locale?: Locale | undefined;
+  /** Whether verdicts decide what happens (`enforce`, the default with a control agent) or are only recorded (`observe`). */
   governance?: GovernanceConfig | undefined;
   /**
    * Enables LLM response caching for chat calls (not tool calls).

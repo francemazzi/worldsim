@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE } from "../prompts/locale.js";
+import type { Locale } from "../types/LocaleTypes.js";
 import type { WorldSimPlugin, AgentTool } from "../types/PluginTypes.js";
 import type { AgentAction, AgentState } from "../types/AgentTypes.js";
 import type { WorldContext } from "../types/WorldTypes.js";
@@ -305,12 +307,12 @@ export class PluginRegistry {
     }
   }
 
-  getAllTools(): AgentTool[] {
-    return this.plugins.flatMap((p) => p.tools ?? []);
+  getAllTools(locale: Locale = DEFAULT_LOCALE): AgentTool[] {
+    return this.plugins.flatMap((p) => p.toolsIn?.(locale) ?? p.tools ?? []);
   }
 
-  getToolsByNames(names: string[]): AgentTool[] {
-    const all = this.getAllTools();
+  getToolsByNames(names: string[], locale?: Locale): AgentTool[] {
+    const all = this.getAllTools(locale);
     return all.filter((t) => names.includes(t.name));
   }
 

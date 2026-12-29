@@ -133,7 +133,7 @@ export class TickOrchestrator {
     this.runtime.replay?.check();
 
     // In enforce mode the gate has already transformed, judged and logged every action.
-    const enforced = this.runtime.config.governance?.mode === "enforce";
+    const enforced = this.runtime.governanceMode === "enforce";
     const transformedActions: IdentifiedAction[] = enforced ? withActionIds(allActions) : [];
     for (const action of enforced ? [] : withActionIds(allActions)) {
       const transformed = await this.runtime.pluginRegistry.runHookWithTransform(
@@ -256,7 +256,7 @@ export class TickOrchestrator {
       const { verdict, reason, suggestion } =
         answers.get(action.actionId)
         ?? evaluationOf(action, "not_evaluated", { reason: "no control agent was at work" });
-      const outcome = verdict === "approved" || verdict === "not_evaluated" ? "executed" : verdict;
+      const outcome = verdict === "allowed" || verdict === "not_evaluated" ? "executed" : verdict;
       this.logEvent(`action:${outcome}`, action.agentId, {
         actionId: action.actionId,
         actionType: action.actionType,

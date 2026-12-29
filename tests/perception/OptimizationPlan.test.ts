@@ -103,7 +103,7 @@ describe("Perception optimization plan", () => {
       source: { kind: "agent", id: "bob" },
       tick,
       intensity: 0.9,
-      payload: { text: "hai visto il mercato?" },
+      payload: { text: "did you see the market?" },
       topicId: "market-topic",
       metadata: { language: "it" },
     };
@@ -249,9 +249,9 @@ describe("Perception optimization plan", () => {
                 id: "apple-1",
                 kind: "object",
                 name: "mela",
-                affordances: [{ verb: "eat", description: "mangiare la mela" }],
+                affordances: [{ verb: "eat", description: "eat the apple" }],
               },
-              affordance: { verb: "eat", description: "mangiare la mela" },
+              affordance: { verb: "eat", description: "eat the apple" },
             },
           ],
           forEntityIds: () => [],
@@ -263,8 +263,8 @@ describe("Perception optimization plan", () => {
     await alice.tick(worldCtx(tick), buildRulesContext([]));
 
     const prompt = llm.captured.map((m) => m.content).join("\n");
-    expect(prompt).toContain("--- AZIONI DISPONIBILI ---");
-    expect(prompt).toContain("eat su mela");
+    expect(prompt).toContain("--- AVAILABLE ACTIONS ---");
+    expect(prompt).toContain("eat on mela");
   });
 
   it("uses ScenarioLoader movement location for perception", async () => {

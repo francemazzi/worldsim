@@ -30,10 +30,10 @@ describe("RelationshipPlugin", () => {
       const result = (await declare(
         { from: "maria", target: "marco", type: "mother" },
         makeCtx(1),
-      )) as { risultato: string; stato: string };
+      )) as { result: string; status: string };
 
-      expect(result.risultato).toBe("relazione_proposta");
-      expect(result.stato).toBe("proposed");
+      expect(result.result).toBe("relationship_proposed");
+      expect(result.status).toBe("proposed");
 
       const rel = await graphStore.getRelationship("maria", "marco", "mother");
       expect(rel).not.toBeNull();
@@ -51,10 +51,10 @@ describe("RelationshipPlugin", () => {
       const result = (await declare(
         { from: "marco", target: "maria", type: "mother" },
         makeCtx(2),
-      )) as { risultato: string; stato: string };
+      )) as { result: string; status: string };
 
-      expect(result.risultato).toBe("relazione_reciproca");
-      expect(result.stato).toBe("mutual");
+      expect(result.result).toBe("relationship_mutual");
+      expect(result.status).toBe("mutual");
 
       // Both directions should be mutual
       const rel1 = await graphStore.getRelationship("maria", "marco", "mother");
@@ -71,9 +71,9 @@ describe("RelationshipPlugin", () => {
       const result = (await declare(
         { from: "maria", target: "maria", type: "friend" },
         makeCtx(1),
-      )) as { errore: string };
+      )) as { error: string };
 
-      expect(result.errore).toBeDefined();
+      expect(result.error).toBeDefined();
     });
 
     it("does not downgrade already validated relationships", async () => {
@@ -86,9 +86,9 @@ describe("RelationshipPlugin", () => {
       const result = (await declare(
         { from: "maria", target: "marco", type: "mother" },
         makeCtx(5),
-      )) as { risultato: string };
+      )) as { result: string };
 
-      expect(result.risultato).toBe("relazione_gia_validata");
+      expect(result.result).toBe("relationship_already_validated");
 
       // Strength should remain 0.8
       const rel = await graphStore.getRelationship("maria", "marco", "mother");
@@ -118,10 +118,10 @@ describe("RelationshipPlugin", () => {
       const result = (await witness(
         { witness: "paolo", agent1: "maria", agent2: "marco", type: "friend" },
         makeCtx(3),
-      )) as { risultato: string; stato: string };
+      )) as { result: string; status: string };
 
-      expect(result.risultato).toBe("relazione_validata");
-      expect(result.stato).toBe("validated");
+      expect(result.result).toBe("relationship_validated");
+      expect(result.status).toBe("validated");
 
       const rel = await graphStore.getRelationship("maria", "marco", "friend");
       const meta = rel!.metadata as unknown as RelationshipMeta;
@@ -137,9 +137,9 @@ describe("RelationshipPlugin", () => {
       const result = (await witness(
         { witness: "paolo", agent1: "maria", agent2: "marco", type: "friend" },
         makeCtx(2),
-      )) as { risultato: string; stato: string };
+      )) as { result: string; status: string };
 
-      expect(result.risultato).toBe("testimonianza_registrata");
+      expect(result.result).toBe("testimony_recorded");
 
       const rel = await graphStore.getRelationship("maria", "marco", "friend");
       const meta = rel!.metadata as unknown as RelationshipMeta;
@@ -151,9 +151,9 @@ describe("RelationshipPlugin", () => {
       const result = (await witness(
         { witness: "paolo", agent1: "maria", agent2: "marco", type: "friend" },
         makeCtx(1),
-      )) as { risultato: string };
+      )) as { result: string };
 
-      expect(result.risultato).toBe("nessuna_relazione");
+      expect(result.result).toBe("no_relationship");
     });
   });
 
@@ -167,10 +167,10 @@ describe("RelationshipPlugin", () => {
       const result = (await breakRel(
         { from: "maria", target: "marco", type: "friend", reason: "tradimento" },
         makeCtx(3),
-      )) as { risultato: string; stato: string };
+      )) as { result: string; status: string };
 
-      expect(result.risultato).toBe("relazione_interrotta");
-      expect(result.stato).toBe("broken");
+      expect(result.result).toBe("relationship_broken");
+      expect(result.status).toBe("broken");
 
       // Maria→Marco should be broken
       const rel1 = await graphStore.getRelationship("maria", "marco", "friend");
@@ -187,9 +187,9 @@ describe("RelationshipPlugin", () => {
       const result = (await breakRel(
         { from: "maria", target: "marco", type: "friend" },
         makeCtx(1),
-      )) as { risultato: string };
+      )) as { result: string };
 
-      expect(result.risultato).toBe("nessuna_relazione");
+      expect(result.result).toBe("no_relationship");
     });
   });
 
@@ -201,11 +201,11 @@ describe("RelationshipPlugin", () => {
       const result = (await check(
         { agent1: "maria", agent2: "marco", type: "friend" },
         makeCtx(3),
-      )) as { relazioni: Array<{ direzione: string; stato: string }> };
+      )) as { relationships: Array<{ direction: string; status: string }> };
 
-      expect(result.relazioni).toHaveLength(2);
-      expect(result.relazioni[0].stato).toBe("mutual");
-      expect(result.relazioni[1].stato).toBe("mutual");
+      expect(result.relationships).toHaveLength(2);
+      expect(result.relationships[0].status).toBe("mutual");
+      expect(result.relationships[1].status).toBe("mutual");
     });
 
     it("returns all relationship types when type is omitted", async () => {
@@ -215,10 +215,10 @@ describe("RelationshipPlugin", () => {
       const result = (await check(
         { agent1: "maria", agent2: "marco" },
         makeCtx(2),
-      )) as { relazioni: Array<{ tipo: string }> };
+      )) as { relationships: Array<{ type: string }> };
 
-      expect(result.relazioni).toHaveLength(2);
-      const types = result.relazioni.map((r) => r.tipo);
+      expect(result.relationships).toHaveLength(2);
+      const types = result.relationships.map((r) => r.type);
       expect(types).toContain("friend");
       expect(types).toContain("mentor");
     });
@@ -227,9 +227,9 @@ describe("RelationshipPlugin", () => {
       const result = (await check(
         { agent1: "maria", agent2: "marco" },
         makeCtx(1),
-      )) as { risultato: string };
+      )) as { result: string };
 
-      expect(result.risultato).toBe("nessuna_relazione");
+      expect(result.result).toBe("no_relationship");
     });
   });
 
@@ -285,22 +285,22 @@ describe("RelationshipPlugin", () => {
       const r1 = (await declare(
         { from: "luca", target: "francesco", type: "father" },
         makeCtx(1),
-      )) as { stato: string };
-      expect(r1.stato).toBe("proposed");
+      )) as { status: string };
+      expect(r1.status).toBe("proposed");
 
       // Step 2: Francesco confirms Luca is his father
       const r2 = (await declare(
         { from: "francesco", target: "luca", type: "father" },
         makeCtx(2),
-      )) as { stato: string };
-      expect(r2.stato).toBe("mutual");
+      )) as { status: string };
+      expect(r2.status).toBe("mutual");
 
       // Step 3: Paolo witnesses the relationship
       const r3 = (await witness(
         { witness: "paolo", agent1: "luca", agent2: "francesco", type: "father" },
         makeCtx(3),
-      )) as { stato: string };
-      expect(r3.stato).toBe("validated");
+      )) as { status: string };
+      expect(r3.status).toBe("validated");
 
       // Verify final state
       const rel = await graphStore.getRelationship("luca", "francesco", "father");

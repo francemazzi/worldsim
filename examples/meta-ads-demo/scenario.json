@@ -1,6 +1,7 @@
 {
   "name": "Meta Ads — FitPulse Pro",
   "description": "100 utenti italiani scrollano sui social. Al tick 3 compare un annuncio Meta per FitPulse Pro, app fitness in abbonamento. La simulazione osserva come segmenti diversi reagiscono e se la conversazione si propaga nei gruppi sociali.",
+  "locale": "it",
   "maxTicks": 20,
   "tickIntervalMs": 0,
   "agentCount": 100,

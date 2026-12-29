@@ -1,3 +1,4 @@
+import type { Locale } from "./LocaleTypes.js";
 import type { SkillCategory } from "../plugins/built-in/LifeSkillsPlugin.js";
 import type { RealWorldDataSources } from "../plugins/built-in/RealWorldToolsPlugin.js";
 import type { ScenarioTrigger } from "../engine/interventions.js";
@@ -36,9 +37,11 @@ export interface ScenarioConfig {
     to: string;
     type: string;
   }>;
+  /** The language of the built-in prompts and tools. Default "en". */
+  locale?: Locale;
   /** Realistic-Simulation primitives toggle (Phase 1+). */
   interaction?: InteractionConfig;
-  /** Whether a control agent only records its verdicts (`observe`, the default) or decides (`enforce`). */
+  /** Whether a control agent decides (`enforce`, the default) or only records its verdicts (`observe`). */
   governance?: Pick<GovernanceConfig, "mode">;
   /** Non-agent entities (objects, animals, signals) seeded at bootstrap. */
   entities?: Entity[];
@@ -104,6 +107,7 @@ export interface ScenarioPlan {
   plugins: ScenarioPluginPlan[];
   /** In the order they are applied, each with its tick. A `trigger` is one of them. */
   interventions: (WorldIntervention & { atTick: number })[];
+  locale?: Locale | undefined;
   interaction?: InteractionConfig | undefined;
   governance?: Pick<GovernanceConfig, "mode"> | undefined;
   /** Things that are probably mistakes, such as a field nobody reads. */

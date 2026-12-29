@@ -31,6 +31,7 @@ A declarative file with timing, the interventions, and the cast:
 | `entities[]` | Things in the world, each with an `id`, a `kind` and a `state` such as a price or a level |
 | `lifeSkills[]` | Groups of tools the agents get, such as `"farming"` |
 | `dataSources` | Weather and news tools ([below](#recorded-or-live-data)) |
+| `locale` | Language of the built-in prompts, `"en"` or `"it"` ([below](#the-language-of-the-prompts)) |
 | `interaction`, `governance` | Settings with the same name in `WorldConfig` |
 
 Relative paths start from the folder of the scenario file, wherever you run it from. The CLI, Studio, the evaluation and the API read the file in the same way, so it is the same experiment everywhere.
@@ -59,7 +60,7 @@ The `systemPrompt` is where simulation quality lives: the more specific it is ab
 
 ## 2. `rules/*.json` — the normative fabric
 
-Rules are part of every agent's prompt. A governance agent (`role: "control"`) judges actions by the `hard` ones:
+Rules are part of every agent's prompt, in the words you write. A governance agent (`role: "control"`) judges actions by the `hard` ones:
 
 ```json
 {
@@ -86,9 +87,9 @@ The convention across the existing scenarios is two files: a **base** rulebook l
 
 ### Governance: watch or decide
 
-`governance.mode` says what a verdict does. It is a field of the scenario and of `WorldConfig`.
+`governance.mode` says what a verdict does. It is a field of the scenario and of `WorldConfig`. Without it, a world with a governance agent uses `enforce`, and a world without one has nobody to ask: everything happens.
 
-| | `observe` (default in 1.x) | `enforce` |
+| | `observe` | `enforce` (default with a governance agent) |
 |---|---|---|
 | When an action is judged | After it has taken effect | Before |
 | `blocked` | Logged as `action:blocked`. The others have already heard it | No message, stimulus, memory, relationship or state change, and a tool does not run. Logged once as `action:blocked` |
@@ -98,7 +99,7 @@ The convention across the existing scenarios is two files: a **base** rulebook l
 | `controlSamplingRate` | Evaluates a part of the actions | Ignored |
 
 ```json
-"governance": { "mode": "enforce" }
+"governance": { "mode": "observe" }
 ```
 
 `observe` is monitoring: it shows how often agents break the rules, and stops nothing. In `enforce` mode:
@@ -107,9 +108,10 @@ The convention across the existing scenarios is two files: a **base** rulebook l
 - Each tool call is judged before it runs, except tools that [only read](/plugins#tools-that-reach-outside). MCP tools always count as writes.
 - If every governance agent is paused or stopped, the actions they would have judged are rejected.
 - Agents take longer per tick, because each turn waits for its verdict, and the governance agent makes more model calls: one per turn that needs a verdict instead of one per tick.
+- Some small models rarely answer in the required format, and then nearly everything is rejected. Try your governance model in a short run, and give the agent a model of its own with `llm` if it needs a better one.
 - A verdict comes from a model and can be wrong. Write what must always hold as a check in code.
 
-Checks run first, need no model and also work without a governance agent:
+Checks run first, need no model and also work without a governance agent, if you set `mode: "enforce"`:
 
 ```ts
 import { WorldEngine, type GovernanceCheck } from "worldsim";
@@ -126,6 +128,20 @@ const world = new WorldEngine({
   governance: { mode: "enforce", checks: [spendingLimit] },
 });
 ```
+
+### The language of the prompts
+
+`locale` is a field of the scenario and of `WorldConfig`. It chooses the language of what WorldSim itself writes to the models: the sections of the prompts, the instructions, the descriptions of the built-in tools and their results. It is `"en"` when you leave it out.
+
+```json
+"locale": "it"
+```
+
+- Your own texts stay as you write them: names, personalities, rules, `systemPrompt`, announcements, tools. Write them in the same language, because agents tend to answer in the language that they read most.
+- The names of the fields in a tool result follow the language too: `send_sms` returns `sent` in English and `inviato` in Italian.
+- The words by which an act described in free text [satisfies a need](/perception#needs-and-the-satisfier-loop) are those of the chosen language.
+- Some reasons are in English in every world, because the same text goes to the event log: why an action was rejected before a governance agent judged it, why an answer could not be read, why a tool failed.
+- `locale` does not change Studio or the report, which are in English.
 
 ## Interventions — what happens to the world
 
@@ -262,9 +278,9 @@ Add these only when the scenario needs them:
 ## Common pitfalls to avoid
 
 - **Homogeneous cast** → vary age, profession, personality, goals. The `network.homophily` score in the report will flag this.
-- **Ignored trigger** → the announcement must be explicit and at least one rule needs `enforcement: "hard"` with a governance agent (`role: "control"`), in `enforce` mode if it must stop what breaks the rule.
+- **Ignored trigger** → the announcement must be explicit and at least one rule needs `enforcement: "hard"` with a governance agent (`role: "control"`). With `mode: "observe"` it only records what breaks the rule.
 - **Monologues** → give agents backstories that *connect* them, and prompt them to address others by name.
-- **Language drift** → if the scenario uses a specific language, insist in the prompt: "always respond in the scenario language".
+- **Language drift** → set [`locale`](#the-language-of-the-prompts) to the language of the scenario if WorldSim has it. For any other language, insist in the prompt: "always respond in the scenario language".
 - **No narrative arc** → 30 ticks with a mid-run trigger is the minimum to get pre/reaction/coalition/resolution; below 15 ticks everything collapses.
 
 ## Related guides

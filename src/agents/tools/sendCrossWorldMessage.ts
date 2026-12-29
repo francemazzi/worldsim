@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { DEFAULT_LOCALE } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { crossWorldTexts } from "./sendCrossWorldMessageTexts.js";
 import type { AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import type { MessageBus } from "../../messaging/MessageBus.js";
@@ -32,29 +35,30 @@ const CHANNEL_TO_MESSAGE_TYPE: Record<"sms" | "email", MessageType> = {
 
 export function createSendCrossWorldMessageTool(
   options: SendCrossWorldMessageOptions,
+  locale: Locale = DEFAULT_LOCALE,
 ): AgentTool {
+  const t = crossWorldTexts[locale];
+  const { keys: k } = t;
   return {
     name: "send_cross_world_message",
     // The other world is simulated too. The FederationBus sends nothing while a run is repeated.
     effect: "simulated-write",
-    description:
-      "Invia un messaggio (SMS o email) a un agente che vive in un altro world della federazione. Il destinatario deve essere indicato come \"worldId:agentId\" (es. \"roma:luca\"). Il messaggio sarà consegnato al primo tick utile dell'altro world.",
+    description: t.description,
     inputSchema: {
       type: "object",
       properties: {
         targetAgent: {
           type: "string",
-          description:
-            "Identificatore federato del destinatario, formato \"worldId:agentId\".",
+          description: t.targetAgent,
         },
         channel: {
           type: "string",
           enum: ["sms", "email"],
-          description: "Canale del messaggio.",
+          description: t.channel,
         },
         content: {
           type: "string",
-          description: "Testo del messaggio (max 2000 caratteri).",
+          description: t.content,
         },
       },
       required: ["targetAgent", "channel", "content"],
@@ -62,19 +66,19 @@ export function createSendCrossWorldMessageTool(
     async execute(input: unknown, ctx: WorldContext) {
       const parsed = inputSchema.safeParse(input);
       if (!parsed.success) {
-        return { errore: parsed.error.issues[0]?.message ?? "Input non valido." };
+        return { [k.error]: parsed.error.issues[0]?.message ?? t.invalidInput };
       }
       const { targetAgent, channel, content } = parsed.data;
 
       const senderAgentId = (ctx.metadata?.currentAgentId as string) ?? "";
-      if (!senderAgentId) return { errore: "Mittente sconosciuto." };
+      if (!senderAgentId) return { [k.error]: t.unknownSender };
 
       if (!isFederatedAgentId(targetAgent)) {
-        return { errore: `\"${targetAgent}\" non è un FederatedAgentId valido.` };
+        return { [k.error]: t.invalidId(targetAgent) };
       }
       const senderFederatedId = format(options.worldId, senderAgentId);
       if (targetAgent === senderFederatedId) {
-        return { errore: "Non puoi inviarti un messaggio cross-world." };
+        return { [k.error]: t.toSelf };
       }
 
       const message: Message = {
@@ -93,10 +97,10 @@ export function createSendCrossWorldMessageTool(
       options.messageBus.publish(message);
 
       return {
-        inviato: true,
-        a: targetAgent,
-        canale: channel,
-        nota: "Il messaggio sarà consegnato al primo tick utile del world destinatario.",
+        [k.sent]: true,
+        [k.to]: targetAgent,
+        [k.channel]: channel,
+        [k.note]: t.delivery,
       };
     },
   };

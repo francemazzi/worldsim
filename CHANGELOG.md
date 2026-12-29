@@ -11,6 +11,10 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Added
 
+- `locale`, in `WorldConfig` and in scenarios, chooses the language of the built-in prompts, tools and tool
+  results: `"en"` or `"it"`. The manifest of a journal says which one, with the version of the prompts and
+  whether verdicts blocked. Plugins can offer their tools in more languages with `toolsIn(locale)`. See
+  [The language of the prompts](https://github.com/francemazzi/worldsim/blob/main/docs/guide/creating-scenarios.md#the-language-of-the-prompts).
 - A first study with the rumour experiment, 16 runs on a local model, with its data and limits. The runner can do
   several runs side by side with `--at-once`, goes on from the runs already in its folder, and says in how many
   runs the first person told the news. A model checked the meaning of 14 sentences, and the counts did not change
@@ -83,6 +87,13 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Changed
 
+- **Breaking:** in a world with a control agent, actions that it blocks no longer take effect, and neither do
+  actions without a usable verdict. Set `governance: { mode: "observe" }` to only record verdicts, as before. See
+  [Governance: watch or decide](https://github.com/francemazzi/worldsim/blob/main/docs/guide/creating-scenarios.md#governance-watch-or-decide).
+- **Breaking:** the verdict `approved` is called `allowed`.
+- **Breaking:** prompts, tools and tool results are in English. They were in Italian in every world. Set
+  `locale: "it"` to keep them. The fields of the results of the built-in tools are in English too, and so are
+  the options of `observe_environment`.
 - Events in Studio read as sentences with the names of the agents. An agent, and the reasons of an action, open
   beside the page instead of in place of it. Addresses from before still work.
 - The mood heatmap of Studio colours how pleasant a mood is, with the values that the report uses, and writes
@@ -112,6 +123,7 @@ This is the work towards 2.0, which changes default behaviour. Read
 
 ### Fixed
 
+- A control agent that listed what to watch as objects then read `[object Object]` in place of each one.
 - In perception mode each agent read again every utterance of the tick to find its own, so the cost of a
   tick grew with the square of the population. Now each utterance is read once.
 - A run that ended with `stop()` can be repeated and resumed, and so can a run in which an agent wrote to

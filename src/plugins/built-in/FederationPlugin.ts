@@ -1,5 +1,7 @@
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { MessageBus } from "../../messaging/MessageBus.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
 import { createSendCrossWorldMessageTool } from "../../agents/tools/sendCrossWorldMessage.js";
 
 export interface FederationPluginOptions {
@@ -19,18 +21,14 @@ export class FederationPlugin implements WorldSimPlugin {
   readonly version = "1.0.0";
   readonly parallel = true;
 
-  private readonly _tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn: (locale: Locale) => AgentTool[];
 
   constructor(options: FederationPluginOptions) {
-    this._tools = [
-      createSendCrossWorldMessageTool({
-        worldId: options.worldId,
-        messageBus: options.messageBus,
-      }),
-    ];
+    this.toolsIn = perLocale((locale) => [createSendCrossWorldMessageTool(options, locale)]);
   }
 
   get tools(): AgentTool[] {
-    return this._tools;
+    return this.toolsIn(DEFAULT_LOCALE);
   }
 }

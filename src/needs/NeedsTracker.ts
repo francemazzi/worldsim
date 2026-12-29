@@ -1,3 +1,6 @@
+import { promptsFor, type Prompts } from "../prompts/index.js";
+import { DEFAULT_LOCALE } from "../prompts/locale.js";
+import type { Locale } from "../types/LocaleTypes.js";
 import type {
   Need,
   NeedsState,
@@ -15,8 +18,11 @@ import type {
  */
 export class NeedsTracker {
   /** @param tickMinutes How many minutes pass in the world during a tick. */
-  constructor(private readonly tickMinutes = 1) {}
+  constructor(private readonly tickMinutes = 1, locale: Locale = DEFAULT_LOCALE) {
+    this.prompts = promptsFor(locale).needs;
+  }
 
+  private readonly prompts: Prompts["needs"];
   private readonly state: Map<string, NeedsState> = new Map();
   /** Accumulated regeneration to apply at the next tick. */
   private readonly pendingRegen: Map<string, Map<string, number>> = new Map();
@@ -39,7 +45,7 @@ export class NeedsTracker {
   }
 
   initFromTemplate(agentId: string, template: NeedsTemplate): void {
-    const tpl = buildTemplate(template);
+    const tpl = buildTemplate(template, this.prompts.labels);
     this.state.set(agentId, tpl);
   }
 
@@ -128,9 +134,15 @@ export class NeedsTracker {
   dynamicGoals(agentId: string): string[] {
     const out: string[] = [];
     for (const n of this.activeNeeds(agentId)) {
-      out.push(...needToGoals(n));
+      out.push(this.needToGoal(n));
     }
     return out;
+  }
+
+  private needToGoal({ id, value, label, criticalThreshold }: Need): string {
+    const goals = this.prompts.goals[id];
+    if (!goals) return this.prompts.otherGoal(label ?? id);
+    return value >= (criticalThreshold ?? 0.9) ? goals.critical : goals.usual;
   }
 
   remove(agentId: string): void {
@@ -146,43 +158,30 @@ export class NeedsTracker {
 
 // ── Templates ──────────────────────────────────────────────────────
 
-function buildTemplate(template: NeedsTemplate): NeedsState {
+function buildTemplate(template: NeedsTemplate, labels: Prompts["needs"]["labels"]): NeedsState {
   switch (template) {
     case "humanBasic":
       return {
         needs: [
-          { id: "hunger", label: "fame", value: 0.2, decayPerTick: 0.01, tags: ["food", "eat"] },
-          { id: "thirst", label: "sete", value: 0.2, decayPerTick: 0.012, tags: ["water", "drink"] },
-          { id: "fatigue", label: "stanchezza", value: 0.0, decayPerTick: 0.008, tags: ["rest", "sleep"] },
-          { id: "social", label: "socialita", value: 0.3, decayPerTick: 0.005, tags: ["talk", "company"] },
+          { id: "hunger", label: labels.hunger, value: 0.2, decayPerTick: 0.01, tags: ["food", "eat"] },
+          { id: "thirst", label: labels.thirst, value: 0.2, decayPerTick: 0.012, tags: ["water", "drink"] },
+          { id: "fatigue", label: labels.fatigue, value: 0.0, decayPerTick: 0.008, tags: ["rest", "sleep"] },
+          { id: "social", label: labels.social, value: 0.3, decayPerTick: 0.005, tags: ["talk", "company"] },
         ],
       };
     case "animalBasic":
       return {
         needs: [
-          { id: "hunger", label: "fame", value: 0.3, decayPerTick: 0.015, tags: ["food", "prey"] },
-          { id: "thirst", label: "sete", value: 0.2, decayPerTick: 0.013, tags: ["water"] },
-          { id: "fear", label: "paura", value: 0.0, decayPerTick: 0.005, tags: ["predator", "noise"] },
-          { id: "territory", label: "territorio", value: 0.0, decayPerTick: 0.004, tags: ["intruder"] },
+          { id: "hunger", label: labels.hunger, value: 0.3, decayPerTick: 0.015, tags: ["food", "prey"] },
+          { id: "thirst", label: labels.thirst, value: 0.2, decayPerTick: 0.013, tags: ["water"] },
+          { id: "fear", label: labels.fear, value: 0.0, decayPerTick: 0.005, tags: ["predator", "noise"] },
+          { id: "territory", label: labels.territory, value: 0.0, decayPerTick: 0.004, tags: ["intruder"] },
         ],
       };
     case "none":
     case "custom":
     default:
       return { needs: [] };
-  }
-}
-
-function needToGoals(n: Need): string[] {
-  const critical = n.value >= (n.criticalThreshold ?? 0.9);
-  switch (n.id) {
-    case "hunger": return [critical ? "Trovare cibo subito" : "Mangiare qualcosa"];
-    case "thirst": return [critical ? "Bere subito" : "Bere"];
-    case "fatigue": return [critical ? "Riposarsi subito" : "Riposare"];
-    case "social": return ["Cercare compagnia"];
-    case "fear": return [critical ? "Mettersi in salvo" : "Ridurre il rischio"];
-    case "territory": return ["Difendere il territorio"];
-    default: return [`Ridurre ${n.label ?? n.id}`];
   }
 }
 

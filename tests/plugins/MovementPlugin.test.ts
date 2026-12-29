@@ -53,11 +53,11 @@ describe("MovementPlugin with movement policy", () => {
     const result = (await move.execute(
       { latitude: 45.0018, longitude: 9.0 },
       makeCtx("alice"),
-    )) as { spostato?: boolean; modalità?: string; errore?: string };
+    )) as { moved?: boolean; mode?: string; error?: string };
 
-    expect(result.errore).toBeUndefined();
-    expect(result.spostato).toBe(true);
-    expect(result.modalità).toBe("walking");
+    expect(result.error).toBeUndefined();
+    expect(result.moved).toBe(true);
+    expect(result.mode).toBe("walking");
   });
 
   it("requires a vehicle beyond the walking radius", async () => {
@@ -71,18 +71,18 @@ describe("MovementPlugin with movement policy", () => {
     const resDenied = (await move.execute(
       { latitude: 45.1, longitude: 9.0 }, // ~11 km away
       makeCtx("alice"),
-    )) as { errore?: string };
-    expect(resDenied.errore).toBeDefined();
-    expect(resDenied.errore).toMatch(/veicolo|lunga/i);
+    )) as { error?: string };
+    expect(resDenied.error).toBeDefined();
+    expect(resDenied.error).toMatch(/vehicle/);
 
     // Now give Alice a car and retry
     await assetStore.addAsset(makeVehicle("alice"));
     const resAllowed = (await move.execute(
       { latitude: 45.1, longitude: 9.0 },
       makeCtx("alice"),
-    )) as { spostato?: boolean; modalità?: string };
-    expect(resAllowed.spostato).toBe(true);
-    expect(resAllowed.modalità).toBe("driving");
+    )) as { moved?: boolean; mode?: string };
+    expect(resAllowed.moved).toBe(true);
+    expect(resAllowed.mode).toBe("driving");
   });
 
   it("respects a custom MovementPolicy", async () => {
@@ -90,7 +90,7 @@ describe("MovementPlugin with movement policy", () => {
     const calls: string[] = [];
     const customPolicy: MovementPolicy = (req) => {
       calls.push(req.agentId);
-      return { allowed: false, reason: "piove troppo" };
+      return { allowed: false, reason: "too much rain" };
     };
     const plugin = new MovementPlugin(locationIndex, {
       policy: customPolicy,
@@ -101,9 +101,9 @@ describe("MovementPlugin with movement policy", () => {
     const res = (await move.execute(
       { latitude: 45.001, longitude: 9.0 },
       makeCtx("alice"),
-    )) as { errore?: string };
+    )) as { error?: string };
 
-    expect(res.errore).toBe("piove troppo");
+    expect(res.error).toBe("too much rain");
     expect(calls).toEqual(["alice"]);
   });
 
@@ -115,10 +115,10 @@ describe("MovementPlugin with movement policy", () => {
     const result = (await move.execute(
       { latitude: 10, longitude: 20 },
       makeCtx("alice"),
-    )) as { spostato?: boolean; errore?: string };
+    )) as { moved?: boolean; error?: string };
 
-    expect(result.errore).toBeUndefined();
-    expect(result.spostato).toBe(true);
+    expect(result.error).toBeUndefined();
+    expect(result.moved).toBe(true);
   });
 
   it("setPolicy swaps the active policy at runtime", async () => {
@@ -133,7 +133,7 @@ describe("MovementPlugin with movement policy", () => {
     const res = (await move.execute(
       { latitude: 45.001, longitude: 9.0 },
       makeCtx("alice"),
-    )) as { errore?: string };
-    expect(res.errore).toBe("blocked");
+    )) as { error?: string };
+    expect(res.error).toBe("blocked");
   });
 });

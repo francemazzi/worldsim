@@ -9,6 +9,9 @@ import type {
   SimulatedNow,
 } from "../types/ConsolidationTypes.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
+import { promptsFor, type Prompts } from "../prompts/index.js";
+import { DEFAULT_LOCALE } from "../prompts/locale.js";
+import type { Locale } from "../types/LocaleTypes.js";
 
 const DEFAULT_CONFIG: ConsolidationConfig = {
   retentionDays: 30,
@@ -34,6 +37,7 @@ export class MemoryConsolidator {
   private vectorStore?: VectorStore | undefined;
   private llm?: LLMAdapter | undefined;
   private config: ConsolidationConfig;
+  private readonly prompts: Prompts["consolidation"];
 
   constructor(options: {
     memoryStore: MemoryStore;
@@ -41,12 +45,15 @@ export class MemoryConsolidator {
     vectorStore?: VectorStore | undefined;
     llm?: LLMAdapter | undefined;
     config?: Partial<ConsolidationConfig> | undefined;
+    /** The language in which the model is asked, so also of the summaries. Default "en". */
+    locale?: Locale | undefined;
   }) {
     this.memoryStore = options.memoryStore;
     this.persistenceStore = options.persistenceStore;
     this.vectorStore = options.vectorStore;
     this.llm = options.llm;
     this.config = { ...DEFAULT_CONFIG, ...options.config };
+    this.prompts = promptsFor(options.locale ?? DEFAULT_LOCALE).consolidation;
   }
 
   private cutoffDate(): Date {
@@ -226,12 +233,11 @@ export class MemoryConsolidator {
     const response = await this.llm.chat([
       {
         role: "system",
-        content:
-          "You are a memory consolidation system. Score each memory entry for long-term importance (0.0 to 1.0). Consider: Would this memory influence future decisions? Does it contain a lesson, key relationship event, or critical information? Respond with a JSON array: [{\"memoryId\": \"...\", \"score\": 0.X, \"reasoning\": \"...\"}]",
+        content: this.prompts.score,
       },
       {
         role: "user",
-        content: `Score these memory entries:\n${entrySummaries}`,
+        content: this.prompts.entries(entrySummaries),
       },
     ]);
 
@@ -280,12 +286,11 @@ export class MemoryConsolidator {
       const response = await this.llm.chat([
         {
           role: "system",
-          content:
-            "Summarize these memory entries into a single concise paragraph that captures the key themes and insights. Respond with only the summary text.",
+          content: this.prompts.summary,
         },
         {
           role: "user",
-          content: `${group.length} ${type} entries:\n${contents}`,
+          content: this.prompts.group(group.length, type, contents),
         },
       ]);
 

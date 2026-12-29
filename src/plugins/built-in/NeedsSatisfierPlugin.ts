@@ -11,6 +11,9 @@ import {
   type ConfigurablePlugin,
   type PluginRuntimeContext,
 } from "../capabilities/ConfigurablePlugin.js";
+import { DEFAULT_LOCALE } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { needPatterns } from "./locales/needs.js";
 
 /**
  * A `satisfy` callback handed to {@link NeedsSatisfyRule.apply}. The plugin
@@ -63,14 +66,6 @@ export interface NeedsSatisfierPluginOptions {
   structuredRules?: boolean | undefined;
 }
 
-/**
- * Patterns the default rules use to detect intent in free-form payloads.
- * Italian + English; case-insensitive.
- */
-const EAT_PATTERN = /(\beat\b|\beating\b|\bate\b|\bfood\b|\bmangi\w*\b|\bmangia\w*\b|\bcibo\b|\bpranzo\b|\bcena\b|\bcolazion[ae]\b|\bspuntino\b)/i;
-const DRINK_PATTERN = /(\bdrink\b|\bdrinking\b|\bdrank\b|\bwater\b|\bbere\b|\bbev\w*\b|\bcaff[eè]\b|\bacqua\b|\bt[eè]\b|\bbirra\b|\bvino\b)/i;
-const REST_PATTERN = /(\brest(ing)?\b|\bsleep(ing)?\b|\bnap\b|\brelax\b|\bripos\w*\b|\bdorm\w*\b|\bpisolino\b)/i;
-
 const AFFORDANCE_SATISFY: Record<string, { needId: string; amount: number }> = {
   eat: { needId: "hunger", amount: 0.35 },
   drink: { needId: "thirst", amount: 0.35 },
@@ -85,22 +80,25 @@ const AFFORDANCE_SATISFY: Record<string, { needId: string; amount: number }> = {
  * Default rule set. Each rule fires only when the corresponding need is
  * known to the {@link NeedsTracker}; the tracker silently drops calls for
  * unknown agents/needs, so the rules are safe to apply unconditionally.
+ *
+ * What an action means is recognised by words of the given language.
  */
-export function defaultNeedsSatisfyRules(): NeedsSatisfyRule[] {
+export function defaultNeedsSatisfyRules(locale: Locale = DEFAULT_LOCALE): NeedsSatisfyRule[] {
+  const { eat, drink, rest } = needPatterns[locale];
   return [
     {
       id: "eat",
-      match: (action) => action.actionType === "interact" && payloadMatches(action.payload, EAT_PATTERN),
+      match: (action) => action.actionType === "interact" && payloadMatches(action.payload, eat),
       apply: (_action, satisfy) => satisfy("hunger", 0.3),
     },
     {
       id: "drink",
-      match: (action) => action.actionType === "interact" && payloadMatches(action.payload, DRINK_PATTERN),
+      match: (action) => action.actionType === "interact" && payloadMatches(action.payload, drink),
       apply: (_action, satisfy) => satisfy("thirst", 0.3),
     },
     {
       id: "rest-explicit",
-      match: (action) => action.actionType === "interact" && payloadMatches(action.payload, REST_PATTERN),
+      match: (action) => action.actionType === "interact" && payloadMatches(action.payload, rest),
       apply: (_action, satisfy) => satisfy("fatigue", 0.3),
     },
     {
@@ -199,7 +197,7 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
   readonly version = "1.2.0";
   readonly parallel = true;
 
-  private readonly rules: NeedsSatisfyRule[];
+  private rules: NeedsSatisfyRule[];
   private readonly customRules: ReadonlySet<NeedsSatisfyRule>;
   /** They stay limited when the resource is removed. */
   private readonly limited = new Set<string>();
@@ -209,13 +207,18 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
   private agentRegistry?: AgentRegistry | undefined;
   private activityScheduler?: ActivityScheduler | undefined;
 
-  constructor(options: NeedsSatisfierPluginOptions = {}) {
-    const useDefaults = options.defaultRules ?? true;
-    const useStructured = options.structuredRules ?? true;
-    const base = useDefaults ? defaultNeedsSatisfyRules() : [];
-    const structured = useStructured ? structuredNeedsSatisfyRules() : [];
+  constructor(private readonly options: NeedsSatisfierPluginOptions = {}) {
     this.customRules = new Set(options.rules);
-    this.rules = [...this.customRules, ...structured, ...base];
+    this.rules = this.rulesIn(DEFAULT_LOCALE);
+  }
+
+  private rulesIn(locale: Locale): NeedsSatisfyRule[] {
+    const { defaultRules = true, structuredRules = true } = this.options;
+    return [
+      ...this.customRules,
+      ...(structuredRules ? structuredNeedsSatisfyRules() : []),
+      ...(defaultRules ? defaultNeedsSatisfyRules(locale) : []),
+    ];
   }
 
   /** Returns every rule in the order it is tried. Mostly useful for tests. */
@@ -224,6 +227,7 @@ export class NeedsSatisfierPlugin implements WorldSimPlugin, ConfigurablePlugin 
   }
 
   onRuntimeReady(ctx: PluginRuntimeContext): void {
+    this.rules = this.rulesIn(ctx.config.locale ?? DEFAULT_LOCALE);
     this.needsTracker = ctx.needsTracker;
     this.topicTracker = ctx.topicTracker;
     this.agentRegistry = ctx.agentRegistry;

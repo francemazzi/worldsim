@@ -2,10 +2,11 @@ import { worldNow } from "../engine/worldScope.js";
 import { loadOptionalDriver } from "../stores/optionalDriver.js";
 import { readFile } from "node:fs/promises";
 import { RuleSchema } from "./RulesSchema.js";
+import { promptsFor } from "../prompts/index.js";
+import { DEFAULT_LOCALE } from "../prompts/locale.js";
+import type { Locale } from "../types/LocaleTypes.js";
 import type { LLMAdapter } from "../llm/LLMAdapter.js";
 import type { Rule, RuleSet } from "../types/RulesTypes.js";
-
-const EXTRACTION_SYSTEM_PROMPT = `Sei un estrattore di regole. Dato questo testo, estrai tutte le regole, linee guida, vincoli o istruzioni presenti e restituiscile ESCLUSIVAMENTE come JSON valido nel seguente schema: { "rules": Array<{"id": string, "priority": number, "scope": "world"|"control"|"person"|"all", "instruction": string, "enforcement": "hard"|"soft"}> }. Non aggiungere spiegazioni.`;
 
 function chunkText(text: string, maxChars: number = 6000): string[] {
   const chunks: string[] = [];
@@ -20,6 +21,7 @@ function chunkText(text: string, maxChars: number = 6000): string[] {
 export async function parsePdfRules(
   filePath: string,
   llm: LLMAdapter,
+  locale: Locale = DEFAULT_LOCALE,
 ): Promise<RuleSet> {
   const { PDFParse } = loadOptionalDriver<typeof import("pdf-parse")>("pdf-parse", "Reading rules from a PDF");
   const buffer = await readFile(filePath);
@@ -37,7 +39,7 @@ export async function parsePdfRules(
 
   for (const chunk of chunks) {
     const response = await llm.chat([
-      { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
+      { role: "system", content: promptsFor(locale).pdfRules },
       { role: "user", content: chunk },
     ]);
 

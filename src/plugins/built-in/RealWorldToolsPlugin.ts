@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import { worldNow } from "../../engine/worldScope.js";
 import type { WorldSimPlugin, AgentTool } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { realWorldTexts, type RealWorldTexts } from "./locales/realWorld.js";
 
 /* ------------------------------------------------------------------ */
 /*  Configuration                                                      */
@@ -45,13 +48,15 @@ export interface RealWorldToolsOptions {
 /*  Weather cache                                                      */
 /* ------------------------------------------------------------------ */
 
+type Sky = keyof RealWorldTexts["weather"];
+
 interface WeatherData {
   temperature: number;
   apparentTemperature: number;
   precipitationMm: number;
   humidity: number;
   windSpeed: number;
-  weatherDescription: string;
+  sky: Sky;
   forecastDays: { date: string; maxTemp: number; minTemp: number; precipMm: number }[];
   fetchedAt: number;
 }
@@ -59,18 +64,18 @@ interface WeatherData {
 const weatherCache = new Map<string, WeatherData>();
 const WEATHER_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
-function weatherCodeToDescription(code: number): string {
-  if (code === 0) return "cielo sereno";
-  if (code <= 3) return "parzialmente nuvoloso";
-  if (code <= 48) return "nebbia";
-  if (code <= 55) return "pioggia leggera";
-  if (code <= 65) return "pioggia";
-  if (code <= 67) return "pioggia gelata";
-  if (code <= 77) return "neve";
-  if (code <= 82) return "acquazzoni";
-  if (code <= 86) return "neve forte";
-  if (code >= 95) return "temporale";
-  return "variabile";
+function skyOf(code: number): Sky {
+  if (code === 0) return "clear";
+  if (code <= 3) return "partlyCloudy";
+  if (code <= 48) return "fog";
+  if (code <= 55) return "lightRain";
+  if (code <= 65) return "rain";
+  if (code <= 67) return "freezingRain";
+  if (code <= 77) return "snow";
+  if (code <= 82) return "showers";
+  if (code <= 86) return "heavySnow";
+  if (code >= 95) return "storm";
+  return "variable";
 }
 
 async function fetchWeather(source: WeatherDataSource): Promise<WeatherData> {
@@ -122,7 +127,7 @@ function parseWeather(answer: unknown): WeatherData {
     precipitationMm: data.current.precipitation,
     humidity: data.current.relative_humidity_2m,
     windSpeed: data.current.wind_speed_10m,
-    weatherDescription: weatherCodeToDescription(data.current.weather_code),
+    sky: skyOf(data.current.weather_code),
     forecastDays,
     fetchedAt: Date.now(),
   };
@@ -132,7 +137,7 @@ function parseWeather(answer: unknown): WeatherData {
 /*  Environment derived from weather                                   */
 /* ------------------------------------------------------------------ */
 
-function deriveEnvironment(weather: WeatherData): {
+function deriveEnvironment(weather: WeatherData, t: RealWorldTexts): {
   waterLevel: string;
   waterLevelPercent: number;
   cropStatus: string;
@@ -146,28 +151,10 @@ function deriveEnvironment(weather: WeatherData): {
   let waterPercent = Math.max(5, Math.min(100, 40 + totalPrecip7d * 3 - Math.max(0, avgTemp - 25) * 5));
   waterPercent = Math.round(waterPercent);
 
-  let waterLevel: string;
-  if (waterPercent > 70) waterLevel = "normale";
-  else if (waterPercent > 40) waterLevel = "sotto la media";
-  else if (waterPercent > 20) waterLevel = "basso, preoccupante";
-  else waterLevel = "critico, quasi secco";
-
-  let cropStatus: string;
-  if (totalPrecip7d > 20 && avgTemp < 35) cropStatus = "buono, i raccolti crescono bene";
-  else if (totalPrecip7d > 5) cropStatus = "discreto, ma serve più acqua";
-  else if (avgTemp > 30) cropStatus = "sofferente, le piante mostrano segni di stress idrico";
-  else cropStatus = "a rischio, senza pioggia i raccolti moriranno";
-
-  let riverFlow: string;
-  if (totalPrecip7d > 30) riverFlow = "forte, il fiume scorre abbondante";
-  else if (totalPrecip7d > 10) riverFlow = "normale";
-  else if (totalPrecip7d > 2) riverFlow = "debole, il livello è visibilmente calato";
-  else riverFlow = "minimo, si vedono le rocce del fondo";
-
-  let soilMoisture: string;
-  if (totalPrecip7d > 15 && avgTemp < 30) soilMoisture = "umido, la terra è morbida";
-  else if (totalPrecip7d > 5) soilMoisture = "asciutto in superficie, umido in profondità";
-  else soilMoisture = "secco e screpolato, la terra è dura";
+  const waterLevel = t.waterLevels[waterPercent > 70 ? 0 : waterPercent > 40 ? 1 : waterPercent > 20 ? 2 : 3]!;
+  const cropStatus = t.cropStates[totalPrecip7d > 20 && avgTemp < 35 ? 0 : totalPrecip7d > 5 ? 1 : avgTemp > 30 ? 2 : 3]!;
+  const riverFlow = t.riverFlows[totalPrecip7d > 30 ? 0 : totalPrecip7d > 10 ? 1 : totalPrecip7d > 2 ? 2 : 3]!;
+  const soilMoisture = t.soilStates[totalPrecip7d > 15 && avgTemp < 30 ? 0 : totalPrecip7d > 5 ? 1 : 2]!;
 
   return { waterLevel, waterLevelPercent: waterPercent, cropStatus, riverFlow, soilMoisture };
 }
@@ -176,7 +163,9 @@ function deriveEnvironment(weather: WeatherData): {
 /*  Tools                                                              */
 /* ------------------------------------------------------------------ */
 
-function buildTools(options: RealWorldToolsOptions): AgentTool[] {
+function buildTools(options: RealWorldToolsOptions, locale: Locale): AgentTool[] {
+  const t = realWorldTexts[locale];
+  const { keys: k } = t;
   const tools: AgentTool[] = [];
   const { weather, ...others } = options.dataSources ?? {};
   const dataSources: RealWorldDataSources = {
@@ -192,15 +181,14 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
       name: "check_weather",
       effect: weatherEffect,
       readOnly: true,
-      description:
-        "Controlla le previsioni meteo della zona. Restituisce temperatura attuale, condizioni e previsioni per i prossimi 7 giorni. Utile per capire se ci sarà siccità, pioggia, caldo estremo.",
+      description: t.checkWeather,
       inputSchema: {
         type: "object",
         properties: {
           detail: {
             type: "string",
             enum: ["current", "forecast", "full"],
-            description: "Livello di dettaglio: 'current' (solo ora), 'forecast' (prossimi giorni), 'full' (tutto)",
+            description: t.detail,
           },
         },
         required: [],
@@ -212,51 +200,51 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
 
           if (detail === "current") {
             return {
-              temperatura: `${weather.temperature}°C`,
-              percepita: `${weather.apparentTemperature}°C`,
-              condizioni: weather.weatherDescription,
-              precipitazioni: `${weather.precipitationMm}mm`,
-              umidità: `${weather.humidity}%`,
-              vento: `${weather.windSpeed}km/h`,
-              zona: weatherSource.description ?? `${weatherSource.latitude}, ${weatherSource.longitude}`,
+              [k.temperature]: `${weather.temperature}°C`,
+              [k.feelsLike]: `${weather.apparentTemperature}°C`,
+              [k.conditions]: t.weather[weather.sky],
+              [k.precipitation]: `${weather.precipitationMm}mm`,
+              [k.humidity]: `${weather.humidity}%`,
+              [k.wind]: `${weather.windSpeed}km/h`,
+              [k.area]: weatherSource.description ?? `${weatherSource.latitude}, ${weatherSource.longitude}`,
             };
           }
 
           if (detail === "forecast") {
             return {
-              previsioni: weather.forecastDays.map((d) => ({
-                data: d.date,
+              [k.forecast]: weather.forecastDays.map((d) => ({
+                [k.date]: d.date,
                 max: `${d.maxTemp}°C`,
                 min: `${d.minTemp}°C`,
-                pioggia: `${d.precipMm}mm`,
+                [k.rain]: `${d.precipMm}mm`,
               })),
-              pioggiaTotale7giorni: `${weather.forecastDays.reduce((s, d) => s + d.precipMm, 0).toFixed(1)}mm`,
+              [k.totalRain]: `${weather.forecastDays.reduce((s, d) => s + d.precipMm, 0).toFixed(1)}mm`,
             };
           }
 
           // full
           const totalPrecip = weather.forecastDays.reduce((s, d) => s + d.precipMm, 0);
           return {
-            attuale: {
-              temperatura: `${weather.temperature}°C`,
-              condizioni: weather.weatherDescription,
-              precipitazioni: `${weather.precipitationMm}mm`,
-              umidità: `${weather.humidity}%`,
+            [k.now]: {
+              [k.temperature]: `${weather.temperature}°C`,
+              [k.conditions]: t.weather[weather.sky],
+              [k.precipitation]: `${weather.precipitationMm}mm`,
+              [k.humidity]: `${weather.humidity}%`,
             },
-            previsioni7giorni: weather.forecastDays.map((d) => ({
-              data: d.date,
+            [k.nextDays]: weather.forecastDays.map((d) => ({
+              [k.date]: d.date,
               max: `${d.maxTemp}°C`,
               min: `${d.minTemp}°C`,
-              pioggia: `${d.precipMm}mm`,
+              [k.rain]: `${d.precipMm}mm`,
             })),
-            riepilogo: totalPrecip < 5
-              ? "ATTENZIONE: Quasi nessuna pioggia prevista nei prossimi 7 giorni. Rischio siccità."
+            [k.summary]: totalPrecip < 5
+              ? t.dryWeek
               : totalPrecip < 15
-                ? "Pioggia scarsa prevista. Situazione da monitorare."
-                : "Pioggia adeguata prevista per i prossimi giorni.",
+                ? t.littleRain
+                : t.enoughRain,
           };
         } catch (err) {
-          return { errore: `Impossibile ottenere dati meteo: ${(err as Error).message}` };
+          return { [k.error]: t.noWeather((err as Error).message) };
         }
       },
     });
@@ -269,18 +257,17 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
       name: "read_news",
       effect: "external",
       readOnly: true,
-      description:
-        "Legge le ultime notizie dai feed locali. Restituisce i titoli e i riassunti delle notizie più recenti. Utile per un giornalista che vuole informare la comunità.",
+      description: t.readNews,
       inputSchema: {
         type: "object",
         properties: {
           query: {
             type: "string",
-            description: "Argomento specifico da cercare nelle notizie (opzionale)",
+            description: t.query,
           },
           limit: {
             type: "number",
-            description: "Numero massimo di notizie da restituire (default 5)",
+            description: t.limit,
           },
         },
         required: [],
@@ -322,9 +309,9 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
         }
 
         return {
-          notizie: filtered.slice(0, maxItems),
-          totale: filtered.length,
-          nota: filtered.length === 0 ? "Nessuna notizia trovata per questa ricerca." : undefined,
+          [k.news]: filtered.slice(0, maxItems),
+          [k.total]: filtered.length,
+          [k.note]: filtered.length === 0 ? t.noNews : undefined,
         };
       },
     });
@@ -337,15 +324,14 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
       name: "observe_environment",
       effect: weatherEffect,
       readOnly: true,
-      description:
-        "Osserva le condizioni ambientali locali: livello dell'acqua nel pozzo, stato dei raccolti, flusso del fiume, umidità del terreno. Dati basati sulle condizioni meteo reali della zona.",
+      description: t.observeEnvironment,
       inputSchema: {
         type: "object",
         properties: {
           focus: {
             type: "string",
-            enum: ["acqua", "raccolti", "fiume", "terreno", "tutto"],
-            description: "Cosa osservare: 'acqua' (livello pozzo), 'raccolti' (stato piante), 'fiume', 'terreno', 'tutto'",
+            enum: Object.values(t.focus),
+            description: t.focusDescription,
           },
         },
         required: [],
@@ -365,7 +351,7 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
               precipitationMm: 0,
               humidity: 45,
               windSpeed: 10,
-              weatherDescription: "soleggiato",
+              sky: "sunny",
               forecastDays: Array.from({ length: 7 }, (_, i) => ({
                 date: new Date(worldNow().getTime() + i * 86400000).toISOString().slice(0, 10),
                 maxTemp: 32,
@@ -376,33 +362,32 @@ function buildTools(options: RealWorldToolsOptions): AgentTool[] {
             };
           }
         } catch {
-          return { errore: "Impossibile osservare l'ambiente in questo momento." };
+          return { [k.error]: t.noEnvironment };
         }
 
-        const env = deriveEnvironment(weather);
+        const env = deriveEnvironment(weather, t);
 
-        if (focus === "acqua") {
-          return { livelloAcqua: env.waterLevel, percentuale: `${env.waterLevelPercent}%` };
+        if (focus === t.focus.water) {
+          return { [k.waterLevel]: env.waterLevel, [k.percentage]: `${env.waterLevelPercent}%` };
         }
-        if (focus === "raccolti") {
-          return { statoRaccolti: env.cropStatus };
+        if (focus === t.focus.crops) {
+          return { [k.crops]: env.cropStatus };
         }
-        if (focus === "fiume") {
-          return { flussoFiume: env.riverFlow };
+        if (focus === t.focus.river) {
+          return { [k.river]: env.riverFlow };
         }
-        if (focus === "terreno") {
-          return { umiditàTerreno: env.soilMoisture };
+        if (focus === t.focus.soil) {
+          return { [k.soil]: env.soilMoisture };
         }
 
-        // tutto
         return {
-          livelloAcqua: env.waterLevel,
-          percentualeAcqua: `${env.waterLevelPercent}%`,
-          statoRaccolti: env.cropStatus,
-          flussoFiume: env.riverFlow,
-          umiditàTerreno: env.soilMoisture,
-          temperaturaAttuale: `${weather.temperature}°C`,
-          condizioni: weather.weatherDescription,
+          [k.waterLevel]: env.waterLevel,
+          [k.waterPercentage]: `${env.waterLevelPercent}%`,
+          [k.crops]: env.cropStatus,
+          [k.river]: env.riverFlow,
+          [k.soil]: env.soilMoisture,
+          [k.currentTemperature]: `${weather.temperature}°C`,
+          [k.conditions]: t.weather[weather.sky],
         };
       },
     });
@@ -420,13 +405,14 @@ export class RealWorldToolsPlugin implements WorldSimPlugin {
   readonly version = "1.0.0";
   readonly parallel = true;
 
-  private _tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn: (locale: Locale) => AgentTool[];
 
-  constructor(options?: RealWorldToolsOptions) {
-    this._tools = buildTools(options ?? {});
+  constructor(options: RealWorldToolsOptions = {}) {
+    this.toolsIn = perLocale((locale) => buildTools(options, locale));
   }
 
   get tools(): AgentTool[] {
-    return this._tools;
+    return this.toolsIn(DEFAULT_LOCALE);
   }
 }

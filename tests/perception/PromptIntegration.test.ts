@@ -1,6 +1,6 @@
 /**
  * Integration test: in perception mode, the LLM prompt is built from the
- * PERCEZIONI section (filtered + ranked) instead of the legacy "voice"
+ * PERCEPTIONS section (filtered + ranked) instead of the legacy "voice"
  * bucket. Captures the messages reaching the LLM stub and asserts on
  * their textual contents.
  */
@@ -46,7 +46,7 @@ function makeWorldCtx(tick: number): WorldContext {
 }
 
 describe("PersonAgent prompt — perception mode", () => {
-  it("includes the PERCEZIONI section and omits the legacy voice block", async () => {
+  it("includes the PERCEPTIONS section and omits the legacy voice block", async () => {
     const tick = 1;
     const bus = new MessageBus();
     bus.newTick(tick);
@@ -91,7 +91,7 @@ describe("PersonAgent prompt — perception mode", () => {
       source: { kind: "agent", id: "bob" },
       tick,
       intensity: 0.9,
-      payload: { text: "che bella giornata" },
+      payload: { text: "what a lovely day" },
       metadata: { language: "it" },
     };
     stimulusBus.publish(stim);
@@ -105,7 +105,7 @@ describe("PersonAgent prompt — perception mode", () => {
         id: "msg-1",
         from: "bob",
         type: "speak",
-        content: JSON.stringify({ text: "che bella giornata" }),
+        content: JSON.stringify({ text: "what a lovely day" }),
         tick,
         metadata: { stimulusId: stim.id },
       },
@@ -141,12 +141,12 @@ describe("PersonAgent prompt — perception mode", () => {
     await alice.tick(makeWorldCtx(tick), buildRulesContext([]));
 
     const allText = llm.capturedMessages.map((m) => m.content).join("\n");
-    expect(allText).toContain("--- PERCEZIONI ---");
-    expect(allText).toContain("che bella giornata");
-    expect(allText).toContain("--- BISOGNI ATTIVI ---");
+    expect(allText).toContain("--- PERCEPTIONS ---");
+    expect(allText).toContain("what a lovely day");
+    expect(allText).toContain("--- ACTIVE NEEDS ---");
     expect(allText).toContain("sete");
     // Legacy voice block must NOT appear in perception mode.
-    expect(allText).not.toContain("Le seguenti persone hanno parlato");
+    expect(allText).not.toContain("The following people spoke");
     // The action union must mention "perceive" so the LLM can choose silence.
     expect(allText).toContain("perceive");
   });
@@ -189,7 +189,7 @@ describe("PersonAgent prompt — perception mode", () => {
     await alice.tick(makeWorldCtx(tick), buildRulesContext([]));
 
     const allText = llm.capturedMessages.map((m) => m.content).join("\n");
-    expect(allText).toContain("Le seguenti persone hanno parlato");
-    expect(allText).not.toContain("--- PERCEZIONI ---");
+    expect(allText).toContain("The following people spoke");
+    expect(allText).not.toContain("--- PERCEPTIONS ---");
   });
 });

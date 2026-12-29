@@ -5,6 +5,9 @@ import type {
   Relationship,
   RelationshipTypeDefinition,
 } from "../../types/GraphTypes.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { relationshipTexts } from "./locales/relationships.js";
 
 /* ------------------------------------------------------------------ */
 /*  Relationship validation metadata                                   */
@@ -26,19 +29,8 @@ export interface RelationshipMeta {
 /*  Default relationship types                                         */
 /* ------------------------------------------------------------------ */
 
-const DEFAULT_TYPES: RelationshipTypeDefinition[] = [
-  { id: "father", title: "Padre", description: "Relazione paterna: genitore maschio", predefined: true },
-  { id: "mother", title: "Madre", description: "Relazione materna: genitore femmina", predefined: true },
-  { id: "child", title: "Figlio/a", description: "Relazione filiale", predefined: true },
-  { id: "sibling", title: "Fratello/Sorella", description: "Relazione fraterna", predefined: true },
-  { id: "grandparent", title: "Nonno/a", description: "Relazione con un nipote", predefined: true },
-  { id: "spouse", title: "Coniuge", description: "Relazione coniugale/matrimoniale", predefined: true },
-  { id: "partner", title: "Partner", description: "Relazione sentimentale", predefined: true },
-  { id: "friend", title: "Amico/a", description: "Relazione di amicizia", predefined: true },
-  { id: "rival", title: "Rivale", description: "Relazione di rivalità o competizione", predefined: true },
-  { id: "mentor", title: "Mentore", description: "Relazione di guida e insegnamento", predefined: true },
-  { id: "ally", title: "Alleato/a", description: "Relazione di alleanza strategica", predefined: true },
-];
+const DEFAULT_TYPES: RelationshipTypeDefinition[] = Object.entries(relationshipTexts[DEFAULT_LOCALE].types)
+  .map(([id, [title, description]]) => ({ id, title, description, predefined: true }));
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -70,7 +62,8 @@ export class RelationshipPlugin implements WorldSimPlugin {
   readonly name = "relationships";
   readonly version = "1.0.0";
   readonly parallel = false;
-  readonly tools: AgentTool[];
+  /** The tools in the language of the world. */
+  readonly toolsIn: (locale: Locale) => AgentTool[];
   readonly typeRegistry: Map<string, RelationshipTypeDefinition>;
 
   constructor(options: RelationshipPluginOptions) {
@@ -83,21 +76,34 @@ export class RelationshipPlugin implements WorldSimPlugin {
       for (const t of customTypes) this.typeRegistry.set(t.id, t);
     }
 
-    const typeRegistry = this.typeRegistry;
+    this.toolsIn = perLocale((locale) => this.createTools(graphStore, locale));
+  }
+
+  get tools(): AgentTool[] {
+    return this.toolsIn(DEFAULT_LOCALE);
+  }
+
+  private createTools(graphStore: GraphStore, locale: Locale): AgentTool[] {
+    const { typeRegistry } = this;
+    const t = relationshipTexts[locale];
+    const { keys: k } = t;
+    const titleOf = (type: string): string => {
+      const known = typeRegistry.get(type);
+      return (known && DEFAULT_TYPES.includes(known) ? t.types[type]?.[0] : known?.title) ?? type;
+    };
 
     // ── Tool: declare_relationship ────────────────────────────────
     const declareRelationship: AgentTool = {
       name: "declare_relationship",
       effect: "simulated-write",
-      description:
-        "Dichiara una relazione con un altro agente. Puoi usare un tipo predefinito (friend, partner, father, mother, child, sibling, grandparent, spouse, rival, mentor, ally) o descriverne uno nuovo. La relazione diventa 'proposta' e deve essere confermata dall'altro agente per diventare reciproca.",
+      description: t.declare,
       inputSchema: {
         type: "object",
         properties: {
-          from: { type: "string", description: "Il tuo ID agente" },
-          target: { type: "string", description: "ID dell'altro agente" },
-          type: { type: "string", description: "Tipo di relazione (es. 'friend', 'father', 'partner')" },
-          description: { type: "string", description: "Descrizione opzionale per tipi personalizzati" },
+          from: { type: "string", description: t.ownId },
+          target: { type: "string", description: t.otherId },
+          type: { type: "string", description: t.declaredType },
+          description: { type: "string", description: t.declaredDescription },
         },
         required: ["from", "target", "type"],
       },
@@ -110,7 +116,7 @@ export class RelationshipPlugin implements WorldSimPlugin {
         };
 
         if (from === target) {
-          return { errore: "Non puoi dichiarare una relazione con te stesso." };
+          return { [k.error]: t.withSelf };
         }
 
         // Register custom type if unknown
@@ -118,12 +124,12 @@ export class RelationshipPlugin implements WorldSimPlugin {
           typeRegistry.set(type, {
             id: type,
             title: type,
-            description: description ?? `Relazione personalizzata: ${type}`,
+            description: description ?? t.customType(type),
             predefined: false,
           });
         }
 
-        const typeDef = typeRegistry.get(type)!;
+        const title = titleOf(type);
 
         // Check if A→B already exists
         const existing = await graphStore.getRelationship(from, target, type);
@@ -131,14 +137,14 @@ export class RelationshipPlugin implements WorldSimPlugin {
           const existingMeta = getMeta(existing);
           if (existingMeta?.status === "validated") {
             return {
-              risultato: "relazione_gia_validata",
-              messaggio: `La relazione '${typeDef.title}' con ${target} è già validata.`,
+              [k.result]: t.results.alreadyValidated,
+              [k.message]: t.alreadyValidated(title, target),
             };
           }
           if (existingMeta?.status === "mutual") {
             return {
-              risultato: "relazione_gia_reciproca",
-              messaggio: `La relazione '${typeDef.title}' con ${target} è già reciproca.`,
+              [k.result]: t.results.alreadyMutual,
+              [k.message]: t.alreadyMutual(title, target),
             };
           }
         }
@@ -182,10 +188,10 @@ export class RelationshipPlugin implements WorldSimPlugin {
           }
 
           return {
-            risultato: "relazione_reciproca",
-            messaggio: `${target} aveva già dichiarato questa relazione. Ora '${typeDef.title}' è reciproca!`,
-            tipo: typeDef.title,
-            stato: "mutual",
+            [k.result]: t.results.mutual,
+            [k.message]: t.nowMutual(title, target),
+            [k.type]: title,
+            [k.status]: "mutual",
           };
         }
 
@@ -217,10 +223,10 @@ export class RelationshipPlugin implements WorldSimPlugin {
         }
 
         return {
-          risultato: "relazione_proposta",
-          messaggio: `Hai dichiarato '${typeDef.title}' con ${target}. In attesa della conferma dall'altro agente.`,
-          tipo: typeDef.title,
-          stato: "proposed",
+          [k.result]: t.results.proposed,
+          [k.message]: t.nowProposed(title, target),
+          [k.type]: title,
+          [k.status]: "proposed",
         };
       },
     };
@@ -229,15 +235,14 @@ export class RelationshipPlugin implements WorldSimPlugin {
     const witnessRelationship: AgentTool = {
       name: "witness_relationship",
       effect: "simulated-write",
-      description:
-        "Testimonia una relazione che osservi tra due agenti. Se la relazione è già reciproca, la tua testimonianza la rende 'validata' dalla comunità.",
+      description: t.witness,
       inputSchema: {
         type: "object",
         properties: {
-          witness: { type: "string", description: "Il tuo ID agente (testimone)" },
-          agent1: { type: "string", description: "ID del primo agente" },
-          agent2: { type: "string", description: "ID del secondo agente" },
-          type: { type: "string", description: "Tipo di relazione osservata" },
+          witness: { type: "string", description: t.witnessId },
+          agent1: { type: "string", description: t.firstId },
+          agent2: { type: "string", description: t.secondId },
+          type: { type: "string", description: t.witnessedType },
         },
         required: ["witness", "agent1", "agent2", "type"],
       },
@@ -256,8 +261,8 @@ export class RelationshipPlugin implements WorldSimPlugin {
 
         if (!rel1 && !rel2) {
           return {
-            risultato: "nessuna_relazione",
-            messaggio: `Non esiste alcuna relazione '${type}' tra ${agent1} e ${agent2}.`,
+            [k.result]: t.results.none,
+            [k.message]: t.noneOfType(type, agent1, agent2),
           };
         }
 
@@ -293,14 +298,12 @@ export class RelationshipPlugin implements WorldSimPlugin {
         if (rel2 && meta2) await addWitness(agent2, agent1, rel2, meta2);
 
         const bothMutual = meta1?.status === "mutual" && meta2?.status === "mutual";
-        const typeDef = typeRegistry.get(type);
-
         return {
-          risultato: bothMutual ? "relazione_validata" : "testimonianza_registrata",
-          messaggio: bothMutual
-            ? `La relazione '${typeDef?.title ?? type}' tra ${agent1} e ${agent2} è ora validata dalla comunità grazie alla tua testimonianza.`
-            : `Hai testimoniato la relazione '${typeDef?.title ?? type}' tra ${agent1} e ${agent2}. La testimonianza è stata registrata.`,
-          stato: bothMutual ? "validated" : (meta1?.status ?? meta2?.status ?? "proposed"),
+          [k.result]: bothMutual ? t.results.validated : t.results.witnessed,
+          [k.message]: bothMutual
+            ? t.nowValidated(titleOf(type), agent1, agent2)
+            : t.witnessed(titleOf(type), agent1, agent2),
+          [k.status]: bothMutual ? "validated" : (meta1?.status ?? meta2?.status ?? "proposed"),
         };
       },
     };
@@ -309,15 +312,14 @@ export class RelationshipPlugin implements WorldSimPlugin {
     const breakRelationship: AgentTool = {
       name: "break_relationship",
       effect: "simulated-write",
-      description:
-        "Rompi una relazione con un altro agente. Puoi rompere amicizie, alleanze, relazioni sentimentali o altre relazioni. L'altro agente non saprà immediatamente della rottura.",
+      description: t.break,
       inputSchema: {
         type: "object",
         properties: {
-          from: { type: "string", description: "Il tuo ID agente" },
-          target: { type: "string", description: "ID dell'altro agente" },
-          type: { type: "string", description: "Tipo di relazione da rompere" },
-          reason: { type: "string", description: "Motivo della rottura (opzionale)" },
+          from: { type: "string", description: t.ownId },
+          target: { type: "string", description: t.otherId },
+          type: { type: "string", description: t.brokenType },
+          reason: { type: "string", description: t.breakReason },
         },
         required: ["from", "target", "type"],
       },
@@ -332,8 +334,8 @@ export class RelationshipPlugin implements WorldSimPlugin {
         const existing = await graphStore.getRelationship(from, target, type);
         if (!existing) {
           return {
-            risultato: "nessuna_relazione",
-            messaggio: `Non hai una relazione '${type}' con ${target} da rompere.`,
+            [k.result]: t.results.none,
+            [k.message]: t.nothingToBreak(type, target),
           };
         }
 
@@ -356,11 +358,10 @@ export class RelationshipPlugin implements WorldSimPlugin {
         setMeta(update, brokenMeta);
         await graphStore.updateRelationship(from, target, type, update);
 
-        const typeDef = typeRegistry.get(type);
         return {
-          risultato: "relazione_interrotta",
-          messaggio: `Hai interrotto la relazione '${typeDef?.title ?? type}' con ${target}.${reason ? ` Motivo: ${reason}` : ""}`,
-          stato: "broken",
+          [k.result]: t.results.broken,
+          [k.message]: t.nowBroken(titleOf(type), target, reason),
+          [k.status]: "broken",
         };
       },
     };
@@ -369,14 +370,13 @@ export class RelationshipPlugin implements WorldSimPlugin {
     const checkRelationshipStatus: AgentTool = {
       name: "check_relationship_status",
       effect: "read",
-      description:
-        "Verifica lo stato di una relazione tra te e un altro agente, o tra due agenti qualsiasi. Mostra se la relazione è proposta, reciproca, validata o interrotta.",
+      description: t.check,
       inputSchema: {
         type: "object",
         properties: {
-          agent1: { type: "string", description: "ID del primo agente" },
-          agent2: { type: "string", description: "ID del secondo agente" },
-          type: { type: "string", description: "Tipo di relazione da verificare (opzionale, tutti se omesso)" },
+          agent1: { type: "string", description: t.firstId },
+          agent2: { type: "string", description: t.secondId },
+          type: { type: "string", description: t.checkedType },
         },
         required: ["agent1", "agent2"],
       },
@@ -387,25 +387,17 @@ export class RelationshipPlugin implements WorldSimPlugin {
           type?: string;
         };
 
-        const results: Array<{
-          direzione: string;
-          tipo: string;
-          titoloTipo: string;
-          forza: number;
-          stato: string;
-          testimoni: string[];
-        }> = [];
+        const results: Record<string, unknown>[] = [];
 
         const processRel = (rel: Relationship, dir: string) => {
           const meta = getMeta(rel);
-          const typeDef = typeRegistry.get(rel.type);
           results.push({
-            direzione: dir,
-            tipo: rel.type,
-            titoloTipo: typeDef?.title ?? rel.type,
-            forza: rel.strength,
-            stato: meta?.status ?? "automatica",
-            testimoni: meta?.socialWitnesses ?? [],
+            [k.direction]: dir,
+            [k.type]: rel.type,
+            [k.typeTitle]: titleOf(rel.type),
+            [k.strength]: rel.strength,
+            [k.status]: meta?.status ?? t.automatic,
+            [k.witnesses]: meta?.socialWitnesses ?? [],
           });
         };
 
@@ -427,14 +419,14 @@ export class RelationshipPlugin implements WorldSimPlugin {
         }
 
         if (results.length === 0) {
-          return { risultato: "nessuna_relazione", messaggio: `Nessuna relazione trovata tra ${agent1} e ${agent2}.` };
+          return { [k.result]: t.results.none, [k.message]: t.noneFound(agent1, agent2) };
         }
 
-        return { relazioni: results };
+        return { [k.relationships]: results };
       },
     };
 
-    this.tools = [
+    return [
       declareRelationship,
       witnessRelationship,
       breakRelationship,

@@ -7,6 +7,7 @@ import type { RulesContext } from "../../types/RulesTypes.js";
 import type { WorldEvent } from "../../types/WorldTypes.js";
 import { describeConfig } from "../../journal/describeConfig.js";
 import { JOURNAL_FORMAT_VERSION, type RunJournal } from "../../journal/RunJournal.js";
+import { DEFAULT_LOCALE, PROMPT_VERSION } from "../../prompts/locale.js";
 import { VERSION } from "../../version.js";
 import type { WorldEngineRuntime } from "./WorldEngineRuntime.js";
 
@@ -17,7 +18,7 @@ const NOT_RECORDED = [
   "The state of the model provider: the same request can get another answer.",
 ];
 
-export function describeRun({ config, context, runId, pendingAgentConfigs, pluginRegistry, replay }: WorldEngineRuntime, journal: RunJournal): JournalManifest {
+export function describeRun({ config, governanceMode, context, runId, pendingAgentConfigs, pluginRegistry, replay }: WorldEngineRuntime, journal: RunJournal): JournalManifest {
   const { secrets, content } = journal;
   const describe = (value: unknown): Record<string, unknown> => describeConfig(value, secrets) as Record<string, unknown>;
   const described = pendingAgentConfigs.map((agent) => ({ ...describe(agent), id: agent.id, role: agent.role }));
@@ -32,6 +33,8 @@ export function describeRun({ config, context, runId, pendingAgentConfigs, plugi
     startedAt: context.startedAt.toISOString(),
     ...(replay ? { replayOf: { runId: replay.manifest.runId, untilTick: replay.until } } : {}),
     content,
+    prompts: { locale: config.locale ?? DEFAULT_LOCALE, version: PROMPT_VERSION },
+    governanceMode,
     config: describe(config),
     agents: content === "full"
       ? described

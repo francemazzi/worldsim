@@ -122,7 +122,7 @@ await world.start();
 
 - **Test a rule before you announce it.** Add a policy, a price shock or a rumour at any tick, then read how the group reacts.
 - **Give agents limited senses.** With the optional [perception layer](https://francemazzi.github.io/worldsim/perception), agents react only to what they can hear or see from where they are.
-- **Enforce rules in code.** A governance agent can [record violations or block the action](https://francemazzi.github.io/worldsim/guide/creating-scenarios) before it takes effect.
+- **Enforce rules in code.** A governance agent [blocks an action that breaks a rule](https://francemazzi.github.io/worldsim/guide/creating-scenarios) before it takes effect, or only records it.
 - **Trace the causes.** A run can be [recorded](https://francemazzi.github.io/worldsim/guide/run-journal), with its prompts, messages and who perceived what.
 - **Look inside.** Studio shows moods, memories, relationships and every event while the world runs.
 - **Use the model you want.** Any OpenAI-compatible API works: OpenAI, OpenRouter, Ollama. Each agent can have its own model.

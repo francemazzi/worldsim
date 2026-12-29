@@ -165,8 +165,8 @@ export class GovernanceGate implements ActionGate {
       action.governance = { verdict, ...(reason ? { reason } : {}), ...(suggestion ? { suggestion } : {}) };
     }
     if (tool) return { allowed: true, action };
-    const approved = await this.runtime.pluginRegistry.runApprovedActionHooks(action, this.stateOf(action));
-    return { allowed: true, action: { ...approved, actionId: action.actionId } };
+    const ready = await this.runtime.pluginRegistry.runApprovedActionHooks(action, this.stateOf(action));
+    return { allowed: true, action: { ...ready, actionId: action.actionId } };
   }
 
   private stateOf(action: AgentAction): AgentState {

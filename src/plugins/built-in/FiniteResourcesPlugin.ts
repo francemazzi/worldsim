@@ -5,6 +5,9 @@ import type { InterventionRecord } from "../../types/InterventionTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import { distanceKm, type LocationIndex } from "../../location/LocationIndex.js";
 import type { ConfigurablePlugin, PluginRuntimeContext } from "../capabilities/ConfigurablePlugin.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { resourceTexts } from "./locales/resources.js";
 
 export const FINITE_RESOURCES_PLUGIN = "finite-resources";
 
@@ -42,6 +45,8 @@ export interface ResourceBalance {
   unexplained: number;
 }
 
+type ResourceTexts = (typeof resourceTexts)[Locale];
+
 interface Account {
   initial: number;
   added: number;
@@ -56,31 +61,38 @@ interface Account {
 export class FiniteResourcesPlugin implements WorldSimPlugin, ConfigurablePlugin {
   readonly name = FINITE_RESOURCES_PLUGIN;
   readonly version = "1.0.0";
-  readonly tools: AgentTool[] = [{
-    name: "use_entity",
-    effect: "simulated-write",
-    description:
-      "Usa davvero una cosa del mondo: bere dal pozzo, prendere un frutto. Le quantità sono limitate. Descrivere il gesto a parole non ha effetto.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        entityId: { type: "string", description: "L'id della cosa da usare, come in AZIONI DISPONIBILI" },
-        verb: { type: "string", description: "L'azione, per esempio drink o eat" },
+  /** The tool in the language of the world. */
+  readonly toolsIn = perLocale((locale): AgentTool[] => {
+    const t = resourceTexts[locale];
+    return [{
+      name: "use_entity",
+      effect: "simulated-write",
+      description: t.useEntity,
+      inputSchema: {
+        type: "object",
+        properties: {
+          entityId: { type: "string", description: t.entityId },
+          verb: { type: "string", description: t.verb },
+        },
+        required: ["entityId", "verb"],
       },
-      required: ["entityId", "verb"],
-    },
-    validate: async (input, ctx) => {
-      const use = this.resolve(input, ctx);
-      return typeof use === "string" ? use : undefined;
-    },
-    execute: async (input, ctx) => this.use(input, ctx),
-  }];
+      validate: async (input, ctx) => {
+        const use = this.resolve(input, ctx, t);
+        return typeof use === "string" ? use : undefined;
+      },
+      execute: async (input, ctx) => this.use(input, ctx, t),
+    }];
+  });
 
   private readonly accounts = new Map<Entity, Account>();
   private entities: EntityRegistry | undefined;
   private locations: LocationIndex | undefined;
 
   constructor(private readonly options: FiniteResourcesOptions = {}) {}
+
+  get tools(): AgentTool[] {
+    return this.toolsIn(DEFAULT_LOCALE);
+  }
 
   onRuntimeReady({ entityRegistry, locationIndex }: PluginRuntimeContext): void {
     this.entities = entityRegistry;
@@ -146,9 +158,9 @@ export class FiniteResourcesPlugin implements WorldSimPlugin, ConfigurablePlugin
     });
   }
 
-  private use(input: unknown, ctx: WorldContext): Record<string, unknown> {
+  private use(input: unknown, ctx: WorldContext, t: ResourceTexts): Record<string, unknown> {
     // Nothing here waits, so no other agent can act between the check and the write.
-    const use = this.resolve(input, ctx);
+    const use = this.resolve(input, ctx, t);
     if (typeof use === "string") return { error: use };
     const { entity, affordance } = use;
     const result = { verb: affordance.verb, entityId: entity.id };
@@ -161,28 +173,26 @@ export class FiniteResourcesPlugin implements WorldSimPlugin, ConfigurablePlugin
   }
 
   /** The use, or why it cannot happen. */
-  private resolve(input: unknown, ctx: WorldContext): ResourceUse | string {
+  private resolve(input: unknown, ctx: WorldContext, t: ResourceTexts): ResourceUse | string {
     const { entityId, verb } = (input ?? {}) as { entityId?: unknown; verb?: unknown };
     const agentId = String(ctx.metadata["currentAgentId"] ?? "");
     const entity = this.entities?.get(String(entityId));
-    if (!entity) return `"${String(entityId)}" non esiste.`;
+    if (!entity) return t.noEntity(String(entityId));
     const name = entity.name ?? entity.id;
     const known = entity.affordances ?? [];
     const affordance = known.find((one) => one.verb.toLowerCase() === String(verb).toLowerCase());
-    if (!affordance) {
-      return `Con ${name} non puoi fare "${String(verb)}". Puoi: ${known.map((one) => one.verb).join(", ") || "niente"}.`;
-    }
-    if (!this.isInReach(agentId, entity)) return `${name} è troppo lontano.`;
+    if (!affordance) return t.noVerb(name, String(verb), known.map((one) => one.verb).join(", "));
+    if (!this.isInReach(agentId, entity)) return t.tooFar(name);
     const { actor = [], target = [] } = affordance.requires ?? {};
     const missing = [
       ...target.filter((label) => !entity.state?.[label]),
       ...actor.filter((label) => !this.options.actorMeets?.(agentId, label)),
     ];
-    if (missing.length > 0) return `Per "${affordance.verb}" manca: ${missing.join(", ")}.`;
+    if (missing.length > 0) return t.missing(affordance.verb, missing.join(", "));
     if (affordance.consumes !== undefined) {
       const quantity = quantityIn(entity.state) ?? 0;
-      if (!isPositive(affordance.consumes)) return `"${affordance.verb}" non è utilizzabile.`;
-      if (quantity < affordance.consumes) return `${name} non basta: servono ${affordance.consumes}, restano ${quantity}.`;
+      if (!isPositive(affordance.consumes)) return t.unusable(affordance.verb);
+      if (quantity < affordance.consumes) return t.notEnough(name, affordance.consumes, quantity);
     }
     const use = { agentId, entity, affordance };
     return this.options.check?.(use) ?? use;

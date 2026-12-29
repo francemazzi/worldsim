@@ -4,6 +4,9 @@ import type { GraphStore } from "../../types/GraphTypes.js";
 import type { AgentTool, TurnInput, WorldSimPlugin } from "../../types/PluginTypes.js";
 import type { WorldContext } from "../../types/WorldTypes.js";
 import type { ConfigurablePlugin, PluginRuntimeContext } from "../capabilities/ConfigurablePlugin.js";
+import { DEFAULT_LOCALE, perLocale } from "../../prompts/locale.js";
+import type { Locale } from "../../types/LocaleTypes.js";
+import { beliefTexts } from "./locales/beliefs.js";
 
 export interface BeliefsOptions {
   /**
@@ -52,7 +55,8 @@ interface StoredBelief extends Belief {
 export class BeliefsPlugin implements WorldSimPlugin, ConfigurablePlugin {
   readonly name = "beliefs";
   readonly version = "1.0.0";
-  readonly tools: AgentTool[] = this.createTools();
+  /** The tools in the language of the world. */
+  readonly toolsIn = perLocale((locale) => this.createTools(locale));
 
   private readonly facts = new Map<string, { subject: string; claim: string }>();
   private readonly received = new Map<string, Map<string, StoredEvidence>>();
@@ -61,12 +65,18 @@ export class BeliefsPlugin implements WorldSimPlugin, ConfigurablePlugin {
   private graphStore: GraphStore | undefined;
   private tick = 0;
   private order = 0;
+  private texts = beliefTexts[DEFAULT_LOCALE];
 
   constructor(private readonly options: BeliefsOptions = {}) {}
+
+  get tools(): AgentTool[] {
+    return this.toolsIn(DEFAULT_LOCALE);
+  }
 
   onRuntimeReady({ agentRegistry, config }: PluginRuntimeContext): void {
     this.agents = agentRegistry;
     this.graphStore = config.graphStore;
+    this.texts = beliefTexts[config.locale ?? DEFAULT_LOCALE];
   }
 
   /** The untyped `beliefs` that agents start with become typed ones. */
@@ -196,16 +206,16 @@ export class BeliefsPlugin implements WorldSimPlugin, ConfigurablePlugin {
   }
 
   private problemWith(agentId: string, { subject, claim, evidenceIds, contradicts = [] }: Partial<BeliefClaim>): string | undefined {
-    if (!isText(subject) || !isText(claim)) return "Servono un argomento e un'affermazione.";
-    if (!isTextList(evidenceIds) || evidenceIds.length === 0) return "Serve almeno un id di qualcosa che hai sentito o visto.";
-    if (!isTextList(contradicts)) return "contradicts deve essere una lista di id di tue convinzioni.";
+    if (!isText(subject) || !isText(claim)) return this.texts.noClaim;
+    if (!isTextList(evidenceIds) || evidenceIds.length === 0) return this.texts.noEvidence;
+    if (!isTextList(contradicts)) return this.texts.wrongContradicts;
     const unknown = evidenceIds.filter((id) => !this.received.get(agentId)?.has(id));
-    if (unknown.length > 0) return `Non hai mai sentito né visto: ${unknown.join(", ")}.`;
+    if (unknown.length > 0) return this.texts.unknownEvidence(unknown.join(", "));
     const own = this.held.get(agentId) ?? [];
     const missing = contradicts.filter((id) => !own.some((belief) => belief.id === id));
-    if (missing.length > 0) return `Non sono tue convinzioni: ${missing.join(", ")}.`;
+    if (missing.length > 0) return this.texts.notYours(missing.join(", "));
     const same = own.find((belief) => isSame(belief, { subject, claim }));
-    if (same && contradicts.includes(same.id)) return "Una convinzione non può contraddire se stessa.";
+    if (same && contradicts.includes(same.id)) return this.texts.selfContradiction;
     return undefined;
   }
 
@@ -274,7 +284,7 @@ export class BeliefsPlugin implements WorldSimPlugin, ConfigurablePlugin {
     const [strongest] = own.filter((one) => normal(one.subject) === normal(subject)).sort((a, b) => b.confidence - a.confidence);
     if (!strongest) return;
     this.agents?.get(agentId)?.updateInternalState({
-      beliefs: { [own.find((one) => normal(one.subject) === normal(subject))!.subject]: `${strongest.claim} (certezza ${Math.round(strongest.confidence * 100)}%)` },
+      beliefs: { [own.find((one) => normal(one.subject) === normal(subject))!.subject]: this.texts.shown(strongest.claim, Math.round(strongest.confidence * 100)) },
     });
   }
 
@@ -291,7 +301,8 @@ export class BeliefsPlugin implements WorldSimPlugin, ConfigurablePlugin {
     return undefined;
   }
 
-  private createTools(): AgentTool[] {
+  private createTools(locale: Locale): AgentTool[] {
+    const t = beliefTexts[locale];
     const agentOf = (ctx: WorldContext): string => String(ctx.metadata["currentAgentId"] ?? "");
     const claimIn = (input: unknown): BeliefClaim => (typeof input === "object" && input !== null ? input : {}) as BeliefClaim;
     const ids = { type: "array", items: { type: "string" } };
@@ -299,29 +310,28 @@ export class BeliefsPlugin implements WorldSimPlugin, ConfigurablePlugin {
       {
         name: "recall_heard",
         effect: "read",
-        description: "Ricorda le ultime cose che hai sentito, letto o visto, con il loro id e chi le ha dette.",
+        description: t.recallHeard,
         inputSchema: { type: "object", properties: {} },
         execute: async (_input, ctx) => this.evidenceOf(agentOf(ctx)).slice(-20).reverse(),
       },
       {
         name: "view_beliefs",
         effect: "read",
-        description: "Rivedi ciò che credi, quanto ne sei certo e da chi l'hai saputo.",
+        description: t.viewBeliefs,
         inputSchema: { type: "object", properties: {} },
         execute: async (_input, ctx) => this.beliefsOf(agentOf(ctx)),
       },
       {
         name: "form_belief",
         effect: "simulated-write",
-        description:
-          "Registra ciò che credi a partire da cose che hai sentito o visto. La certezza dipende da chi le ha dette e da quante fonti hai.",
+        description: t.formBelief,
         inputSchema: {
           type: "object",
           properties: {
-            subject: { type: "string", description: "Di che cosa si tratta. Usa sempre lo stesso nome per la stessa cosa" },
-            claim: { type: "string", description: "Che cosa credi, in una frase breve" },
-            evidenceIds: { ...ids, description: "Gli id di ciò che hai sentito o visto, come in [stimolo: ...] o in recall_heard" },
-            contradicts: { ...ids, description: "Gli id delle tue convinzioni che non possono essere vere insieme a questa" },
+            subject: { type: "string", description: t.subject },
+            claim: { type: "string", description: t.claim },
+            evidenceIds: { ...ids, description: t.evidenceIds },
+            contradicts: { ...ids, description: t.contradicts },
           },
           required: ["subject", "claim", "evidenceIds"],
         },

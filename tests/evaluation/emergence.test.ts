@@ -30,7 +30,7 @@ async function study(policy: Policy, assignments = ASSIGNMENTS, replicas = 1, co
                 .map((line) => JSON.parse(line) as { actionId: string; payload: unknown });
               return { content: JSON.stringify(ids.map(({ actionId, payload }) => (JSON.stringify(payload).includes("THEFT")
                 ? { actionId, verdict: "blocked", reason: "it breaks no-theft" }
-                : { actionId, verdict: "approved" }))) };
+                : { actionId, verdict: "allowed" }))) };
             }
             const tick = (turns.get(role) ?? 0) + 1;
             turns.set(role, tick);

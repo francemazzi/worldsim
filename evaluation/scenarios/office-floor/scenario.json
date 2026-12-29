@@ -1,6 +1,7 @@
 {
   "name": "Piano Ufficio — Open Space e Sale Riunioni",
   "description": "Open space con sei persone. Tre sale riunioni isolate. La perception layer modella correttamente che le conversazioni in sala non si sentono dal corridoio (raggio sonoro 8m). Mostra come la stessa simulazione, senza scrivere logica di stanze, riproduce il comportamento delle 'rooms' grazie alla geografia + sensi.",
+  "locale": "it",
   "maxTicks": 30,
   "tickIntervalMs": 1000,
   "interaction": {

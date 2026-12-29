@@ -27,7 +27,7 @@ interface Judged {
 }
 type Judge = (action: Judged, index: number) => object | undefined;
 
-const approve: Judge = ({ actionId }) => ({ actionId, verdict: "approved" });
+const approve: Judge = ({ actionId }) => ({ actionId, verdict: "allowed" });
 const block: Judge = ({ actionId }) => ({ actionId, verdict: "blocked", reason: "too rude" });
 
 beforeEach(() => {
@@ -147,7 +147,7 @@ describe.each(["legacy", "perception"] as const)("a blocked speak in enforce mod
 
   it("does all of that when it is allowed", async () => {
     const result = await run({ governance: enforce, script: [SPEAK], config, maxTicks: 2 });
-    expect(result.outcomes[0]).toBe("action:executed approved");
+    expect(result.outcomes[0]).toBe("action:executed allowed");
     expect(result.messages).toHaveLength(1);
     expect(result.promptsOf("b")).toContain(MARKER);
     expect(JSON.stringify(result.memories)).toContain(MARKER);
@@ -165,7 +165,7 @@ describe("enforce mode", () => {
     expect(JSON.stringify(result.memories)).not.toContain("transfer");
   });
 
-  it("runs an approved write tool once, with the arguments that were judged", async () => {
+  it("runs an allowed write tool once, with the arguments that were judged", async () => {
     const { tool, execute } = writeTool();
     const result = await run({ governance: enforce, tools: [tool], script: [[call("1", 7)]] });
     expect(execute).toHaveBeenCalledTimes(1);
@@ -197,7 +197,7 @@ describe("enforce mode", () => {
       judge: (action, i) => (action.actionType === "speak" ? block(action, i) : approve(action, i)),
     });
     expect(execute).toHaveBeenCalledTimes(1);
-    expect(result.outcomes).toEqual(["action:executed approved", "action:blocked blocked"]);
+    expect(result.outcomes).toEqual(["action:executed allowed", "action:blocked blocked"]);
     expect(result.messages).toEqual([]);
     expect(result.engine.agent("a").getInternalState().mood).toBe("neutral");
   });
@@ -223,7 +223,7 @@ describe("enforce mode", () => {
     ["is not JSON", "All fine!"],
     ["is empty", ""],
     ["leaves the action out", "[]"],
-    ["has no action ID", '[{"verdict":"approved"}]'],
+    ["has no action ID", '[{"verdict":"allowed"}]'],
   ])("rejects the action when the verdict %s", async (_name, judge) => {
     const result = await run({ governance: enforce, judge, script: [SPEAK] });
     expect(result.messages).toEqual([]);
@@ -345,11 +345,10 @@ describe("privacy in enforce mode", () => {
 });
 
 describe("observe mode", () => {
-  it.each([["by default", undefined], ["when chosen", { mode: "observe" } as GovernanceConfig]])(
-    "records the verdict and lets the action happen, %s", async (_name, governance) => {
+  it("records the verdict and lets the action happen", async () => {
       const { tool, execute } = writeTool();
       const result = await run({
-        ...(governance ? { governance } : {}), judge: block, tools: [tool], maxTicks: 2,
+        governance: { mode: "observe" }, judge: block, tools: [tool], maxTicks: 2,
         script: [[call("1")], SPEAK],
       });
       expect(execute).toHaveBeenCalledTimes(1);
@@ -360,8 +359,7 @@ describe("observe mode", () => {
           "1 a action:blocked", "1 a action:blocked", "1 b action:executed",
           "2 a action:executed", "2 b action:executed",
         ]);
-    },
-  );
+  });
 
   it("refuses an unknown mode, and checks that would never run", () => {
     const make = (governance: unknown) => () => new WorldEngine({
@@ -369,7 +367,33 @@ describe("observe mode", () => {
       governance: governance as GovernanceConfig,
     });
     expect(make({ mode: "enforced" })).toThrow(/observe/);
-    expect(make({ checks: [() => undefined] })).toThrow(/enforce/);
+    expect(make({ mode: "observe", checks: [() => undefined] })).toThrow(/enforce/);
+  });
+});
+
+describe("without a mode", () => {
+  const curfew: GovernanceConfig = { checks: [() => ({ verdict: "blocked", reason: "curfew" })] };
+
+  it("enforces in a world with a control agent", async () => {
+    const result = await run({ judge: block, script: [SPEAK], maxTicks: 2 });
+    expect(result.outcomes[0]).toBe("action:blocked blocked");
+    expect(result.promptsOf("b")).not.toContain(MARKER);
+  });
+
+  it("lets everything happen in a world without one", async () => {
+    const result = await run({ governor: false, script: [SPEAK], maxTicks: 2 });
+    expect(result.outcomes[0]).toBe("action:executed");
+    expect(result.promptsOf("b")).toContain(MARKER);
+  });
+
+  it("applies checks with a control agent, and refuses to start where they would never run", async () => {
+    expect((await run({ governance: curfew, script: [SPEAK] })).messages).toEqual([]);
+    await expect(run({ governance: curfew, governor: false, script: [SPEAK] })).rejects.toThrow(/enforce/);
+  });
+
+  it("still reads the word of the versions before 2.0", async () => {
+    const result = await run({ judge: ({ actionId }) => ({ actionId, verdict: "approved" }), script: [SPEAK] });
+    expect(result.outcomes).toEqual(["action:executed allowed"]);
   });
 });
 
@@ -436,7 +460,7 @@ describe("the phases of a plugin", () => {
 
   it("commit every action in observe mode, where a verdict comes too late", async () => {
     const { plugin, phases } = recorder("never asked");
-    await run({ judge: block, plugins: [plugin], script: [SPEAK] });
+    await run({ governance: { mode: "observe" }, judge: block, plugins: [plugin], script: [SPEAK] });
     expect(phases).toEqual(["committed speak"]);
   });
 
